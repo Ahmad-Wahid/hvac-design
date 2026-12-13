@@ -1,0 +1,46 @@
+"""Fixed data of the live demo: ratings defaults, climates, tap outlets and the daily draw-off schedule."""
+from __future__ import annotations
+
+# Ratings a part can carry. A part that has none of its own uses these.
+#   cap   heat pump heating output at 7 C air, kW
+#   kwh   storage capacity above mains temperature at the 47 K nominal swing (55 / 8 C), kWh
+#   loss  storage standing loss, kWh per 24 h at 55 C store / 18 C room
+#   chg / dis  maximum charge / discharge power of a storage, kW (0 = no limit)
+#   hys   control hysteresis, K (heat pumps start this far below the set-point)
+#   sensor  control sensor height, % of the storage
+#   sb / sbp  standby power of a heat pump / a circulator pump, W
+#   pw    circulator pump electric power while running, kW
+#   kind  tap kind: 'basin' or 'shower'
+DEFAULTS = {"cap": 3.5, "kwh": 16.4, "loss": 1.6, "chg": 0, "dis": 0, "hys": 7, "sensor": 30,
+            "sb": 10, "sbp": 1, "kind": "basin", "pw": 0.05}
+
+CPW = 4.186 / 3600     # kWh per litre per K
+NOM_DT = 47            # nominal storage swing, K
+LOSS_DT = 37           # 55 C store against 18 C room, K
+LAYERS = 12            # stratification layers per storage
+T_AMB = 18.0           # room temperature around the storage, C
+
+CLIMATES = {
+    "cold":   {"name": "Cold winter -4 C", "mean": -4, "amp": 4,   "mains": 6},
+    "winter": {"name": "Winter 3 C",       "mean": 3,  "amp": 4.5, "mains": 8},
+    "mild":   {"name": "Mild 10 C",        "mean": 10, "amp": 5,   "mains": 11},
+    "summer": {"name": "Summer 23 C",      "mean": 23, "amp": 6,   "mains": 16},
+}
+
+OUTLETS = [
+    {"kind": "basin",  "name": "Kitchen / basin", "flow": 5, "T": 45},
+    {"kind": "shower", "name": "Shower",          "flow": 9, "T": 40},
+]
+
+# (start minute, duration min, outlet index). Each tap replays the schedule of its kind,
+# staggered by 11 minutes for every extra tap of that kind.
+DRAWS = [(400, 6, 1), (415, 6, 1), (435, 2, 0), (450, 3, 0), (730, 5, 0), (780, 1, 0),
+         (1075, 6, 0), (1110, 7, 1), (1140, 8, 0), (1215, 6, 1), (1260, 3, 0), (1330, 2, 0)]
+
+# unit type (as saved by the editor) -> role in the simulation
+ROLES = {
+    "air-to-water-heat-pump": "src", "ashp": "src",
+    "hot-water-cylinder": "store", "tank": "store",
+    "circulator-pump": "mover", "pump": "mover",
+    "hot-water-tap": "sink", "dhw": "sink",
+}

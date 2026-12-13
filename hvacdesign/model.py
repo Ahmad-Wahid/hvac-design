@@ -1,0 +1,200 @@
+"""Read a drawing (units and pipes) into a simulation model.
+
+The pipes decide which heat pump charges which storage and which tap draws from which storage,
+exactly as the browser version does: the nearest storage reachable through circulator pumps only.
+"""
+from __future__ import annotations
+
+from collections import deque
+from dataclasses import dataclass, field
+
+from .constants import CPW, DEFAULTS, LOSS_DT, NOM_DT, ROLES
+
+
+def _blank(v):
+    return v is None or v == ""
+
+
+def _num(v, default):
+    """JavaScript's `+v || default`: a missing, zero or non-numeric value falls back to the default."""
+    try:
+        n = float(v)
+    except (TypeError, ValueError):
+        return default
+    return n if n == n and n != 0 else default
+
+
+def rating(unit: dict, key: str):
+    """The rating `key` of a unit, or its default."""
+    s = unit.get("s") or {}
+    v = s.get(key)
+    if _blank(v) and key == "kwh":
+        try:
+            vol = float(s.get("vol", 0))
+        except (TypeError, ValueError):
+            vol = 0
+        if vol > 0:                      # drawings from before kWh ratings stored litres
+            return round(vol * CPW * NOM_DT * 10) / 10
+    return DEFAULTS[key] if _blank(v) else v
+
+
+@dataclass
+class Route:
+    tank: int
+    ids: list
+    pipes: list
+
+
+@dataclass
+class HeatPump:
+    id: str
+    cap: float
+    sb: float                 # standby, kW
+    tank: int
+    pipes: list
+    ret: Route | None = None
+    pump_ids: list = field(default_factory=list)
+    stage: int = 0            # lead / lag order on a shared storage
+
+
+@dataclass
+class Storage:
+    id: str
+    kwh: float
+    vol: float                # litres, derived from kwh at the nominal swing
+    loss: float
+    UA: float                 # kW/K
+    chg: float
+    dis: float
+    hys: float
+    sensor: float
+
+
+@dataclass
+class Tap:
+    id: str
+    kind: str
+    rank: int
+    tank: int
+    pipes: list
+
+
+@dataclass
+class PumpInfo:
+    id: str
+    pw: float                 # kW while running
+    sb: float                 # standby, kW
+    ks: list                  # indexes of the heat pumps whose circuit it belongs to
+
+
+@dataclass
+class Model:
+    hps: list
+    tanks: list
+    pumps: list
+    taps: list
+    ok: bool
+    why: str
+
+
+def build_model(drawing: dict) -> Model:
+    units = drawing.get("units", [])
+    by_id = {u["id"]: u for u in units}
+    role = {u["id"]: ROLES.get(u.get("type")) for u in units}
+    pick = lambda r: [u for u in units if role[u["id"]] == r]
+    hp_u, tk_u, pm_u, tp_u = pick("src"), pick("store"), pick("mover"), pick("sink")
+
+    adj = {u["id"]: [] for u in units}
+    pipes = []
+    for n, p in enumerate(drawing.get("pipes", [])):
+        pid = p.get("id", f"p{n + 1}")
+        a, b = p["a"]["u"], p["b"]["u"]
+        pipes.append(pid)
+        if a in adj and b in adj:
+            adj[a].append((b, pid))
+            adj[b].append((a, pid))
+
+    tank_idx = {u["id"]: i for i, u in enumerate(tk_u)}
+
+    def route(uid, ban=None):
+        """Nearest storage reachable from a unit, passing only through circulator pumps."""
+        prev = {uid: None}
+        q = deque([uid])
+        while q:
+            i = q.popleft()
+            if i != uid and i in tank_idx:
+                ids, ps, c = [], [], i
+                while c != uid:
+                    ids.append(c)
+                    ps.append(prev[c][1])
+                    c = prev[c][0]
+                ids.append(uid)
+                return Route(tank_idx[i], ids[::-1], ps[::-1])
+            if i != uid and role.get(i) != "mover":
+                continue
+            for to, pid in adj[i]:
+                if to not in prev and not (ban and pid in ban):
+                    prev[to] = (i, pid)
+                    q.append(to)
+        return Route(-1, [uid], [])
+
+    def flood(id0):
+        """Everything reachable from a unit through circulator pumps only."""
+        seen, q = {id0}, deque([id0])
+        while q:
+            i = q.popleft()
+            if i != id0 and role.get(i) != "mover":
+                continue
+            for to, _ in adj[i]:
+                if to not in seen:
+                    seen.add(to)
+                    q.append(to)
+        return seen
+
+    hps = []
+    for u in hp_u:
+        r = route(u["id"])
+        h = HeatPump(u["id"], _num(rating(u, "cap"), DEFAULTS["cap"]),
+                     max(0.0, _num(rating(u, "sb"), 0)) / 1000, r.tank, r.pipes)
+        if h.tank >= 0:
+            r2 = route(u["id"], set(h.pipes))
+            if r2.tank == h.tank:        # a second, separate path = the return leg
+                h.ret = r2
+            A, B = flood(u["id"]), flood(tk_u[h.tank]["id"])
+            h.pump_ids = [m["id"] for m in pm_u if m["id"] in A and m["id"] in B]
+        hps.append(h)
+
+    tanks = []
+    for u in tk_u:
+        kwh = max(1.0, _num(rating(u, "kwh"), DEFAULTS["kwh"]))
+        loss = max(0.0, _num(rating(u, "loss"), 0))
+        tanks.append(Storage(
+            u["id"], kwh, kwh / (CPW * NOM_DT), loss, loss / 24 / LOSS_DT,
+            max(0.0, _num(rating(u, "chg"), 0)), max(0.0, _num(rating(u, "dis"), 0)),
+            max(0.5, _num(rating(u, "hys"), DEFAULTS["hys"])),
+            min(95.0, max(5.0, _num(rating(u, "sensor"), DEFAULTS["sensor"])))))
+
+    taps, kc = [], {}
+    for u in tp_u:
+        kind = rating(u, "kind")
+        rank = kc.get(kind, 0)
+        kc[kind] = rank + 1
+        r = route(u["id"])
+        taps.append(Tap(u["id"], kind, rank, r.tank, r.pipes))
+
+    seen = {}
+    for h in hps:
+        h.stage = seen.get(h.tank, 0)
+        seen[h.tank] = h.stage + 1
+
+    why = ""
+    if not hps:
+        why = "add an air-to-water heat pump"
+    elif not tanks:
+        why = "add a hot-water cylinder"
+    elif not any(h.tank >= 0 for h in hps):
+        why = "pipe a heat pump to a cylinder, directly or through a circulator pump"
+
+    pump_info = [PumpInfo(u["id"], max(0.0, _num(rating(u, "pw"), 0)), max(0.0, _num(rating(u, "sbp"), 0)) / 1000,
+                          [k for k, h in enumerate(hps) if u["id"] in h.pump_ids]) for u in pm_u]
+    return Model(hps, tanks, pump_info, taps, not why, why)

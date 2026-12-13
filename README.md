@@ -38,3 +38,36 @@ app/
   js/dialogs.js     options, air chart, guide, starter popup
   js/main.js        start-up, welcome, shortcuts
 ```
+
+## Python engine
+
+The live-demo simulation also exists as a Python package, `hvacdesign/` (standard library only, Python 3.9+),
+so the same 24 h day can be run from scripts, notebooks or the command line without the browser.
+
+```bash
+python3 -m hvacdesign                              # the built-in starter system
+python3 -m hvacdesign examples/starter.json --climate cold --setpoint 50
+python3 -m hvacdesign my-drawing.json --csv day.csv    # minute-by-minute table
+python3 -m hvacdesign --json                       # day summary as JSON
+```
+
+```python
+from hvacdesign import build_model, simulate, starter
+
+drawing = starter()                                   # or json.load(open("my-drawing.json"))
+drawing["units"][2]["s"].update(chg=2, hys=5)         # any rating of any part
+result = simulate(build_model(drawing), climate="winter", setpoint=55)
+print(result.summary.electricity_kwh, result.summary.starts)
+print(result.stored(minute=700))                      # (kWh stored, rated kWh, % of rated)
+```
+
+A drawing is the JSON the editor keeps: `units` (`id`, `type`, `s` ratings) and `pipes` (`a.u`, `b.u`). The pipes
+decide which heat pump charges which cylinder and which tap draws from which, as in the browser. The engine is a
+port of `app/js/live.js` and is checked against it: `tests/golden.json` holds the browser's results for 15 drawings
+(two heat pumps on one cylinder, a return pump, two cylinders, charge/discharge limits, standby, extra draw-offs, ...).
+
+```bash
+python3 -m unittest discover -s tests -t .
+```
+
+If you change the physics in `app/js/live.js`, port the change to `hvacdesign/sim.py` and regenerate `tests/golden.json`.

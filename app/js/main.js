@@ -26,7 +26,7 @@ function miniSVG(){
 }
 function buildWelcome(){
   const left=$('#wLeft');
-  left.innerHTML=`<div class="wk"><svg viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="9" fill="#0d9488"/><path d="M9 21V11h5.2a3.4 3.4 0 0 1 0 6.8H9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.5 21c2.6-5 4.2-6.2 6-6.2" fill="none" stroke="#fcd34d" stroke-width="2.4" stroke-linecap="round"/><circle cx="24" cy="14.8" r="1.9" fill="#fcd34d"/></svg>HVAC Design</div>
+  left.innerHTML=`<div class="wk">HVAC Design</div>
    <h1>Draw the loop.<br><em>Then watch it run.</em></h1>
    <p>Draw heat pumps, cylinders, pumps and taps as a clean schematic and play whatever you drew through a whole day: compressor cycles, defrost, tank layers and draw-offs — every part is simulated.</p>
    <div class="wact">

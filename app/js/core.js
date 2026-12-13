@@ -2,6 +2,7 @@
 const CFG={hops:true,guides:true,colorFill:true,flowArrows:true,showGrid:true,showLabels:true,calmMotion:false,pyEngine:true,route:'shortest'};
 const SEL={kind:null,id:null};
 let PEND=null;              // pending connection {u,p}
+let ADDERR='';              // why the last addPipe() refused
 /* v2: the heat pump's two nozzles got their directions right (top = hot water out, bottom = return in).
    v1 drawings had them named the other way round, so swap the names to keep each pipe on the same physical nozzle. */
 function blank(){return {v:2,name:'',units:[],pipes:[],uid:1,pid:1};}
@@ -114,12 +115,14 @@ function newPipeId(){let i=S.pid||1,id;do{id='e'+(i++);}while(pipeById(id));S.pi
 function addPipe(a,b,f){
   if(a.u===b.u&&a.p===b.p) return null;
   const ua=unit(a.u),ub=unit(b.u); const pa=findPort(ua,a.p),pb=findPort(ub,b.p); if(!pa||!pb) return null;
-  if(!f){ f=pa.fluid; if(f==='e'&&pb.fluid!=='e') f=pb.fluid; }
+  ADDERR='';
+  if(pa.fluid!==pb.fluid){ ADDERR=`Nozzles of different kinds cannot be joined (${FLUIDS[pa.fluid].name.toLowerCase()} to ${FLUIDS[pb.fluid].name.toLowerCase()}).`; return null; }
+  if(!f) f=pa.fluid;
   const p={id:newPipeId(),a:{u:a.u,p:pa.id},b:{u:b.u,p:pb.id},f}; S.pipes.push(p); return p;
 }
 function portUsed(uid,pid){return S.pipes.filter(p=>(p.a.u===uid&&p.a.p===pid)||(p.b.u===uid&&p.b.p===pid)).length;}
 function pickPort(u,other,asSource,fl){
-  const ps=defOf(u).ports; let best=null,bs=-1e9;
+  const all=defOf(u).ports, same=all.filter(p=>p.fluid===(fl||'w')), ps=same.length?same:all; let best=null,bs=-1e9;   // a pipe without a named nozzle never lands on an electric one
   const v={x:other.x-u.x,y:other.y-u.y}; const vl=Math.hypot(v.x,v.y)||1;
   ps.forEach(p=>{const w=portWorld(u,p);let s=(w.dx*v.x+w.dy*v.y)/vl*3;
     if(fl&&p.fluid===fl) s+=6; else if(fl&&p.fluid!==fl) s-=3;

@@ -1,10 +1,12 @@
 /* Parts catalog + schematic symbol drawing.
    Scope: the air-source heat pump hot-water system (heat pump, pump, cylinder, tap). */
 const FLUIDS = {
-  w:{name:'Hot water',color:'#e8452c',dash:'',bw:''}
+  w:{name:'Hot water',color:'#e8452c',dash:'',bw:''},
+  p:{name:'AC electricity',color:'#2563eb',dash:'5 3',bw:''},
+  d:{name:'DC electricity',color:'#d9480f',dash:'2 3',bw:''}
 };
-const CATS = {G:'Heat source',W:'Circulation',S:'Storage',T:'Draw-off'};
-const CAT_FLUID = {G:'w',W:'w',S:'w',T:'w'};
+const CATS = {G:'Heat source',W:'Circulation',S:'Storage',T:'Draw-off',P:'Electricity'};
+const CAT_FLUID = {G:'w',W:'w',S:'w',T:'w',P:'p'};
 const K = '#1b2635';
 const sw = 1.35;
 const _P=(d,x='')=>`<path d="${d}" fill="none" stroke="${K}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
@@ -22,10 +24,26 @@ const fs=(r,k=.3)=>Math.max(6,Math.min(11,mn(r.w,r.h)*k));
 
 const GL = {
   box:{w:56,h:44,draw:(r,c)=>_R(r.x,r.y,r.w,r.h)+_T(r.cx,r.cy,c||'',fs(r,.28),'font-weight="bold"')},
-  pump:{w:40,h:40,ports:'L50=in,R50=out',draw:(r)=>{const rad=mn(r.w,r.h)/2-1;return _C(r.cx,r.cy,rad)+`<polygon points="${r.cx-rad*.45},${r.cy-rad*.55} ${r.cx+rad*.62},${r.cy} ${r.cx-rad*.45},${r.cy+rad*.55}" fill="#fff" stroke="${K}" stroke-width="${sw}"/>`;}},
+  pump:{w:40,h:40,ports:'L50=in,R50=out,T50:p=pwr>in,B50:p=pwr2>in',draw:(r)=>{const rad=mn(r.w,r.h)/2-1;return _C(r.cx,r.cy,rad)+`<polygon points="${r.cx-rad*.45},${r.cy-rad*.55} ${r.cx+rad*.62},${r.cy} ${r.cx-rad*.45},${r.cy+rad*.55}" fill="#fff" stroke="${K}" stroke-width="${sw}"/>`;}},
   tank:{w:62,h:112,ports:'L12=top_in,L50=mid_in,L90=bot_in,R12=top_out,R36=mid_out,R60=hot_out,R90=bot_in2',draw:(r,c)=>{let s=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${mn(r.w/2.4,16)}" fill="#fff" stroke="${K}" stroke-width="${sw}"/>`;for(let i=0;i<3;i++){const y=r.y+r.h*(.28+.27*i);s+=_C(r.x+r.w*.34,y,3.2)+_L(r.x+r.w*.34-3,y,r.x+r.w*.34+3,y);s+=_T(r.x+r.w*.62,y,'T'+(i+1),5.5);}return s;}},
   hp:{w:92,h:96,ports:'L20=cond_in,L52=cond_out,R20=evap_out,R52=evap_in',draw:(r)=>_R(r.x,r.y,r.w,r.h)+_R(r.x+6,r.y+14,r.w*.3,r.h*.5)+_R(r.x+r.w-6-r.w*.3,r.y+14,r.w*.3,r.h*.5)+_P(zig(r.x+6+r.w*.15,r.y+18,r.x+6+r.w*.15,r.y+r.h*.5+10,4,4))+_P(zig(r.x+r.w-6-r.w*.15,r.y+18,r.x+r.w-6-r.w*.15,r.y+r.h*.5+10,4,4))+_C(r.cx,r.y+r.h*.72,6)+_P(`M${r.x+6+r.w*.3},${r.y+r.h*.35} H${r.x+r.w-6-r.w*.3}`)+`<polygon points="${r.cx-5},${r.y+r.h*.35-4} ${r.cx+5},${r.y+r.h*.35+4} ${r.cx+5},${r.y+r.h*.35-4} ${r.cx-5},${r.y+r.h*.35+4}" fill="#fff" stroke="${K}" stroke-width="${sw}"/>`+_P(`M${r.x+6+r.w*.15},${r.y+r.h*.5+10} V${r.y+r.h*.72} H${r.cx-6} M${r.cx+6},${r.y+r.h*.72} H${r.x+r.w-6-r.w*.15} V${r.y+r.h*.5+10}`)},
-  ashp:{w:92,h:96,ports:'R20=cond_out>out,R52=cond_in>in',draw:(r)=>`<g transform="translate(${2*r.cx},0) scale(-1,1)">${GL.hp.draw(r)}</g>`+_C(r.x+r.w*.82,r.y+8,7)+_T(r.x+r.w*.82,r.y+8,'+',8)},   // mirrored: air comes in on the left, the water nozzles are on the right
+  ashp:{w:92,h:96,ports:'R20=cond_out>out,R52=cond_in>in,T50:p=pwr>in',draw:(r)=>`<g transform="translate(${2*r.cx},0) scale(-1,1)">${GL.hp.draw(r)}</g>`+_C(r.x+r.w*.82,r.y+8,7)+_T(r.x+r.w*.82,r.y+8,'+',8)},   // mirrored: air comes in on the left, the water nozzles are on the right
+  /* Electrical parts. Their nozzles carry electricity (fluid 'p'): a wire joins them to each other and to the power inlet of a heat pump or circulator pump.
+     Every nozzle of one part is the same busbar, so use whichever is closest. */
+  pv:{w:64,h:48,ports:'R50:d=out>out',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#e9f1fb')+_L(r.x+r.w/3,r.y,r.x+r.w/3,r.y+r.h)+_L(r.x+2*r.w/3,r.y,r.x+2*r.w/3,r.y+r.h)+_L(r.x,r.cy,r.x+r.w,r.cy)},
+  bat:{w:60,h:40,ports:'L50:d=bus,R50:d=bus2,T50:d=bus3,B50:d=bus4',draw:(r)=>_R(r.x,r.y+3,r.w-4,r.h-3,'','#eaf6ec')+_R(r.x+r.w-4,r.y+r.h/2-4,3,8,'',K)+_T(r.cx-2,r.cy+2,'+ −',9,'font-weight="bold"')},
+  /* DC bus: one busbar that PV, battery and the DC nozzles of converters all land on, so none of them has to sit in series with another. */
+  dcbus:{w:96,h:28,ports:'L50:d=b1,R50:d=b2,T20:d=b7,T50:d=b3,T80:d=b8,B20:d=b4,B50:d=b5,B80:d=b6',draw:(r)=>_R(r.x,r.y+4,r.w,r.h-8,'','#fde6d3')+_T(r.cx,r.cy,'DC BUS',8,'font-weight="bold"')},
+  /* AC bus: the same busbar for AC wires, to join several AC parts (house, grid, converters) without chaining them. */
+  acbus:{w:96,h:28,ports:'L50:p=b1,R50:p=b2,T20:p=b7,T50:p=b3,T80:p=b8,B20:p=b4,B50:p=b5,B80:p=b6',draw:(r)=>_R(r.x,r.y+4,r.w,r.h-8,'','#e3edfb')+_T(r.cx,r.cy,'AC BUS',8,'font-weight="bold"')},
+  /* Heat bus: a header for hot-water pipes, so several heat pumps, pumps, cylinders and taps can meet at one point. */
+  hbus:{w:96,h:28,ports:'L50=b1>bi,R50=b2>bi,T20=b7>bi,T50=b3>bi,T80=b8>bi,B20=b4>bi,B50=b5>bi,B80=b6>bi',draw:(r)=>_R(r.x,r.y+4,r.w,r.h-8,'','#fde0d6')+_T(r.cx,r.cy,'HEAT BUS',8,'font-weight="bold"')},
+  /* Converters. DC side (PV, battery) and AC side (house, grid, heat pump) are different wires; only a converter joins them.
+     The inverter takes DC in on the left and gives AC on the right; the rectifier takes AC in on the right and gives DC on the left. */
+  inv:{w:64,h:44,ports:'L50:d=in>in,R50:p=out>out',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#fdf0e3')+_L(r.x,r.y+r.h,r.x+r.w,r.y)+_T(r.x+r.w*.27,r.y+r.h*.3,'=',11,'font-weight="bold"')+_T(r.x+r.w*.73,r.y+r.h*.72,'~',12,'font-weight="bold"')},
+  rect:{w:64,h:44,ports:'L50:d=out>out,R50:p=in>in',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#fdf0e3')+_L(r.x,r.y+r.h,r.x+r.w,r.y)+_T(r.x+r.w*.27,r.y+r.h*.3,'=',11,'font-weight="bold"')+_T(r.x+r.w*.73,r.y+r.h*.72,'~',12,'font-weight="bold"')},
+  grid:{w:56,h:56,ports:'L50:p=bus,R50:p=bus2,B50:p=bus3',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#fff3d6')+`<polygon points="${r.cx+4},${r.y+4} ${r.cx-6},${r.cy+3} ${r.cx},${r.cy+3} ${r.cx-4},${r.y+r.h-4} ${r.cx+6},${r.cy-3} ${r.cx},${r.cy-3}" fill="#f59e0b" stroke="${K}" stroke-width="${sw}" stroke-linejoin="round"/>`},
+  load:{w:76,h:76,ports:'L30:p=in1,L50:p=bus,L70:p=in3,R30:p=out1,R50:p=out2,R70:p=out3,T50:p=top,B50:p=bot',draw:(r)=>_P(`M${r.x},${r.y+r.h*.22} L${r.cx},${r.y} L${r.x+r.w},${r.y+r.h*.22}`)+_R(r.x,r.y+r.h*.22,r.w,r.h*.78,'','#fff')+_T(r.cx,r.y+r.h*.58,'HOUSE',8)+_T(r.cx,r.y+r.h*.78,'kWh',6.5)},
   dhw:{f:'w',w:40,h:36,ports:'L50=in',draw:(r,c)=>_C(r.cx,r.cy,mn(r.w,r.h)/2-2)+_T(r.cx,r.cy,c||'DHW',7)},
 };
 
@@ -35,7 +53,16 @@ const EQ_RAW = [
 ['Air-to-water heat pump','G','ashp'],
 ['Circulator pump','W','pump'],
 ['Hot-water cylinder','S','tank'],
-['Hot-water tap','T','dhw','DHW']
+['Hot-water tap','T','dhw','DHW'],
+['Solar PV array','P','pv'],
+['Battery','P','bat'],
+['DC bus','P','dcbus'],
+['AC bus','P','acbus'],
+['Heat bus','W','hbus'],
+['Inverter (DC to AC)','P','inv'],
+['Rectifier (AC to DC)','P','rect'],
+['Grid connection','P','grid'],
+['Building load','P','load']
 ];
 
 const EQ = []; const EQ_BY_ID = {}; const EQ_BY_NAME = {};
@@ -43,8 +70,8 @@ const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 function parsePorts(spec,defFluid){
   const cnt={L:0,R:0,T:0,B:0};
   return spec.split(',').filter(Boolean).map((tok,i)=>{
-    const m=tok.trim().match(/^([LRTB])(\d+)(?::([a-z]))?(?:=(\w+))?(?:>(in|out))?$/); if(!m) return null;
-    const side=m[1]; cnt[side]++; return {id:m[4]||(side+cnt[side]),side,pos:+m[2]/100,fluid:m[3]||defFluid,dir:m[5]||((side==='L'||side==='T')?'in':'out')};
+    const m=tok.trim().match(/^([LRTB])(\d+)(?::([a-z]))?(?:=(\w+))?(?:>(in|out|bi))?$/); if(!m) return null;
+    const side=m[1]; cnt[side]++; const fl=m[3]||defFluid; return {id:m[4]||(side+cnt[side]),side,pos:+m[2]/100,fluid:fl,dir:m[5]||(fl==='p'||fl==='d'?'bi':(side==='L'||side==='T')?'in':'out')};   // an electric nozzle with no stated direction can carry power either way
   }).filter(Boolean);
 }
 EQ_RAW.forEach(r=>{
@@ -79,11 +106,12 @@ function symbolSVG(def,w,h,opt={}){
     if(p.side==='L'){x2=PAD;} else if(p.side==='R'){x2=w-PAD;} else if(p.side==='T'){y2=PAD;} else {y2=h-PAD;}
     if(opt.noStub!==true){
       s+=_L(x1,y1,x2,y2,'stroke-width=".8"');
-      const mx=(x1+x2)/2,my=(y1+y2)/2; const dir=(p.dir==='in')?1:-1; // arrow points inward for inputs
-      let ax=q.dx*-dir, ay=q.dy*-dir; // direction of arrow
-      if(p.dir==='out'){ax=q.dx;ay=q.dy;} else {ax=-q.dx;ay=-q.dy;}
-      const tx=mx-ax*2.2, ty=my-ay*2.2, nx=-ay, ny=ax;
-      s+=`<polygon points="${tx+ax*4.4},${ty+ay*4.4} ${tx+nx*2.4},${ty+ny*2.4} ${tx-nx*2.4},${ty-ny*2.4}" fill="#111"/>`;
+      /* Port arrow. Its mode shows which way power or water goes through the nozzle: 'in' (into the part), 'out', 'bi' (both ways) or 'none'.
+         opt.pm gives the mode of each wired port (from the flow, see portModes() in view2d.js); otherwise the nozzle's own direction. */
+      const mx=(x1+x2)/2,my=(y1+y2)/2,pm=(opt.pm&&opt.pm[p.id])||(p.dir==='bi'?'none':p.dir);
+      const tri=(cx,cy,ax,ay,cls,on)=>{const tx=cx-ax*2.2,ty=cy-ay*2.2,nx=-ay,ny=ax;return `<polygon class="${cls}" style="${on?'':'display:none'}" points="${tx+ax*4.4},${ty+ay*4.4} ${tx+nx*2.4},${ty+ny*2.4} ${tx-nx*2.4},${ty-ny*2.4}" fill="#111"/>`;};
+      s+=`<g class="parr" data-pa="${opt.uid||''}|${p.id}" data-m="${pm}">`+tri(mx,my,-q.dx,-q.dy,'pi',pm==='in')+tri(mx,my,q.dx,q.dy,'po',pm==='out')+
+         tri(mx+q.dx*2.3,my+q.dy*2.3,q.dx,q.dy,'pb',pm==='bi')+tri(mx-q.dx*2.3,my-q.dy*2.3,-q.dx,-q.dy,'pb',pm==='bi')+`</g>`;
       // flange at body
       const fx=(p.side==='L')?PAD:(p.side==='R')?w-PAD:q.x, fy=(p.side==='T')?PAD:(p.side==='B')?h-PAD:q.y;
       if(p.side==='L'||p.side==='R') s+=_L(fx,fy-4,fx,fy+4,'stroke-width="1.6"'); else s+=_L(fx-4,fy,fx+4,fy,'stroke-width="1.6"');
@@ -91,6 +119,10 @@ function symbolSVG(def,w,h,opt={}){
   });
   return s;
 }
+/* set the mode of a port arrow group ('in','out','bi','none') or a pipe's mid arrow ('f' along the pipe from its a end, 'b' against it, 'bi', 'none') */
+const ARR_SHOW={in:['pi'],out:['po'],bi:['pb','mx'],f:['mf'],b:['mb'],none:[]};
+function arrowSet(g,m){ if(!g||g.getAttribute('data-m')===m) return; g.setAttribute('data-m',m); const on=ARR_SHOW[m]||[];
+  g.querySelectorAll('polygon').forEach(e=>{e.style.display=on.some(c=>e.classList.contains(c))?'':'none';}); }
 function iconSVG(def){
   const w=def.w,h=def.h; const sc=Math.min(44/w,32/h,1.1);
   return `<svg viewBox="${-2} ${-2} ${w+4} ${h+4}" preserveAspectRatio="xMidYMid meet">${symbolSVG(def,w,h,{noStub:false})}</svg>`;

@@ -1,12 +1,14 @@
 /* Left parts library + right inspector */
-const CAT_BLURB={G:'Heat source',W:'Circulation',S:'Storage',T:'Draw-off'};
+const CAT_BLURB={G:'Heat source',W:'Circulation',S:'Storage',T:'Draw-off',P:'Electricity'};
 
+/* The library groups parts by what they do in a system, thermal and electrical together: sources, storage, converters, distribution, loads.
+   A new part goes into one of these groups by its glyph; it is listed under "Other" until it is added here. */
+const PALETTE_GROUPS=[['Sources',['ashp','pv','grid']],['Storage',['tank','bat']],['Converters',['inv','rect']],['Distribution',['pump','hbus','acbus','dcbus']],['Loads and draw-off',['dhw','load']]];
 function renderPalette(){
-  let h='';
-  Object.keys(CATS).forEach(c=>{
-    const items=EQ.filter(d=>d.cat===c); if(!items.length) return;
-    h+=`<div class="catHead">${CAT_BLURB[c]}</div>`+items.map(d=>`<div class="eqItem" draggable="true" data-eq="${d.id}" title="Click to place, or drag onto the canvas">${iconSVG(d)}<span class="nm">${esc(d.name)}</span></div>`).join('');
-  });
+  const item=d=>`<div class="eqItem" draggable="true" data-eq="${d.id}" title="Click to place, or drag onto the canvas">${iconSVG(d)}<span class="nm">${esc(d.name)}</span></div>`;
+  const listed=new Set(PALETTE_GROUPS.flatMap(g=>g[1])); let h='';
+  PALETTE_GROUPS.forEach(([name,gl])=>{const items=gl.map(g=>EQ.find(d=>d.glyph===g)).filter(Boolean); if(items.length) h+=`<div class="catHead">${name}</div>`+items.map(item).join('');});
+  const rest=EQ.filter(d=>!listed.has(d.glyph)); if(rest.length) h+=`<div class="catHead">Other</div>`+rest.map(item).join('');
   $('#eqList').innerHTML=h;
 }
 function initPalette(){
@@ -33,6 +35,16 @@ function ratingRows(u){
       `<label class="c"><input type="checkbox" data-r="gauge" ${u.s&&u.s.gauge?'checked':''}> Show stored-heat gauge (bar and %) in the live demo</label>`+
       n('loss','Standing loss','kWh / 24 h',0,20,0.1)+n('chg','Max charge power','kW',0,100,0.5)+n('dis','Max discharge power','kW',0,100,0.5)+`<div class="small muted">0 = no limit. A shower draws about 20 kW of heat, a kitchen tap about 13 kW.</div>`+
       `<div class="small muted" style="margin-top:6px">Control</div>`+n('hys','Hysteresis (start below set-point)','K',0.5,20,0.5)+n('sensor','Control sensor height','%',5,95,5)+`<div class="small muted">Lower sensor and smaller hysteresis keep the cylinder fuller, with more starts. The cylinder always loses its standing loss, running or not.</div>`; }
+  if(g==='pv') return `<div class="small muted" style="margin-top:6px">Live demo rating · solar PV (DC)</div>`+n('kwp','Peak power','kWp',0.5,50,0.5)+`<div class="small muted">PV makes DC. Wire it to a battery on the DC side and to an inverter, which gives AC to the house. PV serves the house first.</div>`;
+  if(g==='bat') return `<div class="small muted" style="margin-top:6px">Live demo rating · battery (DC)</div>`+n('bkwh','Capacity','kWh',0.5,200,0.5)+
+    `<label class="c"><input type="checkbox" data-r="gauge" ${u.s&&u.s.gauge?'checked':''}> Show charge gauge (bar and %) in the live demo</label>`+
+    n('bkwc','Max charge power','kW',0.1,100,0.1)+n('bkwd','Max discharge power','kW',0.1,100,0.1)+n('bmin','Minimum charge (SOC)','%',0,100,1)+n('bmax','Maximum charge (SOC)','%',0,100,1)+n('bini','Initial charge at 00:00','%',0,100,1)+
+    `<label class="c"><input type="checkbox" data-r="gchg" ${u.s&&u.s.gchg?'checked':''}> Charge from the grid when the price is low</label>`+n('gprice','…while the grid price is at or below','/ kWh',0,10,0.01)+
+    `<div class="small muted">Charging comes from PV on the same DC side, or from the house through a rectifier (PV the house does not use, and, if ticked, grid power while its price is at or below your limit; the battery then holds its charge instead of serving the load). Grid charging needs a rectifier and a grid connection. Discharging goes through an inverter. The battery loses 3 % each way, on top of the converters.</div>`;
+  if(g==='dcbus') return `<div class="small muted" style="margin-top:6px">DC busbar</div><div class="small muted">Wire PV, a battery, an inverter and a rectifier to it. It joins DC wires only and has no rating. Several parts share it, so none sits in series with another.</div>`;
+  if(g==='inv'||g==='rect') return `<div class="small muted" style="margin-top:6px">Live demo rating · ${g==='inv'?'inverter, DC to AC':'rectifier, AC to DC'}</div>`+n('cpw','Rated power (AC side)','kW',0.1,100,0.1)+n('ceff','Efficiency','%',50,100,0.5)+`<div class="small muted">${g==='inv'?'DC in on the left (PV, battery), AC out on the right (house or grid). Power above the rating is not passed on.':'AC in on the right (house), DC out on the left (battery). It is the only way to charge a battery from the AC side.'} It is active only when both sides are wired.</div>`;
+  if(g==='grid') return `<div class="small muted" style="margin-top:6px">Live demo rating · grid connection</div>`+n('gimp','Import capacity (to the site)','kW',0,100,0.5)+n('gexp','Export limit (from the site)','kW',0,100,0.5)+`<div class="small muted" style="margin-top:6px">Prices (per kWh)</div>`+n('pbuy','Buy price (import)','/ kWh',0,10,0.01)+n('psell','Sell price (export)','/ kWh',0,10,0.01)+n('pcheap','Cheap buy price','/ kWh',0,10,0.01)+n('chfrom','…from hour','h',0,24,1)+n('chto','…to hour','h',0,24,1)+`<div class="small muted">The cheap price applies between those two hours (it can cross midnight; equal hours = no cheap period). Use any currency; the summary shows cost and income in the same unit.</div>`+`<div class="small muted">The grid supplies what PV and battery cannot, up to its import capacity, and takes surplus up to its export limit. Beyond that, use is left unserved and PV is lost. 0 = none. Without a grid connection on the wire both are 0.</div>`;
+  if(g==='load') return `<div class="small muted" style="margin-top:6px">Live demo rating · house</div>`+n('use','Building use','kWh / day',1,100,0.5)+`<div class="fieldrow">When PV makes a surplus <select data-r="sell">${[['bat','charge the battery first, then sell the rest'],['sell','sell first (up to the grid export limit), battery gets the rest'],['never','never sell: battery only, the rest is lost']].map(o=>`<option value="${o[0]}" ${o[0]===v('sell')?'selected':''}>${o[1]}</option>`).join('')}</select></div><div class="small muted">The house is the hub: wire PV, battery and grid to its left inputs and the heat pump, pump or other loads to its right outputs. It uses a fixed daily shape (morning and evening peak), covers a shortfall from the battery and then the grid, and decides what happens to a surplus. Wired heat pumps and pumps add their own electricity.</div>`;
   if(g==='dhw') return `<div class="small muted" style="margin-top:6px">Live demo rating</div><div class="fieldrow">Draw-off profile <select data-r="kind">${LV_OUTLETS.map(o=>`<option value="${o.kind}" ${o.kind===v('kind')?'selected':''}>${o.name} · ${o.flow} L/min at ${o.T} °C</option>`).join('')}</select></div>`;
   return '';
 }
@@ -45,7 +57,7 @@ function renderSelection(){
     <div class="fieldrow"><button class="btn" data-act="rotL">↺ 90°</button><button class="btn" data-act="rotR">↻ 90°</button><button class="btn" data-act="mirror">Mirror</button><button class="btn" data-act="delete">Delete</button></div>`;
   } else if(SEL.kind==='pipe'&&pipeById(SEL.id)){
     const p=pipeById(SEL.id); b.className='';
-    b.innerHTML=`<div style="margin-bottom:8px"><b>${p.id}</b> · ${FLUIDS[p.f].name} pipe</div>
+    b.innerHTML=`<div style="margin-bottom:8px"><b>${p.id}</b> · ${p.f==='p'||p.f==='d'?FLUIDS[p.f].name+' wire':FLUIDS[p.f].name+' pipe'}</div>
     <div class="small">${esc(p.a.u)}.${esc(p.a.p)} → ${esc(p.b.u)}.${esc(p.b.p)}</div>
     <div class="fieldrow"><button class="btn" data-act="reverse">Reverse direction</button><button class="btn" data-act="delete">Delete</button></div>`;
   } else { b.className='boxin muted'; b.textContent=EMPTY_SEL; }

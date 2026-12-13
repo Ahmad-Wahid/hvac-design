@@ -38,13 +38,3 @@ app/
   js/dialogs.js     options, air chart, guide, starter popup
   js/main.js        start-up, welcome, shortcuts
 ```
-
-## History
-
-The project started as a much wider tool. That version — 150 parts, 13 starter systems, floor plan, connection
-checks, duty cases, steady-state results, psychrometric chart, 3D model, and figure export — is kept in git:
-
-```bash
-git checkout full-v1        # browse the full feature set
-git diff full-v1 main --stat   # what was removed
-```

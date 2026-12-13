@@ -1,6 +1,5 @@
 /* Parts catalog + schematic symbol drawing.
-   Scope: the air-source heat pump hot-water system (heat pump, pump, cylinder, tap).
-   The full 150-part library lives in git history: tag `full-v1`. */
+   Scope: the air-source heat pump hot-water system (heat pump, pump, cylinder, tap). */
 const FLUIDS = {
   w:{name:'Hot water',color:'#e8452c',dash:'',bw:''}
 };

@@ -1,10 +1,11 @@
 /* Parts catalog + schematic symbol drawing.
    Scope: the air-source heat pump hot-water system (heat pump, pump, cylinder, tap). */
 const FLUIDS = {
-  w:{name:'Hot water',color:'#e8452c',dash:'',bw:''}
+  w:{name:'Hot water',color:'#e8452c',dash:'',bw:''},
+  p:{name:'Electricity',color:'#2563eb',dash:'5 3',bw:''}
 };
-const CATS = {G:'Heat source',W:'Circulation',S:'Storage',T:'Draw-off'};
-const CAT_FLUID = {G:'w',W:'w',S:'w',T:'w'};
+const CATS = {G:'Heat source',W:'Circulation',S:'Storage',T:'Draw-off',P:'Electricity'};
+const CAT_FLUID = {G:'w',W:'w',S:'w',T:'w',P:'p'};
 const K = '#1b2635';
 const sw = 1.35;
 const _P=(d,x='')=>`<path d="${d}" fill="none" stroke="${K}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
@@ -22,10 +23,16 @@ const fs=(r,k=.3)=>Math.max(6,Math.min(11,mn(r.w,r.h)*k));
 
 const GL = {
   box:{w:56,h:44,draw:(r,c)=>_R(r.x,r.y,r.w,r.h)+_T(r.cx,r.cy,c||'',fs(r,.28),'font-weight="bold"')},
-  pump:{w:40,h:40,ports:'L50=in,R50=out',draw:(r)=>{const rad=mn(r.w,r.h)/2-1;return _C(r.cx,r.cy,rad)+`<polygon points="${r.cx-rad*.45},${r.cy-rad*.55} ${r.cx+rad*.62},${r.cy} ${r.cx-rad*.45},${r.cy+rad*.55}" fill="#fff" stroke="${K}" stroke-width="${sw}"/>`;}},
+  pump:{w:40,h:40,ports:'L50=in,R50=out,T50:p=pwr>in,B50:p=pwr2>in',draw:(r)=>{const rad=mn(r.w,r.h)/2-1;return _C(r.cx,r.cy,rad)+`<polygon points="${r.cx-rad*.45},${r.cy-rad*.55} ${r.cx+rad*.62},${r.cy} ${r.cx-rad*.45},${r.cy+rad*.55}" fill="#fff" stroke="${K}" stroke-width="${sw}"/>`;}},
   tank:{w:62,h:112,ports:'L12=top_in,L50=mid_in,L90=bot_in,R12=top_out,R36=mid_out,R60=hot_out,R90=bot_in2',draw:(r,c)=>{let s=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${mn(r.w/2.4,16)}" fill="#fff" stroke="${K}" stroke-width="${sw}"/>`;for(let i=0;i<3;i++){const y=r.y+r.h*(.28+.27*i);s+=_C(r.x+r.w*.34,y,3.2)+_L(r.x+r.w*.34-3,y,r.x+r.w*.34+3,y);s+=_T(r.x+r.w*.62,y,'T'+(i+1),5.5);}return s;}},
   hp:{w:92,h:96,ports:'L20=cond_in,L52=cond_out,R20=evap_out,R52=evap_in',draw:(r)=>_R(r.x,r.y,r.w,r.h)+_R(r.x+6,r.y+14,r.w*.3,r.h*.5)+_R(r.x+r.w-6-r.w*.3,r.y+14,r.w*.3,r.h*.5)+_P(zig(r.x+6+r.w*.15,r.y+18,r.x+6+r.w*.15,r.y+r.h*.5+10,4,4))+_P(zig(r.x+r.w-6-r.w*.15,r.y+18,r.x+r.w-6-r.w*.15,r.y+r.h*.5+10,4,4))+_C(r.cx,r.y+r.h*.72,6)+_P(`M${r.x+6+r.w*.3},${r.y+r.h*.35} H${r.x+r.w-6-r.w*.3}`)+`<polygon points="${r.cx-5},${r.y+r.h*.35-4} ${r.cx+5},${r.y+r.h*.35+4} ${r.cx+5},${r.y+r.h*.35-4} ${r.cx-5},${r.y+r.h*.35+4}" fill="#fff" stroke="${K}" stroke-width="${sw}"/>`+_P(`M${r.x+6+r.w*.15},${r.y+r.h*.5+10} V${r.y+r.h*.72} H${r.cx-6} M${r.cx+6},${r.y+r.h*.72} H${r.x+r.w-6-r.w*.15} V${r.y+r.h*.5+10}`)},
-  ashp:{w:92,h:96,ports:'R20=cond_out>out,R52=cond_in>in',draw:(r)=>`<g transform="translate(${2*r.cx},0) scale(-1,1)">${GL.hp.draw(r)}</g>`+_C(r.x+r.w*.82,r.y+8,7)+_T(r.x+r.w*.82,r.y+8,'+',8)},   // mirrored: air comes in on the left, the water nozzles are on the right
+  ashp:{w:92,h:96,ports:'R20=cond_out>out,R52=cond_in>in,T50:p=pwr>in',draw:(r)=>`<g transform="translate(${2*r.cx},0) scale(-1,1)">${GL.hp.draw(r)}</g>`+_C(r.x+r.w*.82,r.y+8,7)+_T(r.x+r.w*.82,r.y+8,'+',8)},   // mirrored: air comes in on the left, the water nozzles are on the right
+  /* Electrical parts. Their nozzles carry electricity (fluid 'p'): a wire joins them to each other and to the power inlet of a heat pump or circulator pump.
+     Every nozzle of one part is the same busbar, so use whichever is closest. */
+  pv:{w:64,h:48,ports:'R50:p=out>out',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#e9f1fb')+_L(r.x+r.w/3,r.y,r.x+r.w/3,r.y+r.h)+_L(r.x+2*r.w/3,r.y,r.x+2*r.w/3,r.y+r.h)+_L(r.x,r.cy,r.x+r.w,r.cy)},
+  bat:{w:60,h:40,ports:'L50:p=bus,R50:p=bus2',draw:(r)=>_R(r.x,r.y+3,r.w-4,r.h-3,'','#eaf6ec')+_R(r.x+r.w-4,r.y+r.h/2-4,3,8,'',K)+_T(r.cx-2,r.cy+2,'+ −',9,'font-weight="bold"')},
+  grid:{w:56,h:56,ports:'L50:p=bus,R50:p=bus2,B50:p=bus3',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#fff3d6')+`<polygon points="${r.cx+4},${r.y+4} ${r.cx-6},${r.cy+3} ${r.cx},${r.cy+3} ${r.cx-4},${r.y+r.h-4} ${r.cx+6},${r.cy-3} ${r.cx},${r.cy-3}" fill="#f59e0b" stroke="${K}" stroke-width="${sw}" stroke-linejoin="round"/>`},
+  load:{w:76,h:76,ports:'L30:p=in1,L50:p=bus,L70:p=in3,R30:p=out1,R50:p=out2,R70:p=out3,T50:p=top,B50:p=bot',draw:(r)=>_P(`M${r.x},${r.y+r.h*.22} L${r.cx},${r.y} L${r.x+r.w},${r.y+r.h*.22}`)+_R(r.x,r.y+r.h*.22,r.w,r.h*.78,'','#fff')+_T(r.cx,r.y+r.h*.58,'HOUSE',8)+_T(r.cx,r.y+r.h*.78,'kWh',6.5)},
   dhw:{f:'w',w:40,h:36,ports:'L50=in',draw:(r,c)=>_C(r.cx,r.cy,mn(r.w,r.h)/2-2)+_T(r.cx,r.cy,c||'DHW',7)},
 };
 
@@ -35,7 +42,11 @@ const EQ_RAW = [
 ['Air-to-water heat pump','G','ashp'],
 ['Circulator pump','W','pump'],
 ['Hot-water cylinder','S','tank'],
-['Hot-water tap','T','dhw','DHW']
+['Hot-water tap','T','dhw','DHW'],
+['Solar PV array','P','pv'],
+['Battery','P','bat'],
+['Grid connection','P','grid'],
+['Building load','P','load']
 ];
 
 const EQ = []; const EQ_BY_ID = {}; const EQ_BY_NAME = {};

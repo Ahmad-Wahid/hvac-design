@@ -1,5 +1,5 @@
 /* Left parts library + right inspector */
-const CAT_BLURB={G:'Heat source',W:'Circulation',S:'Storage',T:'Draw-off'};
+const CAT_BLURB={G:'Heat source',W:'Circulation',S:'Storage',T:'Draw-off',P:'Electricity'};
 
 function renderPalette(){
   let h='';
@@ -33,6 +33,10 @@ function ratingRows(u){
       `<label class="c"><input type="checkbox" data-r="gauge" ${u.s&&u.s.gauge?'checked':''}> Show stored-heat gauge (bar and %) in the live demo</label>`+
       n('loss','Standing loss','kWh / 24 h',0,20,0.1)+n('chg','Max charge power','kW',0,100,0.5)+n('dis','Max discharge power','kW',0,100,0.5)+`<div class="small muted">0 = no limit. A shower draws about 20 kW of heat, a kitchen tap about 13 kW.</div>`+
       `<div class="small muted" style="margin-top:6px">Control</div>`+n('hys','Hysteresis (start below set-point)','K',0.5,20,0.5)+n('sensor','Control sensor height','%',5,95,5)+`<div class="small muted">Lower sensor and smaller hysteresis keep the cylinder fuller, with more starts. The cylinder always loses its standing loss, running or not.</div>`; }
+  if(g==='pv') return `<div class="small muted" style="margin-top:6px">Live demo rating · solar PV</div>`+n('kwp','Peak power','kWp',0.5,50,0.5)+`<div class="small muted">Wire the PV nozzle to a battery, a grid connection, a building load or a heat pump's power inlet. PV serves the loads on its wire first.</div>`;
+  if(g==='bat') return `<div class="small muted" style="margin-top:6px">Live demo rating · battery</div>`+n('bkwh','Capacity','kWh',0.5,100,0.5)+n('bkw','Max charge / discharge power','kW',0.5,50,0.5)+`<div class="small muted">A surplus charges the battery; a shortfall is met from it before the grid. 5 % is lost each way.</div>`;
+  if(g==='grid') return `<div class="small muted" style="margin-top:6px">Live demo rating · grid connection</div>`+n('gimp','Import capacity (to the site)','kW',0,100,0.5)+n('gexp','Export limit (from the site)','kW',0,100,0.5)+`<div class="small muted">The grid supplies what PV and battery cannot, up to its import capacity, and takes surplus up to its export limit. Beyond that, use is left unserved and PV is lost. 0 = none. Without a grid connection on the wire both are 0.</div>`;
+  if(g==='load') return `<div class="small muted" style="margin-top:6px">Live demo rating · house</div>`+n('use','Building use','kWh / day',1,100,0.5)+`<div class="fieldrow">When PV makes a surplus <select data-r="sell">${[['bat','charge the battery first, then sell the rest'],['sell','sell first (up to the grid export limit), battery gets the rest'],['never','never sell: battery only, the rest is lost']].map(o=>`<option value="${o[0]}" ${o[0]===v('sell')?'selected':''}>${o[1]}</option>`).join('')}</select></div><div class="small muted">The house is the hub: wire PV, battery and grid to its left inputs and the heat pump, pump or other loads to its right outputs. It uses a fixed daily shape (morning and evening peak), covers a shortfall from the battery and then the grid, and decides what happens to a surplus. Wired heat pumps and pumps add their own electricity.</div>`;
   if(g==='dhw') return `<div class="small muted" style="margin-top:6px">Live demo rating</div><div class="fieldrow">Draw-off profile <select data-r="kind">${LV_OUTLETS.map(o=>`<option value="${o.kind}" ${o.kind===v('kind')?'selected':''}>${o.name} · ${o.flow} L/min at ${o.T} °C</option>`).join('')}</select></div>`;
   return '';
 }
@@ -45,7 +49,7 @@ function renderSelection(){
     <div class="fieldrow"><button class="btn" data-act="rotL">↺ 90°</button><button class="btn" data-act="rotR">↻ 90°</button><button class="btn" data-act="mirror">Mirror</button><button class="btn" data-act="delete">Delete</button></div>`;
   } else if(SEL.kind==='pipe'&&pipeById(SEL.id)){
     const p=pipeById(SEL.id); b.className='';
-    b.innerHTML=`<div style="margin-bottom:8px"><b>${p.id}</b> · ${FLUIDS[p.f].name} pipe</div>
+    b.innerHTML=`<div style="margin-bottom:8px"><b>${p.id}</b> · ${p.f==='p'?'Electricity wire':FLUIDS[p.f].name+' pipe'}</div>
     <div class="small">${esc(p.a.u)}.${esc(p.a.p)} → ${esc(p.b.u)}.${esc(p.b.p)}</div>
     <div class="fieldrow"><button class="btn" data-act="reverse">Reverse direction</button><button class="btn" data-act="delete">Delete</button></div>`;
   } else { b.className='boxin muted'; b.textContent=EMPTY_SEL; }

@@ -1,6 +1,6 @@
 /* 2D schematic view: render + interaction */
 const V={x:40,y:20,k:1};
-const CATFILL={G:'#ffe1d6',S:'#fff0c9',T:'#dcf3e6',W:'#e9e2fa'};
+const CATFILL={G:'#ffe1d6',S:'#fff0c9',T:'#dcf3e6',W:'#e9e2fa',P:'#e3edfb'};
 let GUIDES=[]; let MOUSE={x:0,y:0};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -37,7 +37,7 @@ function pipesSVG(o={}){
     const f=FLUIDS[p.f]||FLUIDS.w, col=f.color;
     const d=hopPath(pts,arr.slice(0,i).map(q=>routes[q.id]));
     const sel=!o.exp&&SEL.kind==='pipe'&&SEL.id===p.id;
-    out+=`<g class="pp" data-pipe="${p.id}">`+(o.exp?'':`<path class="pipe-hit" d="${d}"/>`)+`<path class="pipe${sel?' sel':''}" d="${d}" stroke="${col}" stroke-width="1.5"/>`;
+    out+=`<g class="pp" data-pipe="${p.id}">`+(o.exp?'':`<path class="pipe-hit" d="${d}"/>`)+`<path class="pipe${sel?' sel':''}" d="${d}" stroke="${col}" stroke-width="1.5"${f.dash?` stroke-dasharray="${f.dash}"`:''}/>`;
     if(CFG.flowArrows){ // flow arrow on the longest segment
       let bi=0,bl=0;for(let k=1;k<pts.length;k++){const l=Math.abs(pts[k].x-pts[k-1].x)+Math.abs(pts[k].y-pts[k-1].y);if(l>bl){bl=l;bi=k;}}
       if(bl>26){const a=pts[bi-1],b=pts[bi];const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,dx=Math.sign(b.x-a.x),dy=Math.sign(b.y-a.y);
@@ -111,7 +111,7 @@ function initView2D(){
     if(tp){ const [uid,pid]=tp.dataset.port.split('|');
       if(!PEND){PEND={u:uid,p:pid};MOUSE=pt;renderOverlayOnly();toast('Click another nozzle to connect (Esc cancels)');}
       else if(PEND.u===uid&&PEND.p===pid){PEND=null;renderOverlayOnly();}
-      else { const np=addPipe(PEND,{u:uid,p:pid}); PEND=null; if(np){selectPipe(np.id);toast('Connected '+np.id,true);} changed(); }
+      else { const np=addPipe(PEND,{u:uid,p:pid}); PEND=null; if(np){selectPipe(np.id);toast('Connected '+np.id,true);} else if(ADDERR) toast(ADDERR); changed(); }
       drag={kind:'none'}; return; }
     if(th&&SEL.kind==='unit'){ const u=unit(SEL.id); drag={kind:'resize',h:th.dataset.handle,u,start:pt,o:{w:usize(u).w,h:usize(u).h,x:u.x,y:u.y}}; return; }
     if(tu){ const id=tu.dataset.unit; const u=unit(id);

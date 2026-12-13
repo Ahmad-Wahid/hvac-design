@@ -12,7 +12,7 @@ function applyCfg(){document.body.classList.toggle('calm',!!CFG.calmMotion);}
 /* ---------- starter ---------- */
 function fillTemplates(el){
   el.innerHTML=`<h4>Starter system</h4>
-   <p class="small muted" style="margin:2px 0 8px">HVAC Design currently ships one system.</p>
+   <p class="small muted" style="margin:2px 0 8px">Pick a starting point. The heat-pump loop and the solar system are separate drawings.</p>
    <div id="tplList">${TPL.map((t,i)=>`<button class="tplItem" data-t="${i}"><b>${esc(t.name)}</b><span>${esc(t.desc)}</span></button>`).join('')}</div>`;
   el.querySelector('#tplList').onclick=e=>{
     const t=e.target.closest('[data-t]'); if(!t) return;

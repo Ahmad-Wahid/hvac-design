@@ -9,10 +9,10 @@
             loss = standing loss kWh per 24 h at 55 °C store / 18 °C room; chg, dis = maximum charge / discharge power in kW (0 = no limit);
             hys = control hysteresis in K (heat pumps start this far below the set-point); sensor = control sensor height in % of the cylinder.
    Standby electricity (always drawn while not running): heat pump sb in W, circulator pump sbp in W. */
-const LV_DEF={cap:3.5,kwh:16.4,loss:1.6,chg:0,dis:0,hys:7,sensor:30,sb:10,sbp:1,kind:'basin',pw:0.05};
+const LV_DEF={cap:3.5,kwh:16.4,loss:1.6,chg:0,dis:0,hys:7,sensor:30,sb:10,sbp:1,kind:'basin',pw:0.05,kwp:4,use:9,bkwh:5,bkw:2.5,gimp:10,gexp:3,sell:'bat'};
 const LV_CPW=4.186/3600, LV_NOM_DT=47, LV_LOSS_DT=37;     // kWh per litre per K; nominal swing; 55 °C store vs 18 °C room
 const LIVE={on:false,playing:false,t:0,spd:24,skip:true,params:{climate:'winter',sp:55,dem:1,hys:7},extra:[],tr:null,sum:null,model:null,sig:'',ref:null,raf:0,last:0,N:12,summaryShown:false};
-const LV_ROLE={ashp:'src',tank:'store',pump:'mover',dhw:'sink'};   // glyph -> role in the simulation
+const LV_ROLE={ashp:'src',tank:'store',pump:'mover',dhw:'sink',pv:'gen',bat:'batt',grid:'grid',load:'load'};   // glyph -> role in the simulation
 const LV_CLIMATES={
   cold:{n:'Cold winter −4 °C',m:-4,a:4,tm:6},
   winter:{n:'Winter 3 °C',m:3,a:4.5,tm:8},
@@ -22,6 +22,10 @@ const LV_OUTLETS=[{kind:'basin',name:'Kitchen / basin',flow:5,T:45,col:'#12a5a0'
 const lvOut=kind=>LV_OUTLETS.find(o=>o.kind===kind)||LV_OUTLETS[0];
 /* [start minute, duration min, outlet index]  — each tap replays the schedule of its kind, staggered by 11 min per extra tap of that kind */
 const LV_DRAWS=[[400,6,1],[415,6,1],[435,2,0],[450,3,0],[730,5,0],[780,1,0],[1075,6,0],[1110,7,1],[1140,8,0],[1215,6,1],[1260,3,0],[1330,2,0]];
+/* PV system: separate from the heat-pump system (own sun, own building load; it never changes the heat-pump day).
+   Sun per climate: [sunrise h, sunset h, peak output as a share of the array's peak power]. Load: [from h, to h, relative level], scaled to the `use` rating. */
+const LV_SUN={cold:[8.5,15.5,.35],winter:[7.5,16.5,.40],mild:[6,19,.65],summer:[4.5,21.5,.90]}, LV_SUN_SHAPE=1.3, LV_BAT_ETA=.95;
+const LV_LOAD=[[0,6.5,.4],[6.5,9,1.6],[9,17.5,.7],[17.5,22.5,2],[22.5,24,.4]];
 const LV_SPEEDS=[['24 h in 30 s',48],['24 h in 1 min',24],['24 h in 2 min',12],['24 h in 5 min',4.8]];
 const lvRating=(u,k)=>{const v=u.s&&u.s[k];
   if((v===undefined||v===''||v===null)&&k==='kwh'&&u.s&&+u.s.vol>0) return Math.round(u.s.vol*LV_CPW*LV_NOM_DT*10)/10;   // drawings from before kWh ratings stored litres
@@ -33,7 +37,7 @@ function liveModel(){
   const pick=r=>S.units.filter(u=>role(u)===r);
   const hpU=pick('src'),tkU=pick('store'),pmU=pick('mover'),tpU=pick('sink');
   const adj={}; S.units.forEach(u=>adj[u.id]=[]);
-  S.pipes.forEach(p=>{if(adj[p.a.u]&&adj[p.b.u]){adj[p.a.u].push({to:p.b.u,pipe:p.id});adj[p.b.u].push({to:p.a.u,pipe:p.id});}});
+  S.pipes.forEach(p=>{if(p.f!=='p'&&adj[p.a.u]&&adj[p.b.u]){adj[p.a.u].push({to:p.b.u,pipe:p.id});adj[p.b.u].push({to:p.a.u,pipe:p.id});}});
   const tankIdx={}; tkU.forEach((u,i)=>tankIdx[u.id]=i);
   /* nearest cylinder reachable from a unit, passing only through circulator pumps */
   const route=(u,ban)=>{
@@ -62,12 +66,33 @@ function liveModel(){
   const taps=tpU.map(u=>{const kind=lvRating(u,'kind'),rank=kc[kind]||0;kc[kind]=rank+1;return {u,id:u.id,kind,rank,...route(u)};});
   const seen={}; hps.forEach(h=>{h.stage=seen[h.tank]||0;seen[h.tank]=h.stage+1;});   // lead / lag order on a shared cylinder
   let why='';
-  if(!hps.length) why='add an air-to-water heat pump'; else if(!tanks.length) why='add a hot-water cylinder';
+  if(!hps.length) why='add an air-to-water heat pump (or wire up solar PV, a battery or a grid connection)'; else if(!tanks.length) why='add a hot-water cylinder';
   else if(!hps.some(h=>h.tank>=0)) why='pipe a heat pump to a cylinder, directly or through a circulator pump';
-  const sig=JSON.stringify([hps.map(h=>[h.id,h.cap,h.sb,h.tank,h.pipes,h.ret&&h.ret.pipes,h.pumpIds]),tanks.map(t=>[t.id,t.kwh,t.loss,t.chg,t.dis,t.gauge,t.hys,t.sensor]),taps.map(t=>[t.id,t.kind,t.tank,t.pipes]),pmU.map(u=>[u.id,lvRating(u,'pw'),lvRating(u,'sbp')])]);
+  /* Electricity. Wires (pipes of fluid 'p') join PV arrays, batteries, grid connections, building loads and the power inlets of heat pumps and
+     circulator pumps. Every wired group is one network; a network that has a source (PV, battery or grid) gets its own day in livePv(). */
+  const num2=(u,k)=>{const v=+lvRating(u,k);return Math.max(0,Number.isFinite(v)?v:LV_DEF[k]);};
+  const sumR=(us,k)=>us.reduce((a,u)=>a+num2(u,k),0);
+  const eadj={}; S.pipes.forEach(p=>{if(p.f!=='p'||!adj[p.a.u]||!adj[p.b.u])return;(eadj[p.a.u]=eadj[p.a.u]||[]).push(p.b.u);(eadj[p.b.u]=eadj[p.b.u]||[]).push(p.a.u);});
+  const nets=[],eseen=new Set(),src=u=>['gen','batt','grid'].includes(role(u));
+  S.units.forEach(u0=>{
+    if(eseen.has(u0.id)||(!eadj[u0.id]&&!src(u0))) return;
+    const comp=[u0.id]; eseen.add(u0.id);
+    for(let i=0;i<comp.length;i++) (eadj[comp[i]]||[]).forEach(to=>{if(!eseen.has(to)){eseen.add(to);comp.push(to);}});
+    const us=comp.map(unit),of=r=>us.filter(u=>role(u)===r); if(!us.some(src)) return;
+    /* nodes: every part on this network, with what it contributes (shares split a total between like parts); wires: the pipes of fluid 'p' between them */
+    const nodes=us.map(u=>{const r=role(u),n={id:u.id,r};
+      if(r==='gen')n.w=num2(u,'kwp'); else if(r==='batt')n.w=num2(u,'bkw'); else if(r==='grid'){n.gi=num2(u,'gimp');n.ge=num2(u,'gexp');} else if(r==='load')n.w=num2(u,'use');
+      else if(r==='src')n.k=hpU.indexOf(u); else if(r==='mover')n.k=pmU.indexOf(u); else return null; return n;}).filter(Boolean);
+    const gr=of('grid'),hs=of('load')[0],pol=hs?String(lvRating(hs,'sell')):'bat';      // the house decides what happens to surplus power
+    nets.push({kwp:sumR(of('gen'),'kwp'),batKwh:sumR(of('batt'),'bkwh'),batKw:sumR(of('batt'),'bkw'),grid:gr.length>0,impKw:sumR(gr,'gimp'),expKw:sumR(gr,'gexp'),use:sumR(of('load'),'use'),
+      sell:['bat','sell','never'].includes(pol)?pol:'bat',house:hs?hs.id:null,nodes,wires:S.pipes.filter(p=>p.f==='p'&&comp.includes(p.a.u)&&comp.includes(p.b.u)).map(p=>({id:p.id,a:p.a.u,b:p.b.u})),
+      nPv:of('gen').length,nBat:of('batt').length,nLoad:of('load').length});
+  });
+  const power=!hps.length&&nets.length>0; if(power) why='';      // no heat pump but a powered network: the demo runs the electricity day alone
+  const sig=JSON.stringify([power,nets,hps.map(h=>[h.id,h.cap,h.sb,h.tank,h.pipes,h.ret&&h.ret.pipes,h.pumpIds]),tanks.map(t=>[t.id,t.kwh,t.loss,t.chg,t.dis,t.gauge,t.hys,t.sensor]),taps.map(t=>[t.id,t.kind,t.tank,t.pipes]),pmU.map(u=>[u.id,lvRating(u,'pw'),lvRating(u,'sbp')])]);
   /* each circulator pump: its electric power, and which heat pumps' circuits it belongs to (it runs while any of them runs) */
   const pumpInfo=pmU.map(u=>({id:u.id,pw:Math.max(0,+lvRating(u,'pw')||0),sb:Math.max(0,+lvRating(u,'sbp')||0)/1000,ks:hps.map((h,k)=>h.pumpIds.includes(u.id)?k:-1).filter(k=>k>=0)}));
-  return {hps,tanks,pumps:pmU,pumpInfo,taps,ok:!why,why,sig};
+  return {hps,tanks,pumps:pmU,pumpInfo,taps,nets,power,ok:!why,why,sig};
 }
 
 /* ---------------- physics ---------------- */
@@ -145,6 +170,68 @@ function liveSim(M){
     toutMin:Math.min(...tr.map(r=>r.tout)),toutMax:Math.max(...tr.map(r=>r.tout)),topMin:Math.min(...tops),topMax:Math.max(...tops)};
   return tr;
 }
+/* Electricity networks. Each wired network has PV, batteries, an optional grid connection and loads: building loads (a daily shape scaled to
+   their `use`) plus the electricity of every heat pump and circulator pump wired to it, taken from the heat-pump day `tr`.
+   PV serves the loads first; a surplus charges the battery, then goes to the grid up to its export limit (the rest is lost);
+   a shortfall comes from the battery, then from the grid up to its import capacity (the rest is left unserved).
+   No grid connection = both limits are 0. Run twice, the second pass recorded. The heat-pump day itself is never changed by this.
+   Also returns the power on every wire, minute by minute (o.wf[wireId][m], kW, + = from the wire's a end to its b end): the network is
+   treated as a tree, and the flow on a wire is the net power of everything beyond it. */
+function livePv(M,tr){
+  if(!tr||!M.nets||!M.nets.length) return null;
+  const [rise,set,peak]=LV_SUN[LIVE.params.climate],eta=LV_BAT_ETA;
+  const raw=[];for(let m=0;m<1440;m++){const h=m/60;raw.push(LV_LOAD.find(x=>h>=x[0]&&h<x[1])[2]);}
+  const rs=raw.reduce((a,b)=>a+b,0),Z=()=>new Array(1440).fill(0),unit=rs>0?60/rs:0;
+  const o={g:Z(),l:Z(),c:Z(),d:Z(),s:Z(),i:Z(),e:Z(),u:Z(),x:Z(),ug:Z(),xg:Z(),cap:0,wf:{},net:[]};
+  const T={gen:0,load:0,direct:0,toBat:0,fromBat:0,imp:0,exp:0,unserved:0,curtailed:0,hp:0,hpSolar:0};
+  M.nets.forEach(N=>{
+    const hz={i:Z(),e:Z(),l:Z(),g:Z()}; o.net.push(hz);
+    const cap=N.batKwh,bkw=N.batKw,impMax=N.grid?N.impKw:0,expMax=N.grid?N.expKw:0; let soc=cap*.5; o.cap+=cap;
+    // spanning tree over the wires (BFS), so every wire can be given the net power beyond it
+    const idx={}; N.nodes.forEach((n,i)=>idx[n.id]=i);
+    const ord=[],par=N.nodes.map(()=>null),seen=new Set();
+    N.nodes.forEach((_,i0)=>{ if(seen.has(i0)) return; seen.add(i0); const q=[i0];
+      for(let h=0;h<q.length;h++){const a=q[h]; ord.push(a);
+        N.wires.forEach(w=>{const ia=idx[w.a],ib=idx[w.b]; if(ia===undefined||ib===undefined) return; const to=ia===a?ib:ib===a?ia:-1; if(to<0||seen.has(to)) return; seen.add(to); par[to]={p:a,w}; q.push(to);});}});
+    const wf={}; N.wires.forEach(w=>{wf[w.id]=Z(); o.wf[w.id]=wf[w.id];});
+    for(let pass=0;pass<2;pass++) for(let m=0;m<1440;m++){
+      const h=m/60,g=h<=rise||h>=set?0:N.kwp*peak*Math.pow(Math.sin(Math.PI*(h-rise)/(set-rise)),LV_SUN_SHAPE);
+      let hpL=0,l=0;
+      const ld=N.nodes.map(n=>{let v=0;
+        if(n.r==='load') v=raw[m]*n.w*unit;
+        else if(n.r==='src'){v=tr[m].hp[n.k].p+(tr[m].hp[n.k].on?0:M.hps[n.k].sb); hpL+=v;}
+        else if(n.r==='mover'){const pi=M.pumpInfo[n.k]; v=tr[m].pp[n.k]+(pi.ks.some(q=>tr[m].hp[q].on)?0:pi.sb); hpL+=v;}
+        l+=v; return v;});
+      const direct=Math.min(g,l),surplus=g-direct,deficit=l-direct;
+      /* the house decides where a surplus goes: 'bat' = battery first, then sell; 'sell' = sell first (up to the export limit), battery gets the rest; 'never' = never sell */
+      const eMax=N.sell==='never'?0:expMax,room=()=>cap>0?Math.min(bkw,(cap-soc)*60/eta):0; let chg,exp;
+      if(N.sell==='sell'){exp=Math.min(surplus,eMax);chg=Math.min(surplus-exp,room());} else {chg=Math.min(surplus,room());exp=Math.min(surplus-chg,eMax);}
+      soc+=chg*eta/60; const cur=surplus-chg-exp;
+      const dis=cap>0?Math.min(deficit,bkw,soc*60*eta):0; soc-=dis/eta/60;
+      const short=deficit-dis,imp=Math.min(short,impMax),uns=short-imp;
+      if(pass){
+        T.gen+=g/60;T.load+=l/60;T.direct+=direct/60;T.toBat+=chg/60;T.fromBat+=dis/60;T.imp+=imp/60;T.exp+=exp/60;T.unserved+=uns/60;T.curtailed+=cur/60;
+        T.hp+=hpL/60; T.hpSolar+=l>0?hpL*(direct+dis)/l/60:0;
+        o.g[m]+=g;o.l[m]+=l;o.c[m]+=chg;o.d[m]+=dis;o.s[m]+=soc;o.i[m]+=imp;o.e[m]+=exp;o.u[m]+=uns;o.x[m]+=cur;
+        if(N.grid){o.ug[m]+=uns;o.xg[m]+=cur;}
+        hz.i[m]=imp;hz.e[m]=exp;hz.l[m]=l;hz.g[m]=g;
+        if(N.wires.length){
+          const sf=l>0?(l-uns)/l:1;
+          const sub=N.nodes.map((n,i)=>n.r==='gen'?(N.kwp>0?n.w/N.kwp:0)*(g-cur):n.r==='batt'?(bkw>0?n.w/bkw:0)*(dis-chg):
+            n.r==='grid'?(impMax>0?n.gi/impMax:0)*imp-(expMax>0?n.ge/expMax:0)*exp:-ld[i]*sf);      // + = the part puts power on the network
+          for(let q=ord.length-1;q>=0;q--){const c=ord[q],pr=par[c]; if(!pr) continue; sub[pr.p]+=sub[c]; wf[pr.w.id][m]=pr.w.a===N.nodes[c].id?sub[c]:-sub[c];}
+        }
+      }
+    }
+  });
+  T.selfCons=T.gen>0?(T.gen-T.exp-T.curtailed)/T.gen:0; T.selfSuff=T.load>0?(T.load-T.imp-T.unserved)/T.load:0;
+  o.sum=T; return o;
+}
+/* a day with no heat pump: only the electricity networks run, so the heat-pump trace is an empty stand-in */
+function lvStubDay(){
+  const C=LV_CLIMATES[LIVE.params.climate],N=LIVE.N;
+  return Array.from({length:1440},(_,m)=>({tout:lvOutdoor(m/60,C),hp:[],pp:[],tp:[],tk:[],tq:[],store:new Array(N).fill(0),pw:0,sb:0,q:0,p:0,eel:0,qc:0,vt:0,starts:0}));
+}
 /* The day is calculated by the Python engine behind serve.py (hvacdesign/, POST /api/simulate) when the page is served by it.
    If that is not there, or fails, the page's own liveSim() above does the same calculation. A newer request always wins:
    an answer to an older one is dropped. */
@@ -152,22 +239,24 @@ let lvReq=0;
 async function lvRun(M){
   const id=++lvReq; LIVE.pending=true;
   const done=r=>{ if(id===lvReq) LIVE.pending=false; return id===lvReq?r:null; };
+  LIVE.powerOnly=!!M.power;
+  if(M.power){ LIVE.sum=null; LIVE.engine='browser'; const tr=lvStubDay(); LIVE.pv=livePv(M,tr); return done(tr); }
   if(CFG.pyEngine!==false&&!LIVE.pyOff&&location.protocol!=='file:'&&!/\.github\.io$/.test(location.hostname)){   // a static host (file, GitHub Pages) has no engine behind it
     try{
-      const P=LIVE.params,drawing={units:S.units.map(u=>({id:u.id,type:u.type,s:u.s||{}})),pipes:S.pipes.map(p=>({id:p.id,a:{u:p.a.u},b:{u:p.b.u}}))};
+      const P=LIVE.params,drawing={units:S.units.map(u=>({id:u.id,type:u.type,s:u.s||{}})),pipes:S.pipes.filter(p=>p.f!=='p').map(p=>({id:p.id,a:{u:p.a.u},b:{u:p.b.u}}))};   // the Python engine simulates the water system only: no wires
       const r=await fetch('api/simulate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({drawing,params:{climate:P.climate,sp:P.sp,dem:P.dem,extra:LIVE.extra}})});
       if(id!==lvReq) return null;
       if(r.ok){ const d=await r.json();
         if(id!==lvReq) return null;
-        if(d.tr&&d.tr.length===1440&&d.n&&d.n.hps===M.hps.length&&d.n.tanks===M.tanks.length&&d.n.taps===M.taps.length){ LIVE.sum=d.sum; LIVE.engine='python'; return done(d.tr); } }
+        if(d.tr&&d.tr.length===1440&&d.n&&d.n.hps===M.hps.length&&d.n.tanks===M.tanks.length&&d.n.taps===M.taps.length){ LIVE.sum=d.sum; LIVE.engine='python'; LIVE.pv=livePv(M,d.tr); return done(d.tr); } }   /* electricity networks are always worked out here, from the day the engine returned */
       else if([404,405,501].includes(r.status)) LIVE.pyOff=true;                        // no engine on this server: stop asking
       else if(r.status>=500&&!LIVE.pyWarned){ LIVE.pyWarned=true; toast('The Python engine failed, so the page calculates the day itself.'); }
     }catch(e){ if(id!==lvReq) return null; }
   }
-  LIVE.engine='browser'; return done(liveSim(M));
+  LIVE.engine='browser'; const tr=liveSim(M); LIVE.pv=livePv(M,tr); return done(tr);
 }
 function liveApply(tr){
-  LIVE.tr=tr; liveSystemLabel(); liveBuild(); liveBuildCharts();
+  LIVE.tr=tr; const dk=$('#liveDock'); if(dk) dk.classList.toggle('pwr',!!(LIVE.model&&LIVE.model.power)); liveSystemLabel(); liveBuild(); liveBuildCharts();
   if(LIVE.starting){ LIVE.starting=false; LIVE.playing=true; liveLoopStart(); }
   liveRender();
 }
@@ -250,6 +339,19 @@ function liveBuild(){
     const id='lvp'+ref.pipes.length; ref.pipes.push({id,gid:id+'g',kind});
     s+=`<path id="${id}g" d="${d}" fill="none" stroke="#f90" stroke-width="6" stroke-linecap="round" opacity="0"/><path id="${id}" class="lv-flow${kind.rev?' rev':''}" d="${d}" stroke="#f90" stroke-width="3" opacity="0"/>`;
   });
+  // electricity wires: the flow on each wire this minute (LIVE.pv.wf), drawn like the water pipes plus a kW label
+  ref.wires=[];
+  S.pipes.forEach(p=>{
+    if(p.f!=='p'||!LIVE.pv||!LIVE.pv.wf[p.id]) return; const pts=routePipe(p); if(pts.length<2) return; const d=hopPath(pts,[]),id='lvw'+ref.wires.length;
+    let bi=1,bl=0; for(let k=1;k<pts.length;k++){const l=Math.abs(pts[k].x-pts[k-1].x)+Math.abs(pts[k].y-pts[k-1].y);if(l>bl){bl=l;bi=k;}}
+    const A=pts[bi-1],B=pts[bi],mx=(A.x+B.x)/2,my=(A.y+B.y)/2,horiz=Math.abs(B.x-A.x)>=Math.abs(B.y-A.y);
+    ref.wires.push({id,gid:id+'g',tid:id+'t',wid:p.id});
+    s+=`<path id="${id}g" d="${d}" fill="none" stroke="#2563eb" stroke-width="6" stroke-linecap="round" opacity="0"/><path id="${id}" class="lv-flow" d="${d}" stroke="#2563eb" stroke-width="2.6" opacity="0"/>`+
+       `<text id="${id}t" x="${mx+(horiz?0:6)}" y="${my+(horiz?-5:3)}" font-size="7.5" font-weight="bold" text-anchor="${horiz?'middle':'start'}" class="lv-t" fill="#1d4ed8"></text>`;
+  });
+  // the house: what it is doing with the grid right now
+  ref.houses=[]; M.nets.forEach((N,ni)=>{ const hu=N.house&&unit(N.house); if(!hu) return; const hb=bbox(hu); ref.houses.push({ni,id:'lvHs'+ni});
+    s+=`<text id="lvHs${ni}" x="${hb.x+hb.w/2}" y="${hb.y+hb.h+20}" font-size="8.5" font-weight="bold" text-anchor="middle" class="lv-t"></text><text id="lvHs${ni}b" x="${hb.x+hb.w/2}" y="${hb.y+hb.h+30}" font-size="7" text-anchor="middle" class="lv-t sub"></text>`; });
   // cylinders: stratification
   M.tanks.forEach((T,ti)=>{
     const tk=T.u,tb=bbox(tk),td=defOf(tk),us=usize(tk),ir=innerRect(td,us.w,us.h),sx=tb.w/us.w,sy=tb.h/us.h;
@@ -299,6 +401,16 @@ function liveRender(){
     if(p.kind.k==='loop'){const on=p.kind.ks.filter(k=>st.hp[k].on);act=on.length>0;T=Math.min(62,st.hp[on.length?on[0]:p.kind.ks[0]].Tsup)-(p.kind.ret?8:0);}
     else{const j=p.kind.j,t=M.taps[j];act=st.tp[j].fl>0;T=st.tk[t.tank][N-1];}
     const c=lvTcol(T); e.setAttribute('stroke',c);e.setAttribute('opacity',act?1:0); gl.setAttribute('stroke',c);gl.setAttribute('opacity',act?.28:0);});
+  // the house
+  (ref.houses||[]).forEach(h=>{const z=LIVE.pv&&LIVE.pv.net[h.ni],t1=E(h.id),t2=E(h.id+'b'); if(!z||!t1)return; const i=st.i,imp=z.i[i],exp=z.e[i],net=M.nets[h.ni];
+    const txt=exp>0.005?`sells ${lvf(exp,2)} kW to the grid`:imp>0.005?`buys ${lvf(imp,2)} kW from the grid`:'self-supplied';
+    t1.textContent=txt; t1.setAttribute('fill',exp>0.005?'#1a9a4a':imp>0.005?'#c0281c':'#173b72');
+    t2.textContent=`uses ${lvf(z.l[i],2)} kW · ${net.sell==='never'?'never sells':net.sell==='sell'?'sells first':'battery first, then sells'}`;});
+  // electricity wires
+  (ref.wires||[]).forEach(w=>{const e=E(w.id),gl=E(w.gid),tx=E(w.tid),wf=LIVE.pv&&LIVE.pv.wf[w.wid]; if(!e||!wf) return;
+    const f=wf[st.i],a=Math.abs(f),on=a>0.005; e.setAttribute('opacity',on?1:0); gl.setAttribute('opacity',on?.25:0); e.classList.toggle('rev',f<0);
+    e.setAttribute('stroke-width',Math.min(5,2.4+a*.45).toFixed(2)); e.style.animationDuration=(on?Math.max(.25,Math.min(1.6,1.2/(.4+a))):1.6).toFixed(2)+'s';
+    if(tx) tx.textContent=on?lvf(a,a<10?2:1)+' kW':'';});
   // cylinders
   ref.tanks.forEach(ti=>{for(let k=0;k<N;k++){const sEl=E(`lvs${ti}_${k}`); if(sEl)sEl.setAttribute('stop-color',lvTcol(st.tk[ti][N-1-k]));}
     const so=lvStore(M,st,ti),f=E('lvSocF'+ti),pc=Math.min(100,so.pct),g=ref.soc.find(x=>x.ti===ti);
@@ -324,7 +436,7 @@ function liveRender(){
     t.textContent=f>0?`${lvf(f)} L/min · ${lvf(x.td)} °C`:'closed'; t.setAttribute('fill',f>0?(x.td<x.tgt-3?'#c0281c':'#173b72'):'#8a96a6');
     const top=st.tk[T.tank][N-1];
     s2.textContent=f>0?(x.td<x.tgt-3?'⚠ lukewarm — tank depleted':`target ${lvf(x.tgt,0)} °C · hot-water share ${lvf(Math.min(100,100*(x.tgt-Tm)/Math.max(1,top-Tm)),0)} %`):'';});
-  liveKpis(st); liveClockCard(st); liveChartFrame();
+  livePvKpis(); if(!M.power) liveKpis(st); liveClockCard(st); liveChartFrame();
 }
 
 /* ---------------- dock UI ---------------- */
@@ -361,11 +473,14 @@ function liveDock(){
   new ResizeObserver(()=>{if(LIVE.on&&LIVE.tr){liveBuildCharts();liveChartFrame();}}).observe($('#lvChWrap'));
   // kpi tiles
   const K=[['kOut','Outdoor air','°C'],['kHp','Heat pumps',''],['kQ','Heat output','kW'],['kP','Electric input','kW'],['kCop','COP now',''],['kTop','Tank top','°C'],['kMid','Stored heat',''],['kBot','Tank bottom','°C'],['kFl','Tap flow','L/min'],['kE','Electricity today','kWh'],['kSpf','Daily COP so far',''],['kV','Tap water used','L']];
-  $('#lvKpis').innerHTML=K.map(k=>`<div class="kpi" id="${k[0]}"><div class="kl">${k[1]}</div><div class="kv2"><b>–</b><small>${k[2]}</small></div><div class="ks"></div></div>`).join('');
+  K.push(['kPv','Solar output','kW'],['kBat','Battery',''],['kGrid','Grid','kW']);   // shown only when the drawing has PV
+  $('#lvKpis').innerHTML=K.map(k=>`<div class="kpi${['kPv','kBat','kGrid'].includes(k[0])?'':' hw'}" id="${k[0]}"><div class="kl">${k[1]}</div><div class="kv2"><b>–</b><small>${k[2]}</small></div><div class="ks"></div></div>`).join('');
+  ['lvSp','lvDem'].forEach(id=>{const l=$('#'+id).closest('label'); if(l) l.classList.add('hw');}); ['lvShower','lvTap','lvClear'].forEach(id=>$('#'+id).classList.add('hw'));
   return d;
 }
 function liveSystemLabel(){
   const e=$('#lvSys'),M=LIVE.model; if(!e||!M) return; const pl=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+  if(M.power){ e.textContent=`${lvf(M.nets.reduce((a,n)=>a+n.kwp,0),1)} kWp PV  |  battery ${lvf(M.nets.reduce((a,n)=>a+n.batKwh,0),1)} kWh  |  grid ${M.nets.some(n=>n.grid)?'connected':'none'}  |  browser engine`; return; }
   e.textContent=`${pl(M.hps.length,'heat pump')} · ${lvf(M.hps.reduce((a,h)=>a+h.cap,0),1)} kW  |  ${pl(M.tanks.length,'cylinder')} · ${lvf(M.tanks.reduce((a,t)=>a+t.kwh,0),1)} kWh  |  ${pl(M.taps.length,'tap')}  |  ${LIVE.engine==='python'?'Python engine':'browser engine'}`;
 }
 function lvSet(id,v,sub,col){const e=$('#'+id); if(!e)return; e.querySelector('b').textContent=v; e.querySelector('.ks').textContent=sub||''; e.querySelector('b').style.color=col||'';}
@@ -384,6 +499,18 @@ function liveKpis(st){
   lvSet('kFl',lvf(flow),flow>0?`delivered ${lvf(td)} °C`:'no draw-off',lvLuke(st)?'#c0281c':'');
   lvSet('kE',lvf(st.eel,2),'since 00:00'); lvSet('kSpf',st.eel>0.01?lvf(st.qc/st.eel,2):'–',`${lvf(st.qc,1)} kWh heat`); lvSet('kV',lvf(st.vt,0),`mains ${lvf(Tm,0)} °C`);
 }
+function livePvKpis(){
+  const M=LIVE.model,P=LIVE.pv,on=!!(M&&M.nets&&M.nets.length&&P),i=Math.min(1439,Math.max(0,Math.floor(LIVE.t)));
+  ['kPv','kBat','kGrid'].forEach(id=>{const e=$('#'+id); if(e) e.style.display=on?'':'none';}); if(!on) return;
+  lvSet('kPv',lvf(P.g[i],2),`wired load ${lvf(P.l[i],2)} kW`,P.g[i]>0?'#d98a00':'');
+  if(P.cap>0){const pc=P.s[i]/P.cap*100; lvSet('kBat',lvf(pc,0)+' %',P.c[i]>0.005?`charging ${lvf(P.c[i],2)} kW`:P.d[i]>0.005?`discharging ${lvf(P.d[i],2)} kW`:`${lvf(P.s[i],1)} / ${lvf(P.cap,1)} kWh`,lvSocCol(pc));}
+  else lvSet('kBat','–','no battery');
+  const net=P.i[i]-P.e[i];
+  const lim=k=>M.nets.reduce((a,n)=>a+(n.grid?n[k]:0),0);
+  if(P.u[i]>0.005) lvSet('kGrid',lvf(P.u[i],2),P.ug[i]>0.005?`unserved — import capacity ${lvf(lim('impKw'),1)} kW reached`:'unserved — no grid wired','#c0281c');
+  else if(P.x[i]>0.005) lvSet('kGrid',lvf(P.x[i],2),P.xg[i]>0.005?`PV lost — export limit ${lvf(lim('expKw'),1)} kW reached`:'PV lost — no grid wired','#c0281c');
+  else lvSet('kGrid',lvf(Math.abs(net),2),net>0.005?`importing · max ${lvf(lim('impKw'),1)} kW`:net<-0.005?`exporting · max ${lvf(lim('expKw'),1)} kW`:'idle',net>0.005?'#c0281c':net<-0.005?'#1a9a4a':'');
+}
 function liveClockCard(st){
   const h=(LIVE.t/60)%24,day=h>=7&&h<18.5;
   $('#lcIcon').textContent=h>=6&&h<8?'🌅':h>=17.5&&h<20?'🌇':day?'☀️':'🌙'; $('#lcTime').textContent=lvClock(LIVE.t);
@@ -398,6 +525,7 @@ function liveBuildCharts(){
   const wrap=$('#lvChWrap'),cv=$('#lvChart'),M=LIVE.model; if(!wrap||!LIVE.tr||!M) return; const W=wrap.clientWidth,H=wrap.clientHeight; if(W<50||H<50) return; const dpr=window.devicePixelRatio||1;
   cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';
   const b=document.createElement('canvas'); b.width=W*dpr;b.height=H*dpr; const x=b.getContext('2d'); x.scale(dpr,dpr); LIVE.base=b; LIVE.cw=W;LIVE.ch=H;
+  if(M.power) return lvPowerCharts(x,W,H);
   const ml=44,mr=8,pw=W-ml-mr,X=m=>ml+m/1440*pw,tr=LIVE.tr,P=LIVE.params,N=LIVE.N,capSum=M.hps.reduce((a,h)=>a+h.cap,0); x.font='10px Inter,Arial,sans-serif'; x.textBaseline='middle';
   const panes=[0,1,2,3].map(i=>lvPane(H,i));
   // grid + frame
@@ -431,6 +559,24 @@ function liveBuildCharts(){
   lx=ml+112;[...new Set(M.taps.map(t=>t.kind))].forEach(k=>{const o=lvOut(k);if(lx+o.name.length*6+13>W-mr)return;x.fillStyle=o.col;x.fillRect(lx,panes[3].y0+5,10,5);x.fillStyle='#556';x.fillText(o.name,lx+13,panes[3].y0+9);lx+=o.name.length*6+28;});
   x.fillStyle='#9aa7ba';x.textAlign='right';x.fillText('set-point',ml+pw-4,Y(P.sp)-5);
 }
+/* charts for a day with no heat pump: PV and use, battery charge, grid flow */
+function lvPowerCharts(x,W,H){
+  const P=LIVE.pv; if(!P) return; const ml=44,mr=8,pw=W-ml-mr,X=m=>ml+m/1440*pw,mt=6,mb=16,gap=6,ph=(H-mt-mb-2*gap)/3,pane=i=>({y0:mt+i*(ph+gap),h:ph});
+  x.font='10px Inter,Arial,sans-serif'; x.textBaseline='middle';
+  [0,1,2].forEach(i=>{const p=pane(i);x.fillStyle='#fafbfd';x.fillRect(ml,p.y0,pw,p.h);x.strokeStyle='#e3e8ef';x.lineWidth=1;for(let h=0;h<=24;h+=3){x.beginPath();x.moveTo(X(h*60)+.5,p.y0);x.lineTo(X(h*60)+.5,p.y0+p.h);x.stroke();}x.strokeStyle='#c9d2de';x.strokeRect(ml+.5,p.y0+.5,pw,p.h);});
+  x.fillStyle='#667';x.textAlign='center';for(let h=0;h<=24;h+=3){x.fillText(String(h).padStart(2,'0'),X(h*60),H-7);}
+  const area=(arr,Y,p,col,line)=>{x.fillStyle=col;x.beginPath();x.moveTo(X(0),Y(0));arr.forEach((v,i)=>x.lineTo(X(i),Y(v)));x.lineTo(X(1439),Y(0));x.closePath();x.fill();if(line){x.strokeStyle=line;x.lineWidth=1.3;x.beginPath();arr.forEach((v,i)=>{i?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v));});x.stroke();}};
+  const axis=(p,Y,top)=>{x.textAlign='right';[0,top/2,top].forEach(v=>{x.fillStyle='#778';x.fillText(Math.round(v*10)/10,ml-5,Y(v));});};
+  let p=pane(0),top=Math.max(2,Math.ceil(Math.max(...P.g,...P.l)*1.15)),Y=v=>p.y0+p.h*(1-v/top); axis(p,Y,top);
+  area(P.g,Y,p,'rgba(240,170,20,.38)','#d98a00'); x.strokeStyle='#173b72';x.lineWidth=1.4;x.beginPath();P.l.forEach((v,i)=>{i?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v));});x.stroke();
+  p=pane(1);const Y2=v=>p.y0+p.h*(1-v/100); x.textAlign='right';[0,50,100].forEach(v=>{x.fillStyle='#778';x.fillText(v,ml-5,Y2(v));});
+  if(P.cap>0) area(P.s.map(v=>v/P.cap*100),Y2,p,'rgba(26,154,74,.22)','#1a9a4a'); else {x.fillStyle='#9aa7ba';x.textAlign='center';x.fillText('no battery',ml+pw/2,p.y0+p.h/2);}
+  p=pane(2);const gmax=Math.max(1,Math.ceil(Math.max(...P.i,...P.e,...P.u,...P.x)*1.15)),Y3=v=>p.y0+p.h*(1-v/gmax); axis(p,Y3,gmax);
+  area(P.i,Y3,p,'rgba(192,40,28,.30)','#c0281c'); area(P.e,Y3,p,'rgba(26,154,74,.30)','#1a9a4a');
+  x.fillStyle='rgba(192,40,28,.9)';P.u.forEach((v,i)=>{if(v>.005)x.fillRect(X(i)-.5,p.y0+p.h-4,Math.max(1.5,pw/1440),4);});
+  x.textAlign='left';x.font='bold 10px Inter,Arial,sans-serif';[['Solar and use  kW',0],['Battery charge  %',1],['Grid  kW',2]].forEach(([t,i])=>{x.fillStyle='#173b72';x.fillText(t,ml+6,pane(i).y0+9);});
+  x.font='10px Inter,Arial,sans-serif';[[['solar','#d98a00'],['use','#173b72']],0,[['import','#c0281c'],['export','#1a9a4a']]].forEach((set,i)=>{if(!set)return;let lx=ml+118;set.forEach(([t,c])=>{x.fillStyle=c;x.fillRect(lx,pane(i).y0+5,10,3);x.fillStyle='#556';x.fillText(t,lx+13,pane(i).y0+9);lx+=t.length*6+28;});});
+}
 function liveChartFrame(){
   const cv=$('#lvChart'); if(!cv||!LIVE.base) return; const c=cv.getContext('2d'),dpr=window.devicePixelRatio||1,W=LIVE.cw,H=LIVE.ch;
   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);c.drawImage(LIVE.base,0,0);c.setTransform(dpr,0,0,dpr,0,0);
@@ -449,12 +595,24 @@ function liveExtra(kind,dur){
 }
 function liveSumEl(){let e=$('#liveSum');if(!e){e=document.createElement('div');e.id='liveSum';$('#center').appendChild(e);}return e;}
 function hideSum(){const e=$('#liveSum');if(e)e.style.display='none';LIVE.summaryShown=false;}
+function lvPvSummary(){
+  const p=LIVE.pv&&LIVE.pv.sum; if(!p) return '';      // LIVE.model is already gone when the day ends, so this reads only LIVE.pv
+  const bat=LIVE.pv.cap>0,pct=x=>lvf(x*100,0)+' %';
+  return `<h3 style="margin-top:10px">Electricity networks · solar${bat?', battery':''} and grid</h3><div class="sg">
+   <div><b>${lvf(p.gen,1)} kWh</b><span>PV generation</span></div><div><b>${pct(p.selfCons)}</b><span>self-consumption (PV used on site)</span></div><div><b>${pct(p.selfSuff)}</b><span>self-sufficiency (use covered by PV${bat?' and battery':''})</span></div>
+   <div><b>${lvf(p.imp,1)} kWh</b><span>grid import</span></div><div><b>${lvf(p.exp,1)} kWh</b><span>grid export</span></div><div><b>${lvf(p.load,1)} kWh</b><span>wired use${bat?' · battery gave '+lvf(p.fromBat,1):''}</span></div>
+   ${p.hp>0.001?`<div><b>${lvf(p.hpSolar,1)} of ${lvf(p.hp,1)} kWh</b><span>heat-pump and pump electricity from PV${bat?'/battery':''} (${pct(p.hpSolar/p.hp)})</span></div>`:''}</div>
+   ${p.unserved>0.005?`<p class="lw">⚠ ${lvf(p.unserved,1)} kWh of use was not supplied: wire a grid connection to the network or raise its import capacity.</p>`:''}${p.curtailed>0.005?`<p class="lw">⚠ ${lvf(p.curtailed,1)} kWh of PV was lost: wire a grid connection, raise its export limit, or add a battery or a load.</p>`:''}`;
+}
 function liveShowSummary(){
-  const s=LIVE.sum,e=liveSumEl(); if(!s||LIVE.summaryShown) return; LIVE.summaryShown=true;
+  const s=LIVE.sum,e=liveSumEl(); if(LIVE.summaryShown) return;
+  if(!s&&LIVE.powerOnly&&LIVE.pv){ LIVE.summaryShown=true; e.innerHTML=`<h3>Day complete · 24 h summary</h3>`+lvPvSummary().replace(/^<h3[^>]*>.*?<\/h3>/,'')+`<div class="sb"><button class="lvb pri" id="lsRe">↻ Run again</button><button class="lvb" id="lsX">Close</button></div>`; e.style.display='block'; $('#lsRe').onclick=()=>{hideSum();liveStart();}; $('#lsX').onclick=hideSum; return; }
+  if(!s) return; LIVE.summaryShown=true;
   e.innerHTML=`<h3>Day complete · 24 h summary</h3><div class="sg">
    <div><b>${lvf(s.eel,1)} kWh</b><span>electricity · pumps ${lvf(s.eelPump,2)} · standby ${lvf(s.eelSb,2)}</span></div><div><b>${lvf(s.qc,1)} kWh</b><span>heat to tank</span></div><div><b>${lvf(s.spf,2)}</b><span>daily COP, whole system</span></div>
    <div><b>${lvf(s.vol,0)} L</b><span>tap water</span></div><div><b>${s.starts}</b><span>compressor starts</span></div><div><b>${lvf(s.runH,1)} h</b><span>heat-pump running time</span></div>
    <div><b>${lvf(s.loss,1)} kWh</b><span>tank losses</span></div><div><b>${s.minDel==null?'–':lvf(s.minDel,1)+' °C'}</b><span>coldest tap water</span></div><div><b>${lvf(s.toutMin,0)}…${lvf(s.toutMax,0)} °C</b><span>outdoor range</span></div></div>
+   ${lvPvSummary()}
    ${s.limChg?`<p class="lw">⚠ A cylinder’s charge limit held the heat pumps back for ${s.limChg} min.</p>`:''}${s.limDis?`<p class="lw">⚠ A cylinder’s discharge limit cut tap flow for ${s.limDis} tap-minute${s.limDis===1?'':'s'}.</p>`:''}${s.luke?`<p class="lw">⚠ ${s.luke} tap-minute${s.luke===1?'':'s'} with lukewarm water — try a larger cylinder, a higher set-point or a bigger heat pump.</p>`:'<p class="ok">✔ Hot water available at every draw-off.</p>'}
    <div class="sb"><button class="lvb pri" id="lsRe">↻ Run again</button><button class="lvb" id="lsX">Close</button></div>`;
   e.style.display='block'; $('#lsRe').onclick=()=>{hideSum();liveStart();}; $('#lsX').onclick=hideSum;
@@ -467,7 +625,7 @@ function liveLoopStart(){ LIVE.last=performance.now(); document.body.classList.r
 function liveTick(now){
   LIVE.raf=0; if(!LIVE.on||!LIVE.playing) return;
   const dt=Math.min(.1,Math.max(0,(now-LIVE.last)/1000||0)); LIVE.last=now; if(!isFinite(LIVE.t))LIVE.t=0;
-  let k=1; if(LIVE.skip&&LIVE.tr){const ix=Math.max(0,Math.min(1439,Math.floor(LIVE.t))),A=LIVE.tr[ix],B=LIVE.tr[Math.min(1439,ix+8)]; if(A&&B&&!A.hp.some(h=>h.on)&&A.tp.every(x=>x.fl===0)&&!B.tp.some(x=>x.fl>0))k=4;}
+  let k=1; if(LIVE.skip&&LIVE.tr&&!(LIVE.model&&LIVE.model.power)){const ix=Math.max(0,Math.min(1439,Math.floor(LIVE.t))),A=LIVE.tr[ix],B=LIVE.tr[Math.min(1439,ix+8)]; if(A&&B&&!A.hp.some(h=>h.on)&&A.tp.every(x=>x.fl===0)&&!B.tp.some(x=>x.fl>0))k=4;}
   LIVE.t+=dt*LIVE.spd*k;
   if(LIVE.t>=1439.99){liveFinish();return;}
   liveRender(); LIVE.raf=requestAnimationFrame(liveTick);

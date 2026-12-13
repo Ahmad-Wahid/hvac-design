@@ -152,14 +152,15 @@ let lvReq=0;
 async function lvRun(M){
   const id=++lvReq; LIVE.pending=true;
   const done=r=>{ if(id===lvReq) LIVE.pending=false; return id===lvReq?r:null; };
-  if(CFG.pyEngine!==false){
+  if(CFG.pyEngine!==false&&!LIVE.pyOff&&location.protocol!=='file:'&&!/\.github\.io$/.test(location.hostname)){   // a static host (file, GitHub Pages) has no engine behind it
     try{
       const P=LIVE.params,drawing={units:S.units.map(u=>({id:u.id,type:u.type,s:u.s||{}})),pipes:S.pipes.map(p=>({id:p.id,a:{u:p.a.u},b:{u:p.b.u}}))};
-      const r=await fetch('/api/simulate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({drawing,params:{climate:P.climate,sp:P.sp,dem:P.dem,extra:LIVE.extra}})});
+      const r=await fetch('api/simulate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({drawing,params:{climate:P.climate,sp:P.sp,dem:P.dem,extra:LIVE.extra}})});
       if(id!==lvReq) return null;
       if(r.ok){ const d=await r.json();
         if(id!==lvReq) return null;
         if(d.tr&&d.tr.length===1440&&d.n&&d.n.hps===M.hps.length&&d.n.tanks===M.tanks.length&&d.n.taps===M.taps.length){ LIVE.sum=d.sum; LIVE.engine='python'; return done(d.tr); } }
+      else if([404,405,501].includes(r.status)) LIVE.pyOff=true;                        // no engine on this server: stop asking
       else if(r.status>=500&&!LIVE.pyWarned){ LIVE.pyWarned=true; toast('The Python engine failed, so the page calculates the day itself.'); }
     }catch(e){ if(id!==lvReq) return null; }
   }

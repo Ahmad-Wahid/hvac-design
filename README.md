@@ -82,6 +82,10 @@ is opened without `serve.py`, the endpoint is missing, or the server errors, the
 JavaScript copy (`liveSim` in `app/js/live.js`) and the label says **browser engine**. Options → "Calculate the day in
 the Python engine" turns the server call off. The two engines give the same results (`tests/`).
 
+## License
+
+[MIT](LICENSE). Use it, learn from it, change it, share it.
+
 ## Contributing
 
 `main` is protected: changes go in through a pull request, never a direct push. The app is published to GitHub Pages

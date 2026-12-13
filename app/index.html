@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0e1520">
-<title>HVAC Design — draw a heat-pump hot-water loop and watch it run</title>
-<meta name="description" content="Draw an air-source heat pump hot-water system as a schematic, and run a live 24-hour simulation.">
+<title>HVAC Design — draw HVAC and energy systems and watch a day run</title>
+<meta name="description" content="Open-source editor and day simulator for HVAC and building energy systems: draw heat pumps, hot-water storage, solar PV, batteries, converters and the grid as a schematic, then run a live 24-hour simulation.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -25,9 +25,9 @@
   </div>
   <input id="projName" type="text" spellcheck="false" placeholder="Untitled system" title="Project name">
   <span class="grow"></span>
-  <button class="tbtn" id="btnTpl" title="Restore the heat-pump starter system"><span class="long">Starter system</span><span class="short">Starter</span> <small>▾</small></button>
+  <button class="tbtn" id="btnTpl" title="Load a starter system"><span class="long">Starter system</span><span class="short">Starter</span> <small>▾</small></button>
   <button class="ibtn on" id="btnInspect" title="Show or hide the Inspect panel"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15"/></svg></button>
-  <button class="tbtn live" id="btnLive" title="Run a live 24-hour simulation of the heat-pump hot-water loop"><i class="ldot"></i><span class="long">Live demo</span><span class="short">Live</span></button>
+  <button class="tbtn live" id="btnLive" title="Run a live 24-hour simulation of the system you drew"><i class="ldot"></i><span class="long">Live demo</span><span class="short">Live</span></button>
 </header>
 
 <div id="restoreBar"><span id="restoreTxt"></span><button class="btn" id="btnRestore">Restore</button><button class="btn" id="btnRestoreClose">Dismiss</button></div>
@@ -92,7 +92,7 @@
 <!-- welcome -->
 <div id="welcome"><div class="wcard">
   <div class="wl" id="wLeft"></div>
-  <div class="wr"><div class="wprev" id="wPrev"></div><div class="wcap">Heat-pump hot-water loop</div></div>
+  <div class="wr"><div class="wprev" id="wPrev"></div><div class="wcap">An example drawing</div></div>
 </div></div>
 
 <script src="js/catalog.js"></script>

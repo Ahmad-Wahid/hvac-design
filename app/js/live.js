@@ -9,7 +9,7 @@
             loss = standing loss kWh per 24 h at 55 °C store / 18 °C room; chg, dis = maximum charge / discharge power in kW (0 = no limit);
             hys = control hysteresis in K (heat pumps start this far below the set-point); sensor = control sensor height in % of the cylinder.
    Standby electricity (always drawn while not running): heat pump sb in W, circulator pump sbp in W. */
-const LV_DEF={cap:3.5,kwh:16.4,loss:1.6,chg:0,dis:0,hys:7,sensor:30,sb:10,sbp:1,kind:'basin',pw:0.05,kwp:4,use:9,bkwh:5,bkwc:2.5,bkwd:3.5,bmin:10,bmax:100,bini:50,cpw:5,ceff:97,gimp:10,gexp:3,sell:'bat'};
+const LV_DEF={cap:3.5,kwh:16.4,loss:1.6,chg:0,dis:0,hys:7,sensor:30,sb:10,sbp:1,kind:'basin',pw:0.05,kwp:4,use:9,bkwh:5,bkwc:2.5,bkwd:3.5,bmin:10,bmax:100,bini:50,cpw:5,ceff:97,gimp:10,gexp:3,sell:'bat',pbuy:0.30,psell:0.08,pcheap:0.12,chfrom:23,chto:7,gprice:0.15};
 const LV_CPW=4.186/3600, LV_NOM_DT=47, LV_LOSS_DT=37;     // kWh per litre per K; nominal swing; 55 °C store vs 18 °C room
 const LIVE={on:false,playing:false,t:0,spd:24,skip:true,params:{climate:'winter',sp:55,dem:1,hys:7},extra:[],tr:null,sum:null,model:null,sig:'',ref:null,raf:0,last:0,N:12,summaryShown:false};
 const LV_ROLE={ashp:'src',tank:'store',pump:'mover',dhw:'sink',pv:'gen',bat:'batt',grid:'grid',load:'load',inv:'inv',rect:'rect',dcbus:'dcbus',acbus:'acbus',hbus:'hbus'};   // glyph -> role in the simulation
@@ -95,7 +95,8 @@ function liveModel(){
       const lo=u=>Math.min(100,num2(u,'bmin')),hi=u=>Math.max(lo(u),Math.min(100,num2(u,'bmax'))),ini=u=>Math.max(lo(u),Math.min(hi(u),num2(u,'bini')));
       const kw=(f)=>bt.reduce((a,u)=>a+num2(u,'bkwh')*f(u)/100,0);
       return {kwp:sumR(pv,'kwp'),cap:sumR(bt,'bkwh'),pc:sumR(bt,'bkwc'),pd:sumR(bt,'bkwd'),minK:kw(lo),maxK:kw(hi),iniK:kw(ini),
-        rI:sumR(iv,'cpw'),eI:wavg(iv,ceff),rR:sumR(rc,'cpw'),eR:wavg(rc,ceff),ids:g.map(u=>u.id)};});
+        rI:sumR(iv,'cpw'),eI:wavg(iv,ceff),rR:sumR(rc,'cpw'),eR:wavg(rc,ceff),ids:g.map(u=>u.id),
+        gc:bt.some(u=>u.s&&u.s.gchg)?Math.max(...bt.filter(u=>u.s&&u.s.gchg).map(u=>num2(u,'gprice'))):-1};});     // gc: charge from the grid while the price is at or below this (-1 = never)
     const where={}; isl.forEach((I,k)=>I.ids.forEach(id=>where[id]=k));
     /* nodes: every part on this network, with what it contributes (w = its share of its island's total); wires: the pipes of fluid 'p' (AC) and 'd' (DC) between them */
     const nodes=us.map(u=>{const r=role(u),n={id:u.id,r};
@@ -106,7 +107,8 @@ function liveModel(){
       else if(r==='grid'){n.gi=num2(u,'gimp');n.ge=num2(u,'gexp');} else if(r==='load')n.w=num2(u,'use');
       else if(r==='src')n.k=hpU.indexOf(u); else if(r==='mover')n.k=pmU.indexOf(u); else return null; return n;}).filter(Boolean);
     const gr=of('grid'),hs=of('load')[0],pol=hs?String(lvRating(hs,'sell')):'bat';      // the house decides what happens to surplus power
-    nets.push({kwp:sumR(of('gen'),'kwp'),batKwh:sumR(of('batt'),'bkwh'),grid:gr.length>0,impKw:sumR(gr,'gimp'),expKw:sumR(gr,'gexp'),use:sumR(of('load'),'use'),
+    const g0=gr[0],price=g0?{b:num2(g0,'pbuy'),s:num2(g0,'psell'),c:num2(g0,'pcheap'),f:num2(g0,'chfrom'),t:num2(g0,'chto')}:{b:0,s:0,c:0,f:0,t:0};      // buy price, sell price, and a cheaper buy price between two hours
+    nets.push({price,kwp:sumR(of('gen'),'kwp'),batKwh:sumR(of('batt'),'bkwh'),grid:gr.length>0,impKw:sumR(gr,'gimp'),expKw:sumR(gr,'gexp'),use:sumR(of('load'),'use'),
       sell:['bat','sell','never'].includes(pol)?pol:'bat',house:hs?hs.id:null,isl,nodes,wires:wires.map(p=>({id:p.id,a:p.a.u,b:p.b.u,f:p.f})),
       nPv:of('gen').length,nBat:of('batt').length,nLoad:of('load').length});
   });
@@ -208,8 +210,8 @@ function livePv(M,tr){
   const [rise,set,peak]=LV_SUN[LIVE.params.climate],eb=LV_BAT_ETA;
   const raw=[];for(let m=0;m<1440;m++){const h=m/60;raw.push(LV_LOAD.find(x=>h>=x[0]&&h<x[1])[2]);}
   const rs=raw.reduce((a,b)=>a+b,0),Z=()=>new Array(1440).fill(0),unit1=rs>0?60/rs:0;
-  const o={g:Z(),l:Z(),c:Z(),d:Z(),s:Z(),i:Z(),e:Z(),u:Z(),x:Z(),ug:Z(),xg:Z(),cv:Z(),cap:0,wf:{},net:[],bat:{}};
-  const T={gen:0,load:0,direct:0,toBat:0,fromBat:0,imp:0,exp:0,unserved:0,curtailed:0,hp:0,hpSolar:0,convLoss:0,expDc:0};
+  const o={g:Z(),l:Z(),c:Z(),d:Z(),s:Z(),i:Z(),e:Z(),u:Z(),x:Z(),ug:Z(),xg:Z(),cv:Z(),pb:Z(),ps:Z(),cap:0,wf:{},net:[],bat:{}};
+  const T={gen:0,load:0,direct:0,toBat:0,fromBat:0,imp:0,exp:0,unserved:0,curtailed:0,hp:0,hpSolar:0,convLoss:0,expDc:0,gridChg:0,cost:0,income:0,chgCost:0};
   M.nets.forEach(N=>{
     const hz={i:Z(),e:Z(),l:Z(),g:Z()}; o.net.push(hz);
     const impMax=N.grid?N.impKw:0,expMax=N.grid&&N.sell!=='never'?N.expKw:0,K=N.isl.length,st=N.isl.map(I=>({soc:I.iniK})); N.isl.forEach(I=>o.cap+=I.cap);
@@ -243,14 +245,19 @@ function livePv(M,tr){
           b.pAC+=t; b.gl-=t/J.eI; want-=t; A[k].rIn+=t; A[k].chAC+=t*I.eR; st[k].soc+=t*I.eR*eb/60;}});
       if(N.sell==='sell'){ A.forEach((_,k)=>sell(k)); N.isl.forEach((_,k)=>chargeDC(k)); acCharge(); }
       else { N.isl.forEach((_,k)=>chargeDC(k)); acCharge(); A.forEach((_,k)=>sell(k)); }
-      if(rem>1e-12) N.isl.forEach((I,k)=>{const a=A[k]; if(!(I.cap>0)||rem<=0||a.chDC+a.chAC>1e-9) return;     // 3. a shortfall: the battery through its inverter
+      const pr=N.price,cheap=pr.f<pr.t?(h>=pr.f&&h<pr.t):pr.f>pr.t?(h>=pr.f||h<pr.t):false,pBuy=cheap?pr.c:pr.b;       // the price of a kWh bought from the grid right now
+      const gridOn=N.isl.map(I=>N.grid&&I.cap>0&&I.rR>0&&I.gc>=0&&pBuy<=I.gc+1e-9);      // a battery that charges from the grid while the price is low holds its charge instead of serving the load
+      if(rem>1e-12) N.isl.forEach((I,k)=>{const a=A[k]; if(!(I.cap>0)||rem<=0||a.chDC+a.chAC>1e-9||gridOn[k]) return;     // 3. a shortfall: the battery through its inverter
         const x=Math.max(0,Math.min(rem,I.rI-used(a),Math.min(I.pd,Math.max(0,st[k].soc-I.minK)*60*eb)*I.eI)); a.disAC=x; rem-=x; st[k].soc-=x/I.eI/eb/60;});
-      const imp=Math.min(rem,impMax),uns=rem-imp;
+      let imp=Math.min(rem,impMax),gch=0; const uns=rem-imp;
+      if(A.every(a=>a.xAC<1e-9)) N.isl.forEach((I,k)=>{ if(!gridOn[k]) return; const a=A[k];       // grid charging: through the rectifier, with the import capacity left after the load
+        const t=Math.max(0,Math.min(I.rR-a.rIn,room(k)/I.eR,impMax-imp)); if(t<=1e-9) return; a.rIn+=t; a.chAC+=t*I.eR; st[k].soc+=t*I.eR*eb/60; imp+=t; gch+=t;});
       let g=0,direct=0,exp=0,chg=0,dis=0,disAC=0,cur=0,loss=0,expDc=0,soc=0;
       A.forEach((a,k)=>{const I=N.isl[k]; g+=a.g; direct+=a.dAC; exp+=a.xAC; chg+=a.chDC+a.chAC; dis+=a.disAC/I.eI; disAC+=a.disAC; cur+=a.gl; expDc+=a.xAC/I.eI;
         loss+=used(a)*(1/I.eI-1)+a.rIn*(1-I.eR); soc+=st[k].soc;});
       if(pass){
         T.gen+=g/60;T.load+=l/60;T.direct+=direct/60;T.toBat+=chg/60;T.fromBat+=dis/60;T.imp+=imp/60;T.exp+=exp/60;T.unserved+=uns/60;T.curtailed+=cur/60;T.convLoss+=loss/60;T.expDc+=expDc/60;
+        T.gridChg+=gch/60; T.cost+=imp*pBuy/60; T.income+=exp*pr.s/60; T.chgCost+=gch*pBuy/60; o.pb[m]=pBuy; o.ps[m]=pr.s;
         T.hp+=hpL/60; T.hpSolar+=l>0?hpL*(direct+disAC)/l/60:0;
         o.g[m]+=g;o.l[m]+=l;o.c[m]+=chg;o.d[m]+=dis;o.s[m]+=soc;o.i[m]+=imp;o.e[m]+=exp;o.u[m]+=uns;o.x[m]+=cur;o.cv[m]+=loss;
         if(N.grid){o.ug[m]+=uns;o.xg[m]+=cur;}
@@ -276,7 +283,7 @@ function livePv(M,tr){
       }
     }
   });
-  T.selfCons=T.gen>0?Math.max(0,(T.gen-T.expDc-T.curtailed)/T.gen):0; T.selfSuff=T.load>0?(T.load-T.imp-T.unserved)/T.load:0;
+  T.selfCons=T.gen>0?Math.max(0,(T.gen-T.expDc-T.curtailed)/T.gen):0; T.selfSuff=T.load>0?(T.load-(T.imp-T.gridChg)-T.unserved)/T.load:0;
   o.sum=T; return o;
 }
 /* a day with no heat pump: only the electricity networks run, so the heat-pump trace is an empty stand-in */
@@ -573,7 +580,7 @@ function livePvKpis(){
   const lim=k=>M.nets.reduce((a,n)=>a+(n.grid?n[k]:0),0);
   if(P.u[i]>0.005) lvSet('kGrid',lvf(P.u[i],2),P.ug[i]>0.005?`unserved — import capacity ${lvf(lim('impKw'),1)} kW reached`:'unserved — no grid wired','#c0281c');
   else if(P.x[i]>0.005) lvSet('kGrid',lvf(P.x[i],2),P.xg[i]>0.005?`PV lost — export limit ${lvf(lim('expKw'),1)} kW reached`:'PV lost — no grid wired','#c0281c');
-  else lvSet('kGrid',lvf(Math.abs(net),2),net>0.005?`importing · max ${lvf(lim('impKw'),1)} kW`:net<-0.005?`exporting · max ${lvf(lim('expKw'),1)} kW`:'idle',net>0.005?'#c0281c':net<-0.005?'#1a9a4a':'');
+  else lvSet('kGrid',lvf(Math.abs(net),2),net>0.005?`importing · ${lvf(P.pb[i],2)} / kWh`:net<-0.005?`exporting · ${lvf(P.ps[i],2)} / kWh`:'idle',net>0.005?'#c0281c':net<-0.005?'#1a9a4a':'');
 }
 function liveClockCard(st){
   const h=(LIVE.t/60)%24,day=h>=7&&h<18.5;
@@ -665,6 +672,7 @@ function lvPvSummary(){
   return `<h3 style="margin-top:10px">Electricity networks · solar${bat?', battery':''} and grid</h3><div class="sg">
    <div><b>${lvf(p.gen,1)} kWh</b><span>PV generation</span></div><div><b>${pct(p.selfCons)}</b><span>self-consumption (PV used on site)</span></div><div><b>${pct(p.selfSuff)}</b><span>self-sufficiency (use covered by PV${bat?' and battery':''})</span></div>
    <div><b>${lvf(p.imp,1)} kWh</b><span>grid import</span></div><div><b>${lvf(p.exp,1)} kWh</b><span>grid export</span></div><div><b>${lvf(p.load,1)} kWh</b><span>wired use${bat?' · battery gave '+lvf(p.fromBat,1):''}</span></div>
+   ${(p.cost>0||p.income>0)?`<div><b>${lvf(p.cost,2)}</b><span>cost of grid import${p.gridChg>0.005?' · '+lvf(p.chgCost,2)+' of it to charge the battery ('+lvf(p.gridChg,1)+' kWh)':''}</span></div><div><b>${lvf(p.income,2)}</b><span>income from grid export</span></div><div><b>${lvf(p.cost-p.income,2)}</b><span>net cost of the day${p.cost-p.income<0?' (a profit)':''}</span></div>`:''}
    ${p.convLoss>0.0005?`<div><b>${lvf(p.convLoss,2)} kWh</b><span>lost in converters</span></div>`:''}
    ${p.hp>0.001?`<div><b>${lvf(p.hpSolar,1)} of ${lvf(p.hp,1)} kWh</b><span>heat-pump and pump electricity from PV${bat?'/battery':''} (${pct(p.hpSolar/p.hp)})</span></div>`:''}</div>
    ${p.unserved>0.005?`<p class="lw">⚠ ${lvf(p.unserved,1)} kWh of use was not supplied: wire a grid connection to the network or raise its import capacity.</p>`:''}${p.curtailed>0.005?`<p class="lw">⚠ ${lvf(p.curtailed,1)} kWh of PV was lost: wire a grid connection, raise its export limit, or add a battery or a load.</p>`:''}`;

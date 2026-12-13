@@ -27,17 +27,15 @@ function miniSVG(){
 function buildWelcome(){
   const left=$('#wLeft');
   left.innerHTML=`<div class="wk">HVAC Design</div>
-   <h1>Draw the loop.<br><em>Then watch it run.</em></h1>
-   <p>Draw heat pumps, cylinders, pumps and taps as a clean schematic and play whatever you drew through a whole day: compressor cycles, defrost, tank layers and draw-offs — every part is simulated.</p>
+   <h1>Draw the system.<br><em>Then watch it run.</em></h1>
+   <p>Draw heat pumps, storage, solar panels, batteries, converters and the grid as a clean schematic and play whatever you drew through a whole day: compressor cycles, tank layers, draw-offs, solar output, battery charge and grid flow — every part is simulated.</p>
    <div class="wact">
-     <button class="wb main" id="wLive"><span class="ic">▶</span><span>Run the live demo<small>24 hours of a heat-pump hot-water system, played in a minute</small></span></button>
-     <button class="wb" id="wExplore"><span class="ic">◧</span><span>Open the heat-pump system<small>Move parts, rewire pipes, then run the day</small></span></button>
-     <button class="wb" id="wBlank"><span class="ic">＋</span><span>Start on a blank canvas<small>${EQ.length} parts: ${EQ.map(d=>d.name.toLowerCase()).join(', ')}</small></span></button>
+     <button class="wb main" id="wStart"><span class="ic">◧</span><span>Choose a starter system<small>Pick a ready-made system, then explore it, rewire it and run its day</small></span></button>
+     <button class="wb" id="wBlank"><span class="ic">＋</span><span>Start on a blank canvas<small>Add parts from the library: sources, storage, converters, distribution and loads</small></span></button>
    </div>
    <div class="fine">Everything stays in your browser. Nothing is uploaded and no account is needed.</div>`;
   const close=()=>{sessionStorage.setItem('lw.seen','1');$('#welcome').style.display='none';setTimeout(()=>{fitView2D();},30);};
-  $('#wLive').onclick=()=>{close();setTimeout(()=>$('#btnLive').click(),80);};
-  $('#wExplore').onclick=close;
+  $('#wStart').onclick=()=>{close();setTimeout(()=>$('#btnTpl').click(),80);};
   $('#wBlank').onclick=()=>{close();fileNew(true);};
 }
 function initSplit(id,target,side,min,max,def){

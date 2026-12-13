@@ -10,7 +10,7 @@ function labelLines(n){ if(n.length<=17) return [n]; const i=n.indexOf(' ('); if
   let best=-1;for(let k=0;k<n.length;k++)if(n[k]===' '&&(best<0||Math.abs(k-n.length/2)<Math.abs(best-n.length/2)))best=k; return best>0?[n.slice(0,best),n.slice(best+1)]:[n]; }
 
 function unitSVG(u,o={}){
-  const d=defOf(u),{w,h}=usize(u); let body=symbolSVG(d,w,h);
+  const d=defOf(u),{w,h}=usize(u); let body=symbolSVG(d,w,h,{uid:u.id,pm:portModes(u)});
   if(CFG.colorFill) body=body.replace(/fill="#fff"/g,`fill="${CATFILL[d.cat]}"`);
   const tf=`translate(${u.x} ${u.y}) rotate(${u.rot||0}) scale(${u.mir?-1:1} 1) translate(${-w/2} ${-h/2})`;
   const b=bbox(u); const lines=labelLines(u.name||''); let lab='';
@@ -29,6 +29,26 @@ function hopPath(pts,others){
     d+=` L${b.x},${b.y}`;}
   return d;
 }
+/* Which way does a pipe or wire carry its flow? 'f' = from its a end to its b end, 'b' = the other way, 'bi' = either way.
+   In the Live demo the actual flow decides (LIVE.am, set every minute from the simulation). Otherwise the nozzles decide: an 'out' nozzle
+   pushes into the pipe, an 'in' nozzle pulls from it, and a nozzle with no stated direction (house, grid, battery, buses) can do either. */
+function pipeModeStatic(pp){
+  const ua=unit(pp.a.u),ub=unit(pp.b.u),pa=ua&&findPort(ua,pp.a.p),pb=ub&&findPort(ub,pp.b.p); if(!pa||!pb) return 'f';
+  const sc=d=>d==='out'?1:d==='in'?-1:0,n=sc(pa.dir)-sc(pb.dir); return n>0?'f':n<0?'b':'bi';
+}
+const pipeModeNow=pp=>(typeof LIVE!=='undefined'&&LIVE.on&&LIVE.am&&LIVE.am[pp.id])||pipeModeStatic(pp);
+/* arrow mode of every nozzle of a part: from the pipes joined to it ('out' = flow leaves the part there), else the nozzle's own direction */
+function portModes(u){
+  const res={}; defOf(u).ports.forEach(p=>{const ms=[];
+    S.pipes.forEach(pp=>{const m=pipeModeNow(pp); if(pp.a.u===u.id&&pp.a.p===p.id) ms.push(m==='f'?'out':m==='b'?'in':'bi'); if(pp.b.u===u.id&&pp.b.p===p.id) ms.push(m==='f'?'in':m==='b'?'out':'bi');});
+    if(ms.length) res[p.id]=ms.every(x=>x===ms[0])?ms[0]:'bi';});
+  return res;
+}
+/* the Live demo calls this after setting LIVE.am: the arrows on the drawing follow the flow without redrawing it */
+function arrowsFollowFlow(){
+  S.pipes.forEach(pp=>arrowSet(document.querySelector(`[data-pipe-arrow="${pp.id}"]`),pipeModeNow(pp)));
+  S.units.forEach(u=>{const pm=portModes(u); defOf(u).ports.forEach(p=>{const g=document.querySelector(`[data-pa="${u.id}|${p.id}"]`); if(g) arrowSet(g,pm[p.id]||(p.dir==='bi'?'none':p.dir));});});
+}
 function pipesSVG(o={}){
   const routes={};S.pipes.forEach(p=>routes[p.id]=routePipe(p));
   const arr=S.pipes; let out='';
@@ -40,8 +60,9 @@ function pipesSVG(o={}){
     out+=`<g class="pp" data-pipe="${p.id}">`+(o.exp?'':`<path class="pipe-hit" d="${d}"/>`)+`<path class="pipe${sel?' sel':''}" d="${d}" stroke="${col}" stroke-width="1.5"${f.dash?` stroke-dasharray="${f.dash}"`:''}/>`;
     if(CFG.flowArrows){ // flow arrow on the longest segment
       let bi=0,bl=0;for(let k=1;k<pts.length;k++){const l=Math.abs(pts[k].x-pts[k-1].x)+Math.abs(pts[k].y-pts[k-1].y);if(l>bl){bl=l;bi=k;}}
-      if(bl>26){const a=pts[bi-1],b=pts[bi];const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,dx=Math.sign(b.x-a.x),dy=Math.sign(b.y-a.y);
-        out+=`<polygon points="${mx+dx*4},${my+dy*4} ${mx-dx*2-dy*3},${my-dy*2+dx*3} ${mx-dx*2+dy*3},${my-dy*2-dx*3}" fill="${col}" stroke="none"/>`;}
+      if(bl>26){const a=pts[bi-1],b=pts[bi];const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,dx=Math.sign(b.x-a.x),dy=Math.sign(b.y-a.y),m=pipeModeNow(p);
+        const tri=(cx,cy,ax,ay,cls,on)=>`<polygon class="${cls}" style="${on?'':'display:none'}" points="${cx+ax*4},${cy+ay*4} ${cx-ax*2-ay*3},${cy-ay*2+ax*3} ${cx-ax*2+ay*3},${cy-ay*2-ax*3}" fill="${col}" stroke="none"/>`;
+        out+=`<g class="parr" data-pipe-arrow="${p.id}" data-m="${m}">`+tri(mx,my,dx,dy,'mf',m==='f')+tri(mx,my,-dx,-dy,'mb',m==='b')+tri(mx+dx*3.5,my+dy*3.5,dx,dy,'mx',m==='bi')+tri(mx-dx*3.5,my-dy*3.5,-dx,-dy,'mx',m==='bi')+`</g>`;}
     }
     out+='</g>';
   });

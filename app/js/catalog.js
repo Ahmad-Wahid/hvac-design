@@ -32,6 +32,12 @@ const GL = {
      Every nozzle of one part is the same busbar, so use whichever is closest. */
   pv:{w:64,h:48,ports:'R50:d=out>out',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#e9f1fb')+_L(r.x+r.w/3,r.y,r.x+r.w/3,r.y+r.h)+_L(r.x+2*r.w/3,r.y,r.x+2*r.w/3,r.y+r.h)+_L(r.x,r.cy,r.x+r.w,r.cy)},
   bat:{w:60,h:40,ports:'L50:d=bus,R50:d=bus2,T50:d=bus3,B50:d=bus4',draw:(r)=>_R(r.x,r.y+3,r.w-4,r.h-3,'','#eaf6ec')+_R(r.x+r.w-4,r.y+r.h/2-4,3,8,'',K)+_T(r.cx-2,r.cy+2,'+ −',9,'font-weight="bold"')},
+  /* DC bus: one busbar that PV, battery and the DC nozzles of converters all land on, so none of them has to sit in series with another. */
+  dcbus:{w:96,h:28,ports:'L50:d=b1,R50:d=b2,T20:d=b7,T50:d=b3,T80:d=b8,B20:d=b4,B50:d=b5,B80:d=b6',draw:(r)=>_R(r.x,r.y+4,r.w,r.h-8,'','#fde6d3')+_T(r.cx,r.cy,'DC BUS',8,'font-weight="bold"')},
+  /* AC bus: the same busbar for AC wires, to join several AC parts (house, grid, converters) without chaining them. */
+  acbus:{w:96,h:28,ports:'L50:p=b1,R50:p=b2,T20:p=b7,T50:p=b3,T80:p=b8,B20:p=b4,B50:p=b5,B80:p=b6',draw:(r)=>_R(r.x,r.y+4,r.w,r.h-8,'','#e3edfb')+_T(r.cx,r.cy,'AC BUS',8,'font-weight="bold"')},
+  /* Heat bus: a header for hot-water pipes, so several heat pumps, pumps, cylinders and taps can meet at one point. */
+  hbus:{w:96,h:28,ports:'L50=b1>bi,R50=b2>bi,T20=b7>bi,T50=b3>bi,T80=b8>bi,B20=b4>bi,B50=b5>bi,B80=b6>bi',draw:(r)=>_R(r.x,r.y+4,r.w,r.h-8,'','#fde0d6')+_T(r.cx,r.cy,'HEAT BUS',8,'font-weight="bold"')},
   /* Converters. DC side (PV, battery) and AC side (house, grid, heat pump) are different wires; only a converter joins them.
      The inverter takes DC in on the left and gives AC on the right; the rectifier takes AC in on the right and gives DC on the left. */
   inv:{w:64,h:44,ports:'L50:d=in>in,R50:p=out>out',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#fdf0e3')+_L(r.x,r.y+r.h,r.x+r.w,r.y)+_T(r.x+r.w*.27,r.y+r.h*.3,'=',11,'font-weight="bold"')+_T(r.x+r.w*.73,r.y+r.h*.72,'~',12,'font-weight="bold"')},
@@ -50,6 +56,9 @@ const EQ_RAW = [
 ['Hot-water tap','T','dhw','DHW'],
 ['Solar PV array','P','pv'],
 ['Battery','P','bat'],
+['DC bus','P','dcbus'],
+['AC bus','P','acbus'],
+['Heat bus','W','hbus'],
 ['Inverter (DC to AC)','P','inv'],
 ['Rectifier (AC to DC)','P','rect'],
 ['Grid connection','P','grid'],
@@ -61,8 +70,8 @@ const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 function parsePorts(spec,defFluid){
   const cnt={L:0,R:0,T:0,B:0};
   return spec.split(',').filter(Boolean).map((tok,i)=>{
-    const m=tok.trim().match(/^([LRTB])(\d+)(?::([a-z]))?(?:=(\w+))?(?:>(in|out))?$/); if(!m) return null;
-    const side=m[1]; cnt[side]++; return {id:m[4]||(side+cnt[side]),side,pos:+m[2]/100,fluid:m[3]||defFluid,dir:m[5]||((side==='L'||side==='T')?'in':'out')};
+    const m=tok.trim().match(/^([LRTB])(\d+)(?::([a-z]))?(?:=(\w+))?(?:>(in|out|bi))?$/); if(!m) return null;
+    const side=m[1]; cnt[side]++; const fl=m[3]||defFluid; return {id:m[4]||(side+cnt[side]),side,pos:+m[2]/100,fluid:fl,dir:m[5]||(fl==='p'||fl==='d'?'bi':(side==='L'||side==='T')?'in':'out')};   // an electric nozzle with no stated direction can carry power either way
   }).filter(Boolean);
 }
 EQ_RAW.forEach(r=>{
@@ -97,11 +106,12 @@ function symbolSVG(def,w,h,opt={}){
     if(p.side==='L'){x2=PAD;} else if(p.side==='R'){x2=w-PAD;} else if(p.side==='T'){y2=PAD;} else {y2=h-PAD;}
     if(opt.noStub!==true){
       s+=_L(x1,y1,x2,y2,'stroke-width=".8"');
-      const mx=(x1+x2)/2,my=(y1+y2)/2; const dir=(p.dir==='in')?1:-1; // arrow points inward for inputs
-      let ax=q.dx*-dir, ay=q.dy*-dir; // direction of arrow
-      if(p.dir==='out'){ax=q.dx;ay=q.dy;} else {ax=-q.dx;ay=-q.dy;}
-      const tx=mx-ax*2.2, ty=my-ay*2.2, nx=-ay, ny=ax;
-      s+=`<polygon points="${tx+ax*4.4},${ty+ay*4.4} ${tx+nx*2.4},${ty+ny*2.4} ${tx-nx*2.4},${ty-ny*2.4}" fill="#111"/>`;
+      /* Port arrow. Its mode shows which way power or water goes through the nozzle: 'in' (into the part), 'out', 'bi' (both ways) or 'none'.
+         opt.pm gives the mode of each wired port (from the flow, see portModes() in view2d.js); otherwise the nozzle's own direction. */
+      const mx=(x1+x2)/2,my=(y1+y2)/2,pm=(opt.pm&&opt.pm[p.id])||(p.dir==='bi'?'none':p.dir);
+      const tri=(cx,cy,ax,ay,cls,on)=>{const tx=cx-ax*2.2,ty=cy-ay*2.2,nx=-ay,ny=ax;return `<polygon class="${cls}" style="${on?'':'display:none'}" points="${tx+ax*4.4},${ty+ay*4.4} ${tx+nx*2.4},${ty+ny*2.4} ${tx-nx*2.4},${ty-ny*2.4}" fill="#111"/>`;};
+      s+=`<g class="parr" data-pa="${opt.uid||''}|${p.id}" data-m="${pm}">`+tri(mx,my,-q.dx,-q.dy,'pi',pm==='in')+tri(mx,my,q.dx,q.dy,'po',pm==='out')+
+         tri(mx+q.dx*2.3,my+q.dy*2.3,q.dx,q.dy,'pb',pm==='bi')+tri(mx-q.dx*2.3,my-q.dy*2.3,-q.dx,-q.dy,'pb',pm==='bi')+`</g>`;
       // flange at body
       const fx=(p.side==='L')?PAD:(p.side==='R')?w-PAD:q.x, fy=(p.side==='T')?PAD:(p.side==='B')?h-PAD:q.y;
       if(p.side==='L'||p.side==='R') s+=_L(fx,fy-4,fx,fy+4,'stroke-width="1.6"'); else s+=_L(fx-4,fy,fx+4,fy,'stroke-width="1.6"');
@@ -109,6 +119,10 @@ function symbolSVG(def,w,h,opt={}){
   });
   return s;
 }
+/* set the mode of a port arrow group ('in','out','bi','none') or a pipe's mid arrow ('f' along the pipe from its a end, 'b' against it, 'bi', 'none') */
+const ARR_SHOW={in:['pi'],out:['po'],bi:['pb','mx'],f:['mf'],b:['mb'],none:[]};
+function arrowSet(g,m){ if(!g||g.getAttribute('data-m')===m) return; g.setAttribute('data-m',m); const on=ARR_SHOW[m]||[];
+  g.querySelectorAll('polygon').forEach(e=>{e.style.display=on.some(c=>e.classList.contains(c))?'':'none';}); }
 function iconSVG(def){
   const w=def.w,h=def.h; const sc=Math.min(44/w,32/h,1.1);
   return `<svg viewBox="${-2} ${-2} ${w+4} ${h+4}" preserveAspectRatio="xMidYMid meet">${symbolSVG(def,w,h,{noStub:false})}</svg>`;

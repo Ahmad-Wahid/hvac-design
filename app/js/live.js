@@ -12,7 +12,7 @@
 const LV_DEF={cap:3.5,kwh:16.4,loss:1.6,chg:0,dis:0,hys:7,sensor:30,sb:10,sbp:1,kind:'basin',pw:0.05,kwp:4,use:9,bkwh:5,bkwc:2.5,bkwd:3.5,bmin:10,bmax:100,bini:50,cpw:5,ceff:97,gimp:10,gexp:3,sell:'bat'};
 const LV_CPW=4.186/3600, LV_NOM_DT=47, LV_LOSS_DT=37;     // kWh per litre per K; nominal swing; 55 °C store vs 18 °C room
 const LIVE={on:false,playing:false,t:0,spd:24,skip:true,params:{climate:'winter',sp:55,dem:1,hys:7},extra:[],tr:null,sum:null,model:null,sig:'',ref:null,raf:0,last:0,N:12,summaryShown:false};
-const LV_ROLE={ashp:'src',tank:'store',pump:'mover',dhw:'sink',pv:'gen',bat:'batt',grid:'grid',load:'load',inv:'inv',rect:'rect'};   // glyph -> role in the simulation
+const LV_ROLE={ashp:'src',tank:'store',pump:'mover',dhw:'sink',pv:'gen',bat:'batt',grid:'grid',load:'load',inv:'inv',rect:'rect',dcbus:'dcbus',acbus:'acbus',hbus:'hbus'};   // glyph -> role in the simulation
 const LV_CLIMATES={
   cold:{n:'Cold winter −4 °C',m:-4,a:4,tm:6},
   winter:{n:'Winter 3 °C',m:3,a:4.5,tm:8},
@@ -45,13 +45,13 @@ function liveModel(){
     const prev={[u.id]:null},q=[u.id];
     while(q.length){const id=q.shift();
       if(id!==u.id&&id in tankIdx){const ids=[],pipes=[];let c=id;while(c!==u.id){ids.push(c);pipes.push(prev[c].pipe);c=prev[c].from;}ids.push(u.id);return {tank:tankIdx[id],ids:ids.reverse(),pipes:pipes.reverse()};}
-      if(id!==u.id&&role(unit(id))!=='mover') continue;
+      if(id!==u.id&&!['mover','hbus'].includes(role(unit(id)))) continue;       // water passes through circulator pumps and heat buses
       adj[id].forEach(e=>{if(!(e.to in prev)&&!(ban&&ban.has(e.pipe))){prev[e.to]={from:id,pipe:e.pipe};q.push(e.to);}});
     }
     return {tank:-1,ids:[u.id],pipes:[]};
   };
   /* everything reachable from a unit through circulator pumps only */
-  const flood=id0=>{const seen=new Set([id0]),q=[id0];while(q.length){const id=q.shift();if(id!==id0&&role(unit(id))!=='mover')continue;adj[id].forEach(e=>{if(!seen.has(e.to)){seen.add(e.to);q.push(e.to);}});}return seen;};
+  const flood=id0=>{const seen=new Set([id0]),q=[id0];while(q.length){const id=q.shift();if(id!==id0&&!['mover','hbus'].includes(role(unit(id))))continue;adj[id].forEach(e=>{if(!seen.has(e.to)){seen.add(e.to);q.push(e.to);}});}return seen;};
   const hps=hpU.map(u=>{
     const h={u,id:u.id,cap:+lvRating(u,'cap')||LV_DEF.cap,sb:Math.max(0,+lvRating(u,'sb')||0)/1000,...route(u)};
     h.ret=null; h.pumpIds=[];
@@ -84,7 +84,7 @@ function liveModel(){
     const touches=(id,f)=>wires.some(w=>w.f===f&&(w.a.u===id||w.b.u===id));
     /* converters: only one wired on both its DC and its AC side is active. The DC side (PV, battery, converters' DC nozzles) splits into islands. */
     const conv=us.filter(u=>['inv','rect'].includes(role(u))&&touches(u.id,'d')&&touches(u.id,'p'));
-    const dcU=us.filter(u=>['gen','batt'].includes(role(u))||conv.includes(u)),par={}; dcU.forEach(u=>par[u.id]=u.id);
+    const dcU=us.filter(u=>['gen','batt','dcbus'].includes(role(u))||conv.includes(u)),par={}; dcU.forEach(u=>par[u.id]=u.id);
     const find=i=>par[i]===i?i:(par[i]=find(par[i]));
     wires.filter(w=>w.f==='d').forEach(w=>{if(w.a.u in par&&w.b.u in par) par[find(w.a.u)]=find(w.b.u);});
     const grp={}; dcU.forEach(u=>(grp[find(u.id)]=grp[find(u.id)]||[]).push(u));
@@ -101,6 +101,8 @@ function liveModel(){
     const nodes=us.map(u=>{const r=role(u),n={id:u.id,r};
       if(r==='gen'){n.w=num2(u,'kwp');n.k=where[u.id];} else if(r==='batt'){n.w=num2(u,'bkwh');n.k=where[u.id];n.min=num2(u,'bmin');n.max=num2(u,'bmax');n.gauge=!!(u.s&&u.s.gauge);}
       else if(r==='inv'||r==='rect'){n.w=num2(u,'cpw');n.act=conv.includes(u);n.k=where[u.id];}
+      else if(r==='dcbus')n.k=where[u.id];
+      else if(r==='acbus'){}
       else if(r==='grid'){n.gi=num2(u,'gimp');n.ge=num2(u,'gexp');} else if(r==='load')n.w=num2(u,'use');
       else if(r==='src')n.k=hpU.indexOf(u); else if(r==='mover')n.k=pmU.indexOf(u); else return null; return n;}).filter(Boolean);
     const gr=of('grid'),hs=of('load')[0],pol=hs?String(lvRating(hs,'sell')):'bat';      // the house decides what happens to surplus power
@@ -112,7 +114,7 @@ function liveModel(){
   const sig=JSON.stringify([power,nets,hps.map(h=>[h.id,h.cap,h.sb,h.tank,h.pipes,h.ret&&h.ret.pipes,h.pumpIds]),tanks.map(t=>[t.id,t.kwh,t.loss,t.chg,t.dis,t.gauge,t.hys,t.sensor]),taps.map(t=>[t.id,t.kind,t.tank,t.pipes]),pmU.map(u=>[u.id,lvRating(u,'pw'),lvRating(u,'sbp')])]);
   /* each circulator pump: its electric power, and which heat pumps' circuits it belongs to (it runs while any of them runs) */
   const pumpInfo=pmU.map(u=>({id:u.id,pw:Math.max(0,+lvRating(u,'pw')||0),sb:Math.max(0,+lvRating(u,'sbp')||0)/1000,ks:hps.map((h,k)=>h.pumpIds.includes(u.id)?k:-1).filter(k=>k>=0)}));
-  return {hps,tanks,pumps:pmU,pumpInfo,taps,nets,power,ok:!why,why,sig};
+  return {hps,tanks,pumps:pmU,pumpInfo,taps,nets,power,hbus:S.units.some(u=>role(u)==='hbus'),ok:!why,why,sig};
 }
 
 /* ---------------- physics ---------------- */
@@ -291,7 +293,7 @@ async function lvRun(M){
   const done=r=>{ if(id===lvReq) LIVE.pending=false; return id===lvReq?r:null; };
   LIVE.powerOnly=!!M.power;
   if(M.power){ LIVE.sum=null; LIVE.engine='browser'; const tr=lvStubDay(); LIVE.pv=livePv(M,tr); return done(tr); }
-  if(CFG.pyEngine!==false&&!LIVE.pyOff&&location.protocol!=='file:'&&!/\.github\.io$/.test(location.hostname)){   // a static host (file, GitHub Pages) has no engine behind it
+  if(CFG.pyEngine!==false&&!M.hbus&&!LIVE.pyOff&&location.protocol!=='file:'&&!/\.github\.io$/.test(location.hostname)){   // a static host (file, GitHub Pages) has no engine behind it
     try{
       const P=LIVE.params,drawing={units:S.units.map(u=>({id:u.id,type:u.type,s:u.s||{}})),pipes:S.pipes.filter(p=>!lvElec(p)).map(p=>({id:p.id,a:{u:p.a.u},b:{u:p.b.u}}))};   // the Python engine simulates the water system only: no wires
       const r=await fetch('api/simulate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({drawing,params:{climate:P.climate,sp:P.sp,dem:P.dem,extra:LIVE.extra}})});
@@ -386,7 +388,7 @@ function liveBuild(){
     else if(p.id in hpOfPipe){const ks=hpOfPipe[p.id],h=M.hps[ks[0]];kind={k:'loop',ks,rev:h.ids.indexOf(p.a.u)>h.ids.indexOf(p.b.u)};} // supply: heat pump to cylinder
     else if(p.id in retOfPipe){const k=retOfPipe[p.id],h=M.hps[k];kind={k:'loop',ks:[k],ret:true,rev:h.ret.ids.indexOf(p.a.u)<h.ret.ids.indexOf(p.b.u)};} // return: cylinder back to heat pump
     if(!kind) return; const pts=routePipe(p); if(pts.length<2) return; const d=hopPath(pts,[]);
-    const id='lvp'+ref.pipes.length; ref.pipes.push({id,gid:id+'g',kind});
+    const id='lvp'+ref.pipes.length; ref.pipes.push({id,gid:id+'g',kind,pid:p.id});
     s+=`<path id="${id}g" d="${d}" fill="none" stroke="#f90" stroke-width="6" stroke-linecap="round" opacity="0"/><path id="${id}" class="lv-flow${kind.rev?' rev':''}" d="${d}" stroke="#f90" stroke-width="3" opacity="0"/>`;
   });
   // electricity wires: the flow on each wire this minute (LIVE.pv.wf), drawn like the water pipes plus a kW label
@@ -452,10 +454,12 @@ function liveRender(){
   if(!LIVE.on||!LIVE.tr||!LIVE.model||!LIVE.ref) return; const M=LIVE.model,ref=LIVE.ref;
   if(LIVE.tr[0].hp.length!==M.hps.length||LIVE.tr[0].tp.length!==M.taps.length) return;   // model changed, waiting for re-simulation
   const st=lvAt(LIVE.t),P=LIVE.params,N=LIVE.N,E=id=>document.getElementById(id),Tm=LV_CLIMATES[P.climate].tm;
-  // pipes
+  // pipes. am = which way each pipe or wire is carrying its flow now (the arrows on the drawing follow it)
+  const am={};
   ref.pipes.forEach(p=>{const e=E(p.id),gl=E(p.gid); if(!e)return; let act=false,T=48;
     if(p.kind.k==='loop'){const on=p.kind.ks.filter(k=>st.hp[k].on);act=on.length>0;T=Math.min(62,st.hp[on.length?on[0]:p.kind.ks[0]].Tsup)-(p.kind.ret?8:0);}
     else{const j=p.kind.j,t=M.taps[j];act=st.tp[j].fl>0;T=st.tk[t.tank][N-1];}
+    if(act) am[p.pid]=p.kind.rev?'b':'f';
     const c=lvTcol(T); e.setAttribute('stroke',c);e.setAttribute('opacity',act?1:0); gl.setAttribute('stroke',c);gl.setAttribute('opacity',act?.28:0);});
   // battery gauges
   (ref.bats||[]).forEach(b=>{const B=LIVE.pv&&LIVE.pv.bat[b.uid],f=E(b.id+'f'); if(!B||!f) return; const kwh=B.s[st.i],pc=B.cap>0?kwh/B.cap*100:0,t1=E(b.id+'t'),t2=E(b.id+'k');
@@ -467,9 +471,10 @@ function liveRender(){
     t2.textContent=`uses ${lvf(z.l[i],2)} kW · ${net.sell==='never'?'never sells':net.sell==='sell'?'sells first':'battery first, then sells'}`;});
   // electricity wires
   (ref.wires||[]).forEach(w=>{const e=E(w.id),gl=E(w.gid),tx=E(w.tid),wf=LIVE.pv&&LIVE.pv.wf[w.wid]; if(!e||!wf) return;
-    const f=wf[st.i],a=Math.abs(f),on=a>0.005; e.setAttribute('opacity',on?1:0); gl.setAttribute('opacity',on?.25:0); e.classList.toggle('rev',f<0);
+    const f=wf[st.i],a=Math.abs(f),on=a>0.005; if(on) am[w.wid]=f>0?'f':'b'; e.setAttribute('opacity',on?1:0); gl.setAttribute('opacity',on?.25:0); e.classList.toggle('rev',f<0);
     e.setAttribute('stroke-width',Math.min(5,2.4+a*.45).toFixed(2)); e.style.animationDuration=(on?Math.max(.25,Math.min(1.6,1.2/(.4+a))):1.6).toFixed(2)+'s';
     if(tx) tx.textContent=on?lvf(a,a<10?2:1)+' kW':'';});
+  { const sg=JSON.stringify(am); if(sg!==LIVE.amSig){ LIVE.amSig=sg; LIVE.am=am; arrowsFollowFlow(); } }
   // cylinders
   ref.tanks.forEach(ti=>{for(let k=0;k<N;k++){const sEl=E(`lvs${ti}_${k}`); if(sEl)sEl.setAttribute('stop-color',lvTcol(st.tk[ti][N-1-k]));}
     const so=lvStore(M,st,ti),f=E('lvSocF'+ti),pc=Math.min(100,so.pct),g=ref.soc.find(x=>x.ti===ti);
@@ -710,7 +715,7 @@ function liveStop(keepSummary){
   lvReq++; LIVE.pending=false; LIVE.starting=false;
   LIVE.on=false;LIVE.playing=false; cancelAnimationFrame(LIVE.raf);LIVE.raf=0; const g=$('#gLive'); if(g)g.innerHTML='';
   (keepSummary===true?['#liveDock','#liveClock']:['#liveDock','#liveClock','#liveSum']).forEach(s=>{const e=$(s);if(e)e.remove();}); $('#center').classList.remove('live','fold'); document.body.classList.remove('live-on','lv-paused'); $('#btnLive').classList.remove('on');
-  LIVE.tr=null;LIVE.base=null;LIVE.model=null;LIVE.sig=''; render2D();setTimeout(fitView2D,30);
+  LIVE.am=null;LIVE.amSig='';LIVE.tr=null;LIVE.base=null;LIVE.model=null;LIVE.sig=''; render2D();setTimeout(fitView2D,30);
 }
 /* fold the dock down to its control row so the schematic gets the room (handy on phones) */
 function liveFold(force){

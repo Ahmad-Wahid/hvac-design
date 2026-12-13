@@ -9,10 +9,10 @@
             loss = standing loss kWh per 24 h at 55 °C store / 18 °C room; chg, dis = maximum charge / discharge power in kW (0 = no limit);
             hys = control hysteresis in K (heat pumps start this far below the set-point); sensor = control sensor height in % of the cylinder.
    Standby electricity (always drawn while not running): heat pump sb in W, circulator pump sbp in W. */
-const LV_DEF={cap:3.5,kwh:16.4,loss:1.6,chg:0,dis:0,hys:7,sensor:30,sb:10,sbp:1,kind:'basin',pw:0.05,kwp:4,use:9,bkwh:5,bkw:2.5,gimp:10,gexp:3,sell:'bat'};
+const LV_DEF={cap:3.5,kwh:16.4,loss:1.6,chg:0,dis:0,hys:7,sensor:30,sb:10,sbp:1,kind:'basin',pw:0.05,kwp:4,use:9,bkwh:5,bkwc:2.5,bkwd:3.5,bmin:10,bmax:100,bini:50,cpw:5,ceff:97,gimp:10,gexp:3,sell:'bat'};
 const LV_CPW=4.186/3600, LV_NOM_DT=47, LV_LOSS_DT=37;     // kWh per litre per K; nominal swing; 55 °C store vs 18 °C room
 const LIVE={on:false,playing:false,t:0,spd:24,skip:true,params:{climate:'winter',sp:55,dem:1,hys:7},extra:[],tr:null,sum:null,model:null,sig:'',ref:null,raf:0,last:0,N:12,summaryShown:false};
-const LV_ROLE={ashp:'src',tank:'store',pump:'mover',dhw:'sink',pv:'gen',bat:'batt',grid:'grid',load:'load'};   // glyph -> role in the simulation
+const LV_ROLE={ashp:'src',tank:'store',pump:'mover',dhw:'sink',pv:'gen',bat:'batt',grid:'grid',load:'load',inv:'inv',rect:'rect'};   // glyph -> role in the simulation
 const LV_CLIMATES={
   cold:{n:'Cold winter −4 °C',m:-4,a:4,tm:6},
   winter:{n:'Winter 3 °C',m:3,a:4.5,tm:8},
@@ -24,9 +24,10 @@ const lvOut=kind=>LV_OUTLETS.find(o=>o.kind===kind)||LV_OUTLETS[0];
 const LV_DRAWS=[[400,6,1],[415,6,1],[435,2,0],[450,3,0],[730,5,0],[780,1,0],[1075,6,0],[1110,7,1],[1140,8,0],[1215,6,1],[1260,3,0],[1330,2,0]];
 /* PV system: separate from the heat-pump system (own sun, own building load; it never changes the heat-pump day).
    Sun per climate: [sunrise h, sunset h, peak output as a share of the array's peak power]. Load: [from h, to h, relative level], scaled to the `use` rating. */
-const LV_SUN={cold:[8.5,15.5,.35],winter:[7.5,16.5,.40],mild:[6,19,.65],summer:[4.5,21.5,.90]}, LV_SUN_SHAPE=1.3, LV_BAT_ETA=.95;
+const LV_SUN={cold:[8.5,15.5,.35],winter:[7.5,16.5,.40],mild:[6,19,.65],summer:[4.5,21.5,.90]}, LV_SUN_SHAPE=1.3, LV_BAT_ETA=.97;      // the battery's own loss each way; converters have their own efficiency
 const LV_LOAD=[[0,6.5,.4],[6.5,9,1.6],[9,17.5,.7],[17.5,22.5,2],[22.5,24,.4]];
 const LV_SPEEDS=[['24 h in 30 s',48],['24 h in 1 min',24],['24 h in 2 min',12],['24 h in 5 min',4.8]];
+const lvElec=p=>p.f==='p'||p.f==='d';      // a wire: AC ('p') or DC ('d') electricity
 const lvRating=(u,k)=>{const v=u.s&&u.s[k];
   if((v===undefined||v===''||v===null)&&k==='kwh'&&u.s&&+u.s.vol>0) return Math.round(u.s.vol*LV_CPW*LV_NOM_DT*10)/10;   // drawings from before kWh ratings stored litres
   return (v===undefined||v===''||v===null)?LV_DEF[k]:v;};
@@ -37,7 +38,7 @@ function liveModel(){
   const pick=r=>S.units.filter(u=>role(u)===r);
   const hpU=pick('src'),tkU=pick('store'),pmU=pick('mover'),tpU=pick('sink');
   const adj={}; S.units.forEach(u=>adj[u.id]=[]);
-  S.pipes.forEach(p=>{if(p.f!=='p'&&adj[p.a.u]&&adj[p.b.u]){adj[p.a.u].push({to:p.b.u,pipe:p.id});adj[p.b.u].push({to:p.a.u,pipe:p.id});}});
+  S.pipes.forEach(p=>{if(!lvElec(p)&&adj[p.a.u]&&adj[p.b.u]){adj[p.a.u].push({to:p.b.u,pipe:p.id});adj[p.b.u].push({to:p.a.u,pipe:p.id});}});
   const tankIdx={}; tkU.forEach((u,i)=>tankIdx[u.id]=i);
   /* nearest cylinder reachable from a unit, passing only through circulator pumps */
   const route=(u,ban)=>{
@@ -72,20 +73,39 @@ function liveModel(){
      circulator pumps. Every wired group is one network; a network that has a source (PV, battery or grid) gets its own day in livePv(). */
   const num2=(u,k)=>{const v=+lvRating(u,k);return Math.max(0,Number.isFinite(v)?v:LV_DEF[k]);};
   const sumR=(us,k)=>us.reduce((a,u)=>a+num2(u,k),0);
-  const eadj={}; S.pipes.forEach(p=>{if(p.f!=='p'||!adj[p.a.u]||!adj[p.b.u])return;(eadj[p.a.u]=eadj[p.a.u]||[]).push(p.b.u);(eadj[p.b.u]=eadj[p.b.u]||[]).push(p.a.u);});
+  const eadj={}; S.pipes.forEach(p=>{if(!lvElec(p)||!adj[p.a.u]||!adj[p.b.u])return;(eadj[p.a.u]=eadj[p.a.u]||[]).push(p.b.u);(eadj[p.b.u]=eadj[p.b.u]||[]).push(p.a.u);});
   const nets=[],eseen=new Set(),src=u=>['gen','batt','grid'].includes(role(u));
   S.units.forEach(u0=>{
     if(eseen.has(u0.id)||(!eadj[u0.id]&&!src(u0))) return;
     const comp=[u0.id]; eseen.add(u0.id);
     for(let i=0;i<comp.length;i++) (eadj[comp[i]]||[]).forEach(to=>{if(!eseen.has(to)){eseen.add(to);comp.push(to);}});
     const us=comp.map(unit),of=r=>us.filter(u=>role(u)===r); if(!us.some(src)) return;
-    /* nodes: every part on this network, with what it contributes (shares split a total between like parts); wires: the pipes of fluid 'p' between them */
+    const wires=S.pipes.filter(p=>lvElec(p)&&comp.includes(p.a.u)&&comp.includes(p.b.u));
+    const touches=(id,f)=>wires.some(w=>w.f===f&&(w.a.u===id||w.b.u===id));
+    /* converters: only one wired on both its DC and its AC side is active. The DC side (PV, battery, converters' DC nozzles) splits into islands. */
+    const conv=us.filter(u=>['inv','rect'].includes(role(u))&&touches(u.id,'d')&&touches(u.id,'p'));
+    const dcU=us.filter(u=>['gen','batt'].includes(role(u))||conv.includes(u)),par={}; dcU.forEach(u=>par[u.id]=u.id);
+    const find=i=>par[i]===i?i:(par[i]=find(par[i]));
+    wires.filter(w=>w.f==='d').forEach(w=>{if(w.a.u in par&&w.b.u in par) par[find(w.a.u)]=find(w.b.u);});
+    const grp={}; dcU.forEach(u=>(grp[find(u.id)]=grp[find(u.id)]||[]).push(u));
+    const ceff=u=>Math.max(.5,Math.min(1,num2(u,'ceff')/100));
+    const wavg=(cs,f)=>{const pw=sumR(cs,'cpw');return pw>0?cs.reduce((a,u)=>a+num2(u,'cpw')*f(u),0)/pw:1;};
+    const isl=Object.values(grp).map(g=>{
+      const pv=g.filter(u=>role(u)==='gen'),bt=g.filter(u=>role(u)==='batt'),iv=g.filter(u=>role(u)==='inv'&&conv.includes(u)),rc=g.filter(u=>role(u)==='rect'&&conv.includes(u));
+      const lo=u=>Math.min(100,num2(u,'bmin')),hi=u=>Math.max(lo(u),Math.min(100,num2(u,'bmax'))),ini=u=>Math.max(lo(u),Math.min(hi(u),num2(u,'bini')));
+      const kw=(f)=>bt.reduce((a,u)=>a+num2(u,'bkwh')*f(u)/100,0);
+      return {kwp:sumR(pv,'kwp'),cap:sumR(bt,'bkwh'),pc:sumR(bt,'bkwc'),pd:sumR(bt,'bkwd'),minK:kw(lo),maxK:kw(hi),iniK:kw(ini),
+        rI:sumR(iv,'cpw'),eI:wavg(iv,ceff),rR:sumR(rc,'cpw'),eR:wavg(rc,ceff),ids:g.map(u=>u.id)};});
+    const where={}; isl.forEach((I,k)=>I.ids.forEach(id=>where[id]=k));
+    /* nodes: every part on this network, with what it contributes (w = its share of its island's total); wires: the pipes of fluid 'p' (AC) and 'd' (DC) between them */
     const nodes=us.map(u=>{const r=role(u),n={id:u.id,r};
-      if(r==='gen')n.w=num2(u,'kwp'); else if(r==='batt')n.w=num2(u,'bkw'); else if(r==='grid'){n.gi=num2(u,'gimp');n.ge=num2(u,'gexp');} else if(r==='load')n.w=num2(u,'use');
+      if(r==='gen'){n.w=num2(u,'kwp');n.k=where[u.id];} else if(r==='batt'){n.w=num2(u,'bkwh');n.k=where[u.id];n.min=num2(u,'bmin');n.max=num2(u,'bmax');n.gauge=!!(u.s&&u.s.gauge);}
+      else if(r==='inv'||r==='rect'){n.w=num2(u,'cpw');n.act=conv.includes(u);n.k=where[u.id];}
+      else if(r==='grid'){n.gi=num2(u,'gimp');n.ge=num2(u,'gexp');} else if(r==='load')n.w=num2(u,'use');
       else if(r==='src')n.k=hpU.indexOf(u); else if(r==='mover')n.k=pmU.indexOf(u); else return null; return n;}).filter(Boolean);
     const gr=of('grid'),hs=of('load')[0],pol=hs?String(lvRating(hs,'sell')):'bat';      // the house decides what happens to surplus power
-    nets.push({kwp:sumR(of('gen'),'kwp'),batKwh:sumR(of('batt'),'bkwh'),batKw:sumR(of('batt'),'bkw'),grid:gr.length>0,impKw:sumR(gr,'gimp'),expKw:sumR(gr,'gexp'),use:sumR(of('load'),'use'),
-      sell:['bat','sell','never'].includes(pol)?pol:'bat',house:hs?hs.id:null,nodes,wires:S.pipes.filter(p=>p.f==='p'&&comp.includes(p.a.u)&&comp.includes(p.b.u)).map(p=>({id:p.id,a:p.a.u,b:p.b.u})),
+    nets.push({kwp:sumR(of('gen'),'kwp'),batKwh:sumR(of('batt'),'bkwh'),grid:gr.length>0,impKw:sumR(gr,'gimp'),expKw:sumR(gr,'gexp'),use:sumR(of('load'),'use'),
+      sell:['bat','sell','never'].includes(pol)?pol:'bat',house:hs?hs.id:null,isl,nodes,wires:wires.map(p=>({id:p.id,a:p.a.u,b:p.b.u,f:p.f})),
       nPv:of('gen').length,nBat:of('batt').length,nLoad:of('load').length});
   });
   const power=!hps.length&&nets.length>0; if(power) why='';      // no heat pump but a powered network: the demo runs the electricity day alone
@@ -170,61 +190,91 @@ function liveSim(M){
     toutMin:Math.min(...tr.map(r=>r.tout)),toutMax:Math.max(...tr.map(r=>r.tout)),topMin:Math.min(...tops),topMax:Math.max(...tops)};
   return tr;
 }
-/* Electricity networks. Each wired network has PV, batteries, an optional grid connection and loads: building loads (a daily shape scaled to
-   their `use`) plus the electricity of every heat pump and circulator pump wired to it, taken from the heat-pump day `tr`.
-   PV serves the loads first; a surplus charges the battery, then goes to the grid up to its export limit (the rest is lost);
-   a shortfall comes from the battery, then from the grid up to its import capacity (the rest is left unserved).
-   No grid connection = both limits are 0. Run twice, the second pass recorded. The heat-pump day itself is never changed by this.
-   Also returns the power on every wire, minute by minute (o.wf[wireId][m], kW, + = from the wire's a end to its b end): the network is
-   treated as a tree, and the flow on a wire is the net power of everything beyond it. */
+/* Electricity networks. A network is everything wired together. Its AC side is one bus: the house and other loads (a daily shape scaled to their
+   `use`, plus every wired heat pump and circulator pump, taken from the heat-pump day `tr`) and the grid connection. PV and batteries sit on
+   DC islands and reach the AC bus only through inverters; a battery is charged from the AC bus only through a rectifier. Per minute, for each island:
+     1. PV goes through the inverter to the AC loads (limited by the inverter's rated power; it loses its efficiency).
+     2. A surplus is handled as the house decides: 'bat' = charge the battery first (straight from the DC side, no converter), then AC-charge
+        other batteries through rectifiers, then sell through the inverter up to the grid's export limit; 'sell' = sell first; 'never' = never sell.
+     3. A shortfall comes from the batteries through their inverter (down to their minimum SOC, at their own discharge power) and then from the
+        grid up to its import capacity; whatever is left is unserved. PV that cannot go anywhere is lost.
+   One day, starting at each battery's initial charge. The heat-pump day itself is never changed by this.
+   Also returns the power on every wire, minute by minute (o.wf[wireId][m], kW, + = from the wire's a end to its b end). A converter's wires carry
+   its own throughput; the rest of each domain (AC bus, a DC island) is a tree and a wire carries the net power of everything beyond it. */
 function livePv(M,tr){
   if(!tr||!M.nets||!M.nets.length) return null;
-  const [rise,set,peak]=LV_SUN[LIVE.params.climate],eta=LV_BAT_ETA;
+  const [rise,set,peak]=LV_SUN[LIVE.params.climate],eb=LV_BAT_ETA;
   const raw=[];for(let m=0;m<1440;m++){const h=m/60;raw.push(LV_LOAD.find(x=>h>=x[0]&&h<x[1])[2]);}
-  const rs=raw.reduce((a,b)=>a+b,0),Z=()=>new Array(1440).fill(0),unit=rs>0?60/rs:0;
-  const o={g:Z(),l:Z(),c:Z(),d:Z(),s:Z(),i:Z(),e:Z(),u:Z(),x:Z(),ug:Z(),xg:Z(),cap:0,wf:{},net:[]};
-  const T={gen:0,load:0,direct:0,toBat:0,fromBat:0,imp:0,exp:0,unserved:0,curtailed:0,hp:0,hpSolar:0};
+  const rs=raw.reduce((a,b)=>a+b,0),Z=()=>new Array(1440).fill(0),unit1=rs>0?60/rs:0;
+  const o={g:Z(),l:Z(),c:Z(),d:Z(),s:Z(),i:Z(),e:Z(),u:Z(),x:Z(),ug:Z(),xg:Z(),cv:Z(),cap:0,wf:{},net:[],bat:{}};
+  const T={gen:0,load:0,direct:0,toBat:0,fromBat:0,imp:0,exp:0,unserved:0,curtailed:0,hp:0,hpSolar:0,convLoss:0,expDc:0};
   M.nets.forEach(N=>{
     const hz={i:Z(),e:Z(),l:Z(),g:Z()}; o.net.push(hz);
-    const cap=N.batKwh,bkw=N.batKw,impMax=N.grid?N.impKw:0,expMax=N.grid?N.expKw:0; let soc=cap*.5; o.cap+=cap;
-    // spanning tree over the wires (BFS), so every wire can be given the net power beyond it
-    const idx={}; N.nodes.forEach((n,i)=>idx[n.id]=i);
+    const impMax=N.grid?N.impKw:0,expMax=N.grid&&N.sell!=='never'?N.expKw:0,K=N.isl.length,st=N.isl.map(I=>({soc:I.iniK})); N.isl.forEach(I=>o.cap+=I.cap);
+    N.nodes.forEach(n=>{if(n.r==='batt') o.bat[n.id]={s:Z(),cap:n.w,min:n.min,max:n.max};});
+    // domains: the converters are cut out, so the AC bus and each DC island are separate trees
+    const idx={}; N.nodes.forEach((n,i)=>idx[n.id]=i); const isC=i=>N.nodes[i].r==='inv'||N.nodes[i].r==='rect';
     const ord=[],par=N.nodes.map(()=>null),seen=new Set();
-    N.nodes.forEach((_,i0)=>{ if(seen.has(i0)) return; seen.add(i0); const q=[i0];
+    N.nodes.forEach((_,i0)=>{ if(seen.has(i0)||isC(i0)) return; seen.add(i0); const q=[i0];
       for(let h=0;h<q.length;h++){const a=q[h]; ord.push(a);
-        N.wires.forEach(w=>{const ia=idx[w.a],ib=idx[w.b]; if(ia===undefined||ib===undefined) return; const to=ia===a?ib:ib===a?ia:-1; if(to<0||seen.has(to)) return; seen.add(to); par[to]={p:a,w}; q.push(to);});}});
+        N.wires.forEach(w=>{const ia=idx[w.a],ib=idx[w.b]; if(ia===undefined||ib===undefined||isC(ia)||isC(ib)) return; const to=ia===a?ib:ib===a?ia:-1; if(to<0||seen.has(to)) return; seen.add(to); par[to]={p:a,w}; q.push(to);});}});
     const wf={}; N.wires.forEach(w=>{wf[w.id]=Z(); o.wf[w.id]=wf[w.id];});
-    for(let pass=0;pass<2;pass++) for(let m=0;m<1440;m++){
-      const h=m/60,g=h<=rise||h>=set?0:N.kwp*peak*Math.pow(Math.sin(Math.PI*(h-rise)/(set-rise)),LV_SUN_SHAPE);
+    const cnt={}; N.wires.forEach(w=>[w.a,w.b].forEach(id=>{const c=idx[id]; if(c!==undefined&&isC(c)) cnt[id+w.f]=(cnt[id+w.f]||0)+1;}));
+    for(let pass=1;pass<2;pass++) for(let m=0;m<1440;m++){      // one day, starting at the battery's initial charge
+      const h=m/60,prof=h<=rise||h>=set?0:peak*Math.pow(Math.sin(Math.PI*(h-rise)/(set-rise)),LV_SUN_SHAPE);
       let hpL=0,l=0;
       const ld=N.nodes.map(n=>{let v=0;
-        if(n.r==='load') v=raw[m]*n.w*unit;
+        if(n.r==='load') v=raw[m]*n.w*unit1;
         else if(n.r==='src'){v=tr[m].hp[n.k].p+(tr[m].hp[n.k].on?0:M.hps[n.k].sb); hpL+=v;}
         else if(n.r==='mover'){const pi=M.pumpInfo[n.k]; v=tr[m].pp[n.k]+(pi.ks.some(q=>tr[m].hp[q].on)?0:pi.sb); hpL+=v;}
         l+=v; return v;});
-      const direct=Math.min(g,l),surplus=g-direct,deficit=l-direct;
-      /* the house decides where a surplus goes: 'bat' = battery first, then sell; 'sell' = sell first (up to the export limit), battery gets the rest; 'never' = never sell */
-      const eMax=N.sell==='never'?0:expMax,room=()=>cap>0?Math.min(bkw,(cap-soc)*60/eta):0; let chg,exp;
-      if(N.sell==='sell'){exp=Math.min(surplus,eMax);chg=Math.min(surplus-exp,room());} else {chg=Math.min(surplus,room());exp=Math.min(surplus-chg,eMax);}
-      soc+=chg*eta/60; const cur=surplus-chg-exp;
-      const dis=cap>0?Math.min(deficit,bkw,soc*60*eta):0; soc-=dis/eta/60;
-      const short=deficit-dis,imp=Math.min(short,impMax),uns=short-imp;
+      let rem=l;
+      const A=N.isl.map(I=>({g:I.kwp*prof,dAC:0,xAC:0,pAC:0,disAC:0,chDC:0,chAC:0,rIn:0,gl:0}));
+      const used=a=>a.dAC+a.xAC+a.pAC+a.disAC;                                       // AC power an island's inverters are putting out
+      N.isl.forEach((I,k)=>{const a=A[k]; a.dAC=Math.min(I.rI>0?Math.min(a.g*I.eI,I.rI):0,rem); rem-=a.dAC; a.gl=a.g-a.dAC/I.eI;});    // 1. PV serves the loads
+      const room=k=>{const I=N.isl[k]; return I.cap>0?Math.max(0,Math.min(I.pc-A[k].chDC-A[k].chAC,(I.maxK-st[k].soc)*60/eb)):0;};     // DC charge power still possible
+      const chargeDC=k=>{const c=Math.min(A[k].gl,room(k)); A[k].chDC+=c; A[k].gl-=c; st[k].soc+=c*eb/60;};
+      let expRem=expMax;
+      const sell=k=>{const I=N.isl[k],a=A[k],e=Math.max(0,Math.min(a.gl*I.eI,I.rI-used(a),expRem)); a.xAC+=e; a.gl-=e/I.eI; expRem-=e;};
+      const acCharge=()=>N.isl.forEach((I,k)=>{ if(!(I.cap>0&&I.rR>0)) return; let want=Math.min(I.rR,room(k)/I.eR);
+        for(let j=0;j<K&&want>1e-9;j++){const b=A[j],J=N.isl[j],t=Math.min(Math.max(0,Math.min(b.gl*J.eI,J.rI-used(b))),want); if(t<=0) continue;
+          b.pAC+=t; b.gl-=t/J.eI; want-=t; A[k].rIn+=t; A[k].chAC+=t*I.eR; st[k].soc+=t*I.eR*eb/60;}});
+      if(N.sell==='sell'){ A.forEach((_,k)=>sell(k)); N.isl.forEach((_,k)=>chargeDC(k)); acCharge(); }
+      else { N.isl.forEach((_,k)=>chargeDC(k)); acCharge(); A.forEach((_,k)=>sell(k)); }
+      if(rem>1e-12) N.isl.forEach((I,k)=>{const a=A[k]; if(!(I.cap>0)||rem<=0||a.chDC+a.chAC>1e-9) return;     // 3. a shortfall: the battery through its inverter
+        const x=Math.max(0,Math.min(rem,I.rI-used(a),Math.min(I.pd,Math.max(0,st[k].soc-I.minK)*60*eb)*I.eI)); a.disAC=x; rem-=x; st[k].soc-=x/I.eI/eb/60;});
+      const imp=Math.min(rem,impMax),uns=rem-imp;
+      let g=0,direct=0,exp=0,chg=0,dis=0,disAC=0,cur=0,loss=0,expDc=0,soc=0;
+      A.forEach((a,k)=>{const I=N.isl[k]; g+=a.g; direct+=a.dAC; exp+=a.xAC; chg+=a.chDC+a.chAC; dis+=a.disAC/I.eI; disAC+=a.disAC; cur+=a.gl; expDc+=a.xAC/I.eI;
+        loss+=used(a)*(1/I.eI-1)+a.rIn*(1-I.eR); soc+=st[k].soc;});
       if(pass){
-        T.gen+=g/60;T.load+=l/60;T.direct+=direct/60;T.toBat+=chg/60;T.fromBat+=dis/60;T.imp+=imp/60;T.exp+=exp/60;T.unserved+=uns/60;T.curtailed+=cur/60;
-        T.hp+=hpL/60; T.hpSolar+=l>0?hpL*(direct+dis)/l/60:0;
-        o.g[m]+=g;o.l[m]+=l;o.c[m]+=chg;o.d[m]+=dis;o.s[m]+=soc;o.i[m]+=imp;o.e[m]+=exp;o.u[m]+=uns;o.x[m]+=cur;
+        T.gen+=g/60;T.load+=l/60;T.direct+=direct/60;T.toBat+=chg/60;T.fromBat+=dis/60;T.imp+=imp/60;T.exp+=exp/60;T.unserved+=uns/60;T.curtailed+=cur/60;T.convLoss+=loss/60;T.expDc+=expDc/60;
+        T.hp+=hpL/60; T.hpSolar+=l>0?hpL*(direct+disAC)/l/60:0;
+        o.g[m]+=g;o.l[m]+=l;o.c[m]+=chg;o.d[m]+=dis;o.s[m]+=soc;o.i[m]+=imp;o.e[m]+=exp;o.u[m]+=uns;o.x[m]+=cur;o.cv[m]+=loss;
         if(N.grid){o.ug[m]+=uns;o.xg[m]+=cur;}
         hz.i[m]=imp;hz.e[m]=exp;hz.l[m]=l;hz.g[m]=g;
+        N.nodes.forEach(n=>{if(n.r==='batt'){const I=N.isl[n.k]; o.bat[n.id].s[m]=I.cap>0?st[n.k].soc*n.w/I.cap:0;}});
         if(N.wires.length){
           const sf=l>0?(l-uns)/l:1;
-          const sub=N.nodes.map((n,i)=>n.r==='gen'?(N.kwp>0?n.w/N.kwp:0)*(g-cur):n.r==='batt'?(bkw>0?n.w/bkw:0)*(dis-chg):
-            n.r==='grid'?(impMax>0?n.gi/impMax:0)*imp-(expMax>0?n.ge/expMax:0)*exp:-ld[i]*sf);      // + = the part puts power on the network
-          for(let q=ord.length-1;q>=0;q--){const c=ord[q],pr=par[c]; if(!pr) continue; sub[pr.p]+=sub[c]; wf[pr.w.id][m]=pr.w.a===N.nodes[c].id?sub[c]:-sub[c];}
+          const inj=N.nodes.map((n,i)=>{const I=N.isl[n.k],a=A[n.k];      // + = the part puts power on its wire(s)
+            if(n.r==='gen') return I.kwp>0?n.w/I.kwp*(a.g-a.gl):0;
+            if(n.r==='batt') return I.cap>0?n.w/I.cap*(a.disAC/I.eI-a.chDC-a.chAC):0;
+            if(n.r==='grid') return (impMax>0?n.gi/impMax:0)*imp-(expMax>0?n.ge/expMax:0)*exp;
+            if(n.r==='load'||n.r==='src'||n.r==='mover') return -ld[i]*sf;
+            return 0;});
+          // converters: each wire on a converter's side carries an equal share of that side's power
+          N.nodes.forEach((n,ci)=>{ if(!isC(ci)||!n.act) return; const I=N.isl[n.k],a=A[n.k];
+            const share=n.r==='inv'?(I.rI>0?n.w/I.rI:0):(I.rR>0?n.w/I.rR:0);
+            const acP=(n.r==='inv'?used(a):a.rIn)*share, dcP=n.r==='inv'?acP/I.eI:acP*I.eR;      // AC-side and DC-side power of this converter
+            N.wires.forEach(w=>{ const ca=w.a===n.id,cb=w.b===n.id; if(!ca&&!cb) return; const other=idx[ca?w.b:w.a]; if(isC(other)) return;
+              const sideP=w.f==='d'?dcP:acP,sup=(n.r==='inv')===(w.f==='p');      // inverter: AC side supplies the bus, DC side draws; rectifier: the other way
+              const q=sideP/(cnt[n.id+w.f]||1); inj[other]+=sup?q:-q; wf[w.id][m]=ca?(sup?q:-q):(sup?-q:q);});});
+          const sub=inj.slice(); for(let q=ord.length-1;q>=0;q--){const c=ord[q],pr=par[c]; if(!pr) continue; sub[pr.p]+=sub[c]; wf[pr.w.id][m]=pr.w.a===N.nodes[c].id?sub[c]:-sub[c];}
         }
       }
     }
   });
-  T.selfCons=T.gen>0?(T.gen-T.exp-T.curtailed)/T.gen:0; T.selfSuff=T.load>0?(T.load-T.imp-T.unserved)/T.load:0;
+  T.selfCons=T.gen>0?Math.max(0,(T.gen-T.expDc-T.curtailed)/T.gen):0; T.selfSuff=T.load>0?(T.load-T.imp-T.unserved)/T.load:0;
   o.sum=T; return o;
 }
 /* a day with no heat pump: only the electricity networks run, so the heat-pump trace is an empty stand-in */
@@ -243,7 +293,7 @@ async function lvRun(M){
   if(M.power){ LIVE.sum=null; LIVE.engine='browser'; const tr=lvStubDay(); LIVE.pv=livePv(M,tr); return done(tr); }
   if(CFG.pyEngine!==false&&!LIVE.pyOff&&location.protocol!=='file:'&&!/\.github\.io$/.test(location.hostname)){   // a static host (file, GitHub Pages) has no engine behind it
     try{
-      const P=LIVE.params,drawing={units:S.units.map(u=>({id:u.id,type:u.type,s:u.s||{}})),pipes:S.pipes.filter(p=>p.f!=='p').map(p=>({id:p.id,a:{u:p.a.u},b:{u:p.b.u}}))};   // the Python engine simulates the water system only: no wires
+      const P=LIVE.params,drawing={units:S.units.map(u=>({id:u.id,type:u.type,s:u.s||{}})),pipes:S.pipes.filter(p=>!lvElec(p)).map(p=>({id:p.id,a:{u:p.a.u},b:{u:p.b.u}}))};   // the Python engine simulates the water system only: no wires
       const r=await fetch('api/simulate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({drawing,params:{climate:P.climate,sp:P.sp,dem:P.dem,extra:LIVE.extra}})});
       if(id!==lvReq) return null;
       if(r.ok){ const d=await r.json();
@@ -342,16 +392,22 @@ function liveBuild(){
   // electricity wires: the flow on each wire this minute (LIVE.pv.wf), drawn like the water pipes plus a kW label
   ref.wires=[];
   S.pipes.forEach(p=>{
-    if(p.f!=='p'||!LIVE.pv||!LIVE.pv.wf[p.id]) return; const pts=routePipe(p); if(pts.length<2) return; const d=hopPath(pts,[]),id='lvw'+ref.wires.length;
+    if(!lvElec(p)||!LIVE.pv||!LIVE.pv.wf[p.id]) return; const pts=routePipe(p); if(pts.length<2) return; const d=hopPath(pts,[]),id='lvw'+ref.wires.length;
     let bi=1,bl=0; for(let k=1;k<pts.length;k++){const l=Math.abs(pts[k].x-pts[k-1].x)+Math.abs(pts[k].y-pts[k-1].y);if(l>bl){bl=l;bi=k;}}
     const A=pts[bi-1],B=pts[bi],mx=(A.x+B.x)/2,my=(A.y+B.y)/2,horiz=Math.abs(B.x-A.x)>=Math.abs(B.y-A.y);
-    ref.wires.push({id,gid:id+'g',tid:id+'t',wid:p.id});
-    s+=`<path id="${id}g" d="${d}" fill="none" stroke="#2563eb" stroke-width="6" stroke-linecap="round" opacity="0"/><path id="${id}" class="lv-flow" d="${d}" stroke="#2563eb" stroke-width="2.6" opacity="0"/>`+
-       `<text id="${id}t" x="${mx+(horiz?0:6)}" y="${my+(horiz?-5:3)}" font-size="7.5" font-weight="bold" text-anchor="${horiz?'middle':'start'}" class="lv-t" fill="#1d4ed8"></text>`;
+    ref.wires.push({id,gid:id+'g',tid:id+'t',wid:p.id}); const wc=p.f==='d'?'#d9480f':'#2563eb';
+    s+=`<path id="${id}g" d="${d}" fill="none" stroke="${wc}" stroke-width="6" stroke-linecap="round" opacity="0"/><path id="${id}" class="lv-flow" d="${d}" stroke="${wc}" stroke-width="2.6" opacity="0"/>`+
+       `<text id="${id}t" x="${mx+(horiz?0:6)}" y="${my+(horiz?-5:3)}" font-size="7.5" font-weight="bold" text-anchor="${horiz?'middle':'start'}" class="lv-t" fill="${p.f==='d'?'#9a3412':'#1d4ed8'}"></text>`;
   });
   // the house: what it is doing with the grid right now
   ref.houses=[]; M.nets.forEach((N,ni)=>{ const hu=N.house&&unit(N.house); if(!hu) return; const hb=bbox(hu); ref.houses.push({ni,id:'lvHs'+ni});
     s+=`<text id="lvHs${ni}" x="${hb.x+hb.w/2}" y="${hb.y+hb.h+20}" font-size="8.5" font-weight="bold" text-anchor="middle" class="lv-t"></text><text id="lvHs${ni}b" x="${hb.x+hb.w/2}" y="${hb.y+hb.h+30}" font-size="7" text-anchor="middle" class="lv-t sub"></text>`; });
+  // batteries: a bar with the charge, the min and max limits, and kWh (a battery has the gauge only when "Show charge gauge" is ticked)
+  ref.bats=[]; M.nets.forEach(N=>N.nodes.forEach(n=>{ if(n.r!=='batt'||!n.gauge||!LIVE.pv||!LIVE.pv.bat[n.id]) return; const bu=unit(n.id),bb=bbox(bu),id='lvB'+ref.bats.length,gy=bb.y+bb.h+25,gw=Math.max(44,bb.w);
+    ref.bats.push({id,uid:n.id,x:bb.x+(bb.w-gw)/2,w:gw});
+    s+=`<g id="${id}"><rect x="${bb.x+(bb.w-gw)/2}" y="${gy}" width="${gw}" height="8" rx="2.5" fill="#fff" stroke="#173b72" stroke-width="1"/><rect id="${id}f" x="${bb.x+(bb.w-gw)/2+1}" y="${gy+1}" width="0" height="6" rx="1.5" fill="#1a9a4a"/>`+
+       `<line x1="${bb.x+(bb.w-gw)/2+gw*n.min/100}" y1="${gy-2}" x2="${bb.x+(bb.w-gw)/2+gw*n.min/100}" y2="${gy+10}" stroke="#c0281c" stroke-width="1"/><line x1="${bb.x+(bb.w-gw)/2+gw*n.max/100}" y1="${gy-2}" x2="${bb.x+(bb.w-gw)/2+gw*n.max/100}" y2="${gy+10}" stroke="#173b72" stroke-width="1"/>`+
+       `<text id="${id}t" x="${bb.x+bb.w/2}" y="${gy+19}" font-size="8" font-weight="bold" text-anchor="middle" class="lv-t"></text><text id="${id}k" x="${bb.x+bb.w/2}" y="${gy+28}" font-size="7" text-anchor="middle" class="lv-t sub"></text></g>`; }));
   // cylinders: stratification
   M.tanks.forEach((T,ti)=>{
     const tk=T.u,tb=bbox(tk),td=defOf(tk),us=usize(tk),ir=innerRect(td,us.w,us.h),sx=tb.w/us.w,sy=tb.h/us.h;
@@ -401,6 +457,9 @@ function liveRender(){
     if(p.kind.k==='loop'){const on=p.kind.ks.filter(k=>st.hp[k].on);act=on.length>0;T=Math.min(62,st.hp[on.length?on[0]:p.kind.ks[0]].Tsup)-(p.kind.ret?8:0);}
     else{const j=p.kind.j,t=M.taps[j];act=st.tp[j].fl>0;T=st.tk[t.tank][N-1];}
     const c=lvTcol(T); e.setAttribute('stroke',c);e.setAttribute('opacity',act?1:0); gl.setAttribute('stroke',c);gl.setAttribute('opacity',act?.28:0);});
+  // battery gauges
+  (ref.bats||[]).forEach(b=>{const B=LIVE.pv&&LIVE.pv.bat[b.uid],f=E(b.id+'f'); if(!B||!f) return; const kwh=B.s[st.i],pc=B.cap>0?kwh/B.cap*100:0,t1=E(b.id+'t'),t2=E(b.id+'k');
+    f.setAttribute('width',Math.max(0,(b.w-2)*Math.min(100,pc)/100)); f.setAttribute('fill',lvSocCol(pc)); t1.textContent=lvf(pc,0)+' %'; t2.textContent=`${lvf(kwh,1)} of ${lvf(B.cap,1)} kWh · limits ${lvf(B.min,0)}–${lvf(B.max,0)} %`;});
   // the house
   (ref.houses||[]).forEach(h=>{const z=LIVE.pv&&LIVE.pv.net[h.ni],t1=E(h.id),t2=E(h.id+'b'); if(!z||!t1)return; const i=st.i,imp=z.i[i],exp=z.e[i],net=M.nets[h.ni];
     const txt=exp>0.005?`sells ${lvf(exp,2)} kW to the grid`:imp>0.005?`buys ${lvf(imp,2)} kW from the grid`:'self-supplied';
@@ -601,6 +660,7 @@ function lvPvSummary(){
   return `<h3 style="margin-top:10px">Electricity networks · solar${bat?', battery':''} and grid</h3><div class="sg">
    <div><b>${lvf(p.gen,1)} kWh</b><span>PV generation</span></div><div><b>${pct(p.selfCons)}</b><span>self-consumption (PV used on site)</span></div><div><b>${pct(p.selfSuff)}</b><span>self-sufficiency (use covered by PV${bat?' and battery':''})</span></div>
    <div><b>${lvf(p.imp,1)} kWh</b><span>grid import</span></div><div><b>${lvf(p.exp,1)} kWh</b><span>grid export</span></div><div><b>${lvf(p.load,1)} kWh</b><span>wired use${bat?' · battery gave '+lvf(p.fromBat,1):''}</span></div>
+   ${p.convLoss>0.0005?`<div><b>${lvf(p.convLoss,2)} kWh</b><span>lost in converters</span></div>`:''}
    ${p.hp>0.001?`<div><b>${lvf(p.hpSolar,1)} of ${lvf(p.hp,1)} kWh</b><span>heat-pump and pump electricity from PV${bat?'/battery':''} (${pct(p.hpSolar/p.hp)})</span></div>`:''}</div>
    ${p.unserved>0.005?`<p class="lw">⚠ ${lvf(p.unserved,1)} kWh of use was not supplied: wire a grid connection to the network or raise its import capacity.</p>`:''}${p.curtailed>0.005?`<p class="lw">⚠ ${lvf(p.curtailed,1)} kWh of PV was lost: wire a grid connection, raise its export limit, or add a battery or a load.</p>`:''}`;
 }

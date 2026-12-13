@@ -2,7 +2,8 @@
    Scope: the air-source heat pump hot-water system (heat pump, pump, cylinder, tap). */
 const FLUIDS = {
   w:{name:'Hot water',color:'#e8452c',dash:'',bw:''},
-  p:{name:'Electricity',color:'#2563eb',dash:'5 3',bw:''}
+  p:{name:'AC electricity',color:'#2563eb',dash:'5 3',bw:''},
+  d:{name:'DC electricity',color:'#d9480f',dash:'2 3',bw:''}
 };
 const CATS = {G:'Heat source',W:'Circulation',S:'Storage',T:'Draw-off',P:'Electricity'};
 const CAT_FLUID = {G:'w',W:'w',S:'w',T:'w',P:'p'};
@@ -29,8 +30,12 @@ const GL = {
   ashp:{w:92,h:96,ports:'R20=cond_out>out,R52=cond_in>in,T50:p=pwr>in',draw:(r)=>`<g transform="translate(${2*r.cx},0) scale(-1,1)">${GL.hp.draw(r)}</g>`+_C(r.x+r.w*.82,r.y+8,7)+_T(r.x+r.w*.82,r.y+8,'+',8)},   // mirrored: air comes in on the left, the water nozzles are on the right
   /* Electrical parts. Their nozzles carry electricity (fluid 'p'): a wire joins them to each other and to the power inlet of a heat pump or circulator pump.
      Every nozzle of one part is the same busbar, so use whichever is closest. */
-  pv:{w:64,h:48,ports:'R50:p=out>out',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#e9f1fb')+_L(r.x+r.w/3,r.y,r.x+r.w/3,r.y+r.h)+_L(r.x+2*r.w/3,r.y,r.x+2*r.w/3,r.y+r.h)+_L(r.x,r.cy,r.x+r.w,r.cy)},
-  bat:{w:60,h:40,ports:'L50:p=bus,R50:p=bus2',draw:(r)=>_R(r.x,r.y+3,r.w-4,r.h-3,'','#eaf6ec')+_R(r.x+r.w-4,r.y+r.h/2-4,3,8,'',K)+_T(r.cx-2,r.cy+2,'+ −',9,'font-weight="bold"')},
+  pv:{w:64,h:48,ports:'R50:d=out>out',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#e9f1fb')+_L(r.x+r.w/3,r.y,r.x+r.w/3,r.y+r.h)+_L(r.x+2*r.w/3,r.y,r.x+2*r.w/3,r.y+r.h)+_L(r.x,r.cy,r.x+r.w,r.cy)},
+  bat:{w:60,h:40,ports:'L50:d=bus,R50:d=bus2,T50:d=bus3,B50:d=bus4',draw:(r)=>_R(r.x,r.y+3,r.w-4,r.h-3,'','#eaf6ec')+_R(r.x+r.w-4,r.y+r.h/2-4,3,8,'',K)+_T(r.cx-2,r.cy+2,'+ −',9,'font-weight="bold"')},
+  /* Converters. DC side (PV, battery) and AC side (house, grid, heat pump) are different wires; only a converter joins them.
+     The inverter takes DC in on the left and gives AC on the right; the rectifier takes AC in on the right and gives DC on the left. */
+  inv:{w:64,h:44,ports:'L50:d=in>in,R50:p=out>out',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#fdf0e3')+_L(r.x,r.y+r.h,r.x+r.w,r.y)+_T(r.x+r.w*.27,r.y+r.h*.3,'=',11,'font-weight="bold"')+_T(r.x+r.w*.73,r.y+r.h*.72,'~',12,'font-weight="bold"')},
+  rect:{w:64,h:44,ports:'L50:d=out>out,R50:p=in>in',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#fdf0e3')+_L(r.x,r.y+r.h,r.x+r.w,r.y)+_T(r.x+r.w*.27,r.y+r.h*.3,'=',11,'font-weight="bold"')+_T(r.x+r.w*.73,r.y+r.h*.72,'~',12,'font-weight="bold"')},
   grid:{w:56,h:56,ports:'L50:p=bus,R50:p=bus2,B50:p=bus3',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#fff3d6')+`<polygon points="${r.cx+4},${r.y+4} ${r.cx-6},${r.cy+3} ${r.cx},${r.cy+3} ${r.cx-4},${r.y+r.h-4} ${r.cx+6},${r.cy-3} ${r.cx},${r.cy-3}" fill="#f59e0b" stroke="${K}" stroke-width="${sw}" stroke-linejoin="round"/>`},
   load:{w:76,h:76,ports:'L30:p=in1,L50:p=bus,L70:p=in3,R30:p=out1,R50:p=out2,R70:p=out3,T50:p=top,B50:p=bot',draw:(r)=>_P(`M${r.x},${r.y+r.h*.22} L${r.cx},${r.y} L${r.x+r.w},${r.y+r.h*.22}`)+_R(r.x,r.y+r.h*.22,r.w,r.h*.78,'','#fff')+_T(r.cx,r.y+r.h*.58,'HOUSE',8)+_T(r.cx,r.y+r.h*.78,'kWh',6.5)},
   dhw:{f:'w',w:40,h:36,ports:'L50=in',draw:(r,c)=>_C(r.cx,r.cy,mn(r.w,r.h)/2-2)+_T(r.cx,r.cy,c||'DHW',7)},
@@ -45,6 +50,8 @@ const EQ_RAW = [
 ['Hot-water tap','T','dhw','DHW'],
 ['Solar PV array','P','pv'],
 ['Battery','P','bat'],
+['Inverter (DC to AC)','P','inv'],
+['Rectifier (AC to DC)','P','rect'],
 ['Grid connection','P','grid'],
 ['Building load','P','load']
 ];

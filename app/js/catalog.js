@@ -1,0 +1,98 @@
+/* Parts catalog + schematic symbol drawing.
+   Scope: the air-source heat pump hot-water system (heat pump, pump, cylinder, tap).
+   The full 150-part library lives in git history: tag `full-v1`. */
+const FLUIDS = {
+  w:{name:'Hot water',color:'#e8452c',dash:'',bw:''}
+};
+const CATS = {G:'Heat source',W:'Circulation',S:'Storage',T:'Draw-off'};
+const CAT_FLUID = {G:'w',W:'w',S:'w',T:'w'};
+const K = '#1b2635';
+const sw = 1.35;
+const _P=(d,x='')=>`<path d="${d}" fill="none" stroke="${K}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
+const _R=(x,y,w,h,e='',fill='#fff')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${K}" stroke-width="${sw}" stroke-linejoin="round" ${e} rx="1.6"/>`;
+const _C=(cx,cy,r,e='',fill='#fff')=>`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${K}" stroke-width="${sw}" ${e}/>`;
+const _T=(x,y,s,sz=8,e='')=>`<text x="${x}" y="${y}" font-size="${sz}" font-family="'IBM Plex Sans',Inter,'Segoe UI',system-ui,sans-serif" font-weight="500" text-anchor="middle" dominant-baseline="central" fill="${K}" ${e}>${s}</text>`;
+const _L=(x1,y1,x2,y2,e='')=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${K}" stroke-width="${sw}" ${e}/>`;
+function zig(x0,y0,x1,y1,n=4,a=4){ // zigzag from p0 to p1 with n teeth
+  const dx=x1-x0, dy=y1-y0, L=Math.hypot(dx,dy)||1, nx=-dy/L, ny=dx/L; let d=`M${x0},${y0}`;
+  for(let i=0;i<n;i++){ const t1=(i+.25)/n,t2=(i+.75)/n; d+=` L${x0+dx*t1+nx*a},${y0+dy*t1+ny*a} L${x0+dx*t2-nx*a},${y0+dy*t2-ny*a}`; }
+  return d+` L${x1},${y1}`;
+}
+const mn=(...a)=>Math.min(...a);
+const fs=(r,k=.3)=>Math.max(6,Math.min(11,mn(r.w,r.h)*k));
+
+const GL = {
+  box:{w:56,h:44,draw:(r,c)=>_R(r.x,r.y,r.w,r.h)+_T(r.cx,r.cy,c||'',fs(r,.28),'font-weight="bold"')},
+  pump:{w:40,h:40,ports:'L50=in,R50=out',draw:(r)=>{const rad=mn(r.w,r.h)/2-1;return _C(r.cx,r.cy,rad)+`<polygon points="${r.cx-rad*.45},${r.cy-rad*.55} ${r.cx+rad*.62},${r.cy} ${r.cx-rad*.45},${r.cy+rad*.55}" fill="#fff" stroke="${K}" stroke-width="${sw}"/>`;}},
+  tank:{w:62,h:112,ports:'L12=top_in,L50=mid_in,L90=bot_in,R12=top_out,R36=mid_out,R60=hot_out,R90=bot_in2',draw:(r,c)=>{let s=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${mn(r.w/2.4,16)}" fill="#fff" stroke="${K}" stroke-width="${sw}"/>`;for(let i=0;i<3;i++){const y=r.y+r.h*(.28+.27*i);s+=_C(r.x+r.w*.34,y,3.2)+_L(r.x+r.w*.34-3,y,r.x+r.w*.34+3,y);s+=_T(r.x+r.w*.62,y,'T'+(i+1),5.5);}return s;}},
+  hp:{w:92,h:96,ports:'L20=cond_in,L52=cond_out,R20=evap_out,R52=evap_in',draw:(r)=>_R(r.x,r.y,r.w,r.h)+_R(r.x+6,r.y+14,r.w*.3,r.h*.5)+_R(r.x+r.w-6-r.w*.3,r.y+14,r.w*.3,r.h*.5)+_P(zig(r.x+6+r.w*.15,r.y+18,r.x+6+r.w*.15,r.y+r.h*.5+10,4,4))+_P(zig(r.x+r.w-6-r.w*.15,r.y+18,r.x+r.w-6-r.w*.15,r.y+r.h*.5+10,4,4))+_C(r.cx,r.y+r.h*.72,6)+_P(`M${r.x+6+r.w*.3},${r.y+r.h*.35} H${r.x+r.w-6-r.w*.3}`)+`<polygon points="${r.cx-5},${r.y+r.h*.35-4} ${r.cx+5},${r.y+r.h*.35+4} ${r.cx+5},${r.y+r.h*.35-4} ${r.cx-5},${r.y+r.h*.35+4}" fill="#fff" stroke="${K}" stroke-width="${sw}"/>`+_P(`M${r.x+6+r.w*.15},${r.y+r.h*.5+10} V${r.y+r.h*.72} H${r.cx-6} M${r.cx+6},${r.y+r.h*.72} H${r.x+r.w-6-r.w*.15} V${r.y+r.h*.5+10}`)},
+  ashp:{w:92,h:96,ports:'R20=cond_out>out,R52=cond_in>in',draw:(r)=>`<g transform="translate(${2*r.cx},0) scale(-1,1)">${GL.hp.draw(r)}</g>`+_C(r.x+r.w*.82,r.y+8,7)+_T(r.x+r.w*.82,r.y+8,'+',8)},   // mirrored: air comes in on the left, the water nozzles are on the right
+  dhw:{f:'w',w:40,h:36,ports:'L50=in',draw:(r,c)=>_C(r.cx,r.cy,mn(r.w,r.h)/2-2)+_T(r.cx,r.cy,c||'DHW',7)},
+};
+
+/* [name, category, glyph, code?, options?]  — options: w,h (symbol size), p (ports), f (fluid)
+   Port spec: side+position[:fluid][=id][>in|>out]; the arrow on a nozzle follows its direction (left/top default to in, right/bottom to out). */
+const EQ_RAW = [
+['Air-to-water heat pump','G','ashp'],
+['Circulator pump','W','pump'],
+['Hot-water cylinder','S','tank'],
+['Hot-water tap','T','dhw','DHW']
+];
+
+const EQ = []; const EQ_BY_ID = {}; const EQ_BY_NAME = {};
+const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+function parsePorts(spec,defFluid){
+  const cnt={L:0,R:0,T:0,B:0};
+  return spec.split(',').filter(Boolean).map((tok,i)=>{
+    const m=tok.trim().match(/^([LRTB])(\d+)(?::([a-z]))?(?:=(\w+))?(?:>(in|out))?$/); if(!m) return null;
+    const side=m[1]; cnt[side]++; return {id:m[4]||(side+cnt[side]),side,pos:+m[2]/100,fluid:m[3]||defFluid,dir:m[5]||((side==='L'||side==='T')?'in':'out')};
+  }).filter(Boolean);
+}
+EQ_RAW.forEach(r=>{
+  const [name,cat,gl,code,o]=[r[0],r[1],r[2],r[3]||'',r[4]||{}]; const g=GL[gl]||GL.box;
+  const f=o.f||g.f||CAT_FLUID[cat];
+  const ports=parsePorts(o.p||g.ports||'L50,R50',f);
+  const def={id:slug(name),name,cat,glyph:gl,code,w:o.w||g.w,h:o.h||g.h,d:o.d||g.d,ports,fluid:f};
+  EQ.push(def); EQ_BY_ID[def.id]=def; EQ_BY_NAME[name]=def;
+});
+
+const PAD=9;
+function innerRect(def,w,h){
+  const sides={L:0,R:0,T:0,B:0}; def.ports.forEach(p=>sides[p.side]=1);
+  const x=sides.L?PAD:2,y=sides.T?PAD:2,x2=w-(sides.R?PAD:2),y2=h-(sides.B?PAD:2);
+  return {x,y,w:x2-x,h:y2-y,cx:(x+x2)/2,cy:(y+y2)/2};
+}
+function portLocal(def,p,w,h){
+  if(p.side==='L') return {x:0,y:h*p.pos,dx:-1,dy:0};
+  if(p.side==='R') return {x:w,y:h*p.pos,dx:1,dy:0};
+  if(p.side==='T') return {x:w*p.pos,y:0,dx:0,dy:-1};
+  return {x:w*p.pos,y:h,dx:0,dy:1};
+}
+/* body svg of a unit in local coordinates (0..w, 0..h); includes nozzle stubs */
+function symbolSVG(def,w,h,opt={}){
+  const g=GL[def.glyph]||GL.box; const r=innerRect(def,w,h);
+  let s=g.draw(r,def.code,def)||'';
+  def.ports.forEach(p=>{
+    const q=portLocal(def,p,w,h);
+    // stub from edge to body
+    const bx=q.x-q.dx*(-PAD)*(q.dx!==0?1:0), by=q.y;
+    let x1=q.x,y1=q.y,x2=q.x,y2=q.y;
+    if(p.side==='L'){x2=PAD;} else if(p.side==='R'){x2=w-PAD;} else if(p.side==='T'){y2=PAD;} else {y2=h-PAD;}
+    if(opt.noStub!==true){
+      s+=_L(x1,y1,x2,y2,'stroke-width=".8"');
+      const mx=(x1+x2)/2,my=(y1+y2)/2; const dir=(p.dir==='in')?1:-1; // arrow points inward for inputs
+      let ax=q.dx*-dir, ay=q.dy*-dir; // direction of arrow
+      if(p.dir==='out'){ax=q.dx;ay=q.dy;} else {ax=-q.dx;ay=-q.dy;}
+      const tx=mx-ax*2.2, ty=my-ay*2.2, nx=-ay, ny=ax;
+      s+=`<polygon points="${tx+ax*4.4},${ty+ay*4.4} ${tx+nx*2.4},${ty+ny*2.4} ${tx-nx*2.4},${ty-ny*2.4}" fill="#111"/>`;
+      // flange at body
+      const fx=(p.side==='L')?PAD:(p.side==='R')?w-PAD:q.x, fy=(p.side==='T')?PAD:(p.side==='B')?h-PAD:q.y;
+      if(p.side==='L'||p.side==='R') s+=_L(fx,fy-4,fx,fy+4,'stroke-width="1.6"'); else s+=_L(fx-4,fy,fx+4,fy,'stroke-width="1.6"');
+    }
+  });
+  return s;
+}
+function iconSVG(def){
+  const w=def.w,h=def.h; const sc=Math.min(44/w,32/h,1.1);
+  return `<svg viewBox="${-2} ${-2} ${w+4} ${h+4}" preserveAspectRatio="xMidYMid meet">${symbolSVG(def,w,h,{noStub:false})}</svg>`;
+}

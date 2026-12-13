@@ -1,0 +1,95 @@
+/* Pop-ups and dialogs: starter, options, air chart, guide, about */
+function placePop(el,btn,align){
+  el.style.display='block'; const r=btn.getBoundingClientRect(); const w=el.offsetWidth,h=el.offsetHeight;
+  if(btn.closest('#rail')){ el.style.left=(r.right+10)+'px'; el.style.top=Math.max(62,Math.min(r.top,innerHeight-h-34))+'px'; return; }
+  let left=align==='right'?r.right-w:r.left; left=Math.max(8,Math.min(innerWidth-w-8,left)); el.style.left=left+'px'; el.style.top=(r.bottom+8)+'px';
+}
+function closePops(except){['tplPanel','setPanel'].forEach(id=>{if(id!==except)$('#'+id).style.display='none';});}
+function togglePop(id,btn,fill,align){const el=$('#'+id);const open=el.style.display==='block';closePops(id);if(open){el.style.display='none';return;}fill(el);placePop(el,btn,align);}
+function saveCfg(){try{localStorage.setItem('hvacdesign.cfg',JSON.stringify(CFG));}catch(e){}}
+function applyCfg(){document.body.classList.toggle('calm',!!CFG.calmMotion);}
+
+/* ---------- starter ---------- */
+function fillTemplates(el){
+  el.innerHTML=`<h4>Starter system</h4>
+   <p class="small muted" style="margin:2px 0 8px">HVAC Design currently ships one system.</p>
+   <div id="tplList">${TPL.map((t,i)=>`<button class="tplItem" data-t="${i}"><b>${esc(t.name)}</b><span>${esc(t.desc)}</span></button>`).join('')}</div>`;
+  el.querySelector('#tplList').onclick=e=>{
+    const t=e.target.closest('[data-t]'); if(!t) return;
+    if(liveOn()) liveStop();
+    loadTemplate(TPL[+t.dataset.t]); el.style.display='none'; renderAll(); fitView2D(); toast('Loaded “'+S.name+'”',true);
+  };
+}
+const liveOn=()=>typeof LIVE!=='undefined'&&LIVE.on;
+
+/* ---------- options ---------- */
+function fillOptions(el){
+  const ck=(k,l)=>`<label class="c"><input type="checkbox" data-c="${k}" ${CFG[k]?'checked':''}> ${l}</label>`;
+  el.innerHTML=`<h4 style="margin-bottom:6px">Options</h4>
+  <h5 style="margin-top:4px">Canvas</h5>
+  ${ck('showGrid','Dot grid')}${ck('showLabels','Part names')}${ck('flowArrows','Flow arrows on pipes')}${ck('colorFill','Tint symbols by part type')}${ck('hops','Hop over crossing pipes')}${ck('guides','Alignment guides while dragging')}
+  <div class="row">Pipe routing <select class="f" id="optRoute"><option value="shortest">Shortest</option><option value="balanced">Balanced</option><option value="fewBends">Fewest bends</option></select></div>
+  <h5>Live demo</h5>
+  ${ck('calmMotion','Calm mode — still pipes, fan and pump')}
+  <h5>Saved data</h5>
+  <div class="row"><button class="btn" id="optReset">Reset to the heat-pump example</button></div>
+  <div class="row"><button class="btn" id="optWipe">Forget saved settings and backups</button></div>`;
+  el.querySelectorAll('[data-c]').forEach(i=>i.onchange=()=>{CFG[i.dataset.c]=i.checked;saveCfg();applyCfg();renderAll();});
+  const rt=el.querySelector('#optRoute'); rt.value=CFG.route; rt.onchange=()=>{CFG.route=rt.value;saveCfg();render2D();};
+  el.querySelector('#optReset').onclick=()=>{if(S.units.length&&!confirm('Replace the current drawing with the heat-pump example?'))return;if(liveOn())liveStop();loadTemplate(TPL[0]);el.style.display='none';renderAll();fitView2D();toast('Example restored',true);};
+  el.querySelector('#optWipe').onclick=()=>{if(!confirm('Remove the settings and automatic backups HVAC Design keeps in this browser?'))return;Object.keys(localStorage).filter(k=>(k.startsWith('hvacdesign.')||k.startsWith('loopwright.'))).forEach(k=>localStorage.removeItem(k));toast('Saved data cleared',true);};
+}
+
+/* ---------- air chart: heat-pump output against outdoor air ---------- */
+let AIRCAP=null;
+function openAirChart(){
+  {const h=S.units.find(u=>defOf(u).glyph==='ashp');AIRCAP=h?+lvRating(h,'cap'):LV_DEF.cap;}
+  const m=$('#airPanel'); m.style.display='flex'; const box=m.querySelector('.modal');
+  const draw=()=>{
+    const P={...LIVE.params,cap:AIRCAP},C=LV_CLIMATES[P.climate];
+    const W=640,H=330,ml=48,mr=48,mt=18,mb=40,pw=W-ml-mr,ph=H-mt-mb,x0=-15,x1=25,capMax=Math.max(6,Math.ceil(P.cap*1.5)),copMax=6;
+    const X=t=>ml+(t-x0)/(x1-x0)*pw,Yc=v=>mt+ph*(1-v/capMax),Yp=v=>mt+ph*(1-v/copMax);
+    const temps=[];for(let t=x0;t<=x1;t+=1)temps.push(t);
+    const path=(f,Y)=>temps.map((t,i)=>(i?'L':'M')+X(t).toFixed(1)+','+Y(f(t)).toFixed(1)).join(' ');
+    const lo=C.m-C.a-0.8,hi=C.m+C.a+0.8;
+    let g='';
+    g+=`<rect x="${X(x0)}" y="${mt}" width="${X(5)-X(x0)}" height="${ph}" fill="#e6f1ff" opacity=".7"/><text x="${X(x0)+6}" y="${mt+13}" font-size="10" fill="#4a6fa5">frost / defrost zone (below 5 °C)</text>`;
+    g+=`<rect x="${X(Math.max(x0,lo))}" y="${mt}" width="${X(Math.min(x1,hi))-X(Math.max(x0,lo))}" height="${ph}" fill="#f59e0b" opacity=".13"/><text x="${(X(Math.max(x0,lo))+X(Math.min(x1,hi)))/2}" y="${mt+ph-6}" font-size="10" text-anchor="middle" fill="#a86400">${esc(C.n)} · today’s range</text>`;
+    for(let t=x0;t<=x1;t+=5)g+=`<line x1="${X(t)}" y1="${mt}" x2="${X(t)}" y2="${mt+ph}" stroke="#e4dfd2"/><text x="${X(t)}" y="${mt+ph+16}" font-size="10.5" text-anchor="middle" fill="#6b7385">${t}</text>`;
+    for(let k=0;k<=4;k++){const v=capMax*k/4,w=copMax*k/4;g+=`<line x1="${ml}" y1="${Yc(v)}" x2="${ml+pw}" y2="${Yc(v)}" stroke="#efeadf"/><text x="${ml-6}" y="${Yc(v)+3.5}" font-size="10.5" text-anchor="end" fill="#a86400">${+v.toFixed(1)}</text><text x="${ml+pw+6}" y="${Yp(w)+3.5}" font-size="10.5" fill="#0b7a70">${+w.toFixed(1)}</text>`;}
+    g+=`<text x="${ml+pw/2}" y="${H-6}" font-size="11.5" text-anchor="middle" fill="#1d2430">Outdoor air temperature, °C</text><text transform="translate(12 ${mt+ph/2}) rotate(-90)" font-size="11.5" text-anchor="middle" fill="#a86400">Heat output, kW</text><text transform="translate(${W-8} ${mt+ph/2}) rotate(90)" font-size="11.5" text-anchor="middle" fill="#0b7a70">COP</text>`;
+    g+=`<path d="${path(t=>lvHpPerf(t,40,P.cap).cap,Yc)}" fill="none" stroke="#f59e0b" stroke-width="2.4"/>`;
+    [[35,'#5eead4'],[45,'#14b8a6'],[55,'#0b6b62']].forEach(([tw,c])=>{g+=`<path d="${path(t=>lvHpPerf(t,tw,P.cap).cop,Yp)}" fill="none" stroke="${c}" stroke-width="2"/>`;});
+    if(liveOn()&&LIVE.tr){const st=lvAt(LIVE.t);if(st.tout>=x0&&st.tout<=x1)g+=`<line x1="${X(st.tout)}" y1="${mt}" x2="${X(st.tout)}" y2="${mt+ph}" stroke="#d92d3a" stroke-dasharray="4 3"/><text x="${X(st.tout)+4}" y="${mt+26}" font-size="10.5" fill="#d92d3a">now ${lvf(st.tout)} °C</text>`;}
+    const rows=[-7,2,7,12].map(t=>{const a=lvHpPerf(t,35,P.cap),b=lvHpPerf(t,45,P.cap),c=lvHpPerf(t,55,P.cap);return `<tr><td>${t} °C</td><td>${lvf(b.cap,1)} kW</td><td>${lvf(a.cop,1)}</td><td>${lvf(b.cop,1)}</td><td>${lvf(c.cop,1)}</td></tr>`;});
+    box.innerHTML=`<button class="x" id="airX">×</button><h3>Air chart</h3>
+     <p class="small muted" style="margin:-6px 0 10px">What the outdoor air does to the heat pump: output and COP against outdoor temperature, using the same model as the Live demo.</p>
+     <div class="row" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><label class="lvl">Rated output at 7 °C <input type="number" id="airCap" min="1.5" max="20" step=".5" value="${P.cap}" style="width:64px"> kW</label>
+      <label class="lvl">Climate <select id="airClim" class="f">${Object.keys(LV_CLIMATES).map(k=>`<option value="${k}" ${k===P.climate?'selected':''}>${LV_CLIMATES[k].n}</option>`).join('')}</select></label></div>
+     <svg viewBox="0 0 ${W} ${H}" width="100%" style="background:#fff;border:1px solid var(--line);border-radius:10px">${g}</svg>
+     <div class="small" style="display:flex;gap:18px;margin:8px 0 2px;flex-wrap:wrap"><span><i style="display:inline-block;width:18px;height:3px;background:#f59e0b;vertical-align:middle"></i> heat output (tank water 40 °C)</span><span><i style="display:inline-block;width:18px;height:3px;background:#5eead4;vertical-align:middle"></i> COP, water 35 °C</span><span><i style="display:inline-block;width:18px;height:3px;background:#14b8a6;vertical-align:middle"></i> 45 °C</span><span><i style="display:inline-block;width:18px;height:3px;background:#0b6b62;vertical-align:middle"></i> 55 °C</span></div>
+     <table class="tb" style="margin-top:8px"><tr><th>Outdoor air</th><th>Output @ 45 °C</th><th>COP @ 35 °C</th><th>COP @ 45 °C</th><th>COP @ 55 °C</th></tr>${rows.join('')}</table>
+     <p class="small muted" style="margin-top:8px">COP is a Carnot-fraction estimate (42 %). Below 5 °C the unit also spends part of its run defrosting, which the Live demo shows as a loss of output.</p>`;
+    box.querySelector('#airX').onclick=()=>m.style.display='none';
+    box.querySelector('#airCap').onchange=e=>{AIRCAP=Math.max(1.5,Math.min(20,+e.target.value||LV_DEF.cap));draw();};
+    box.querySelector('#airClim').onchange=e=>{LIVE.params.climate=e.target.value;if(liveOn()){$('#lvClim').value=LIVE.params.climate;liveRecompute();}draw();};
+  };
+  draw(); m.onclick=e=>{if(e.target===m)m.style.display='none';};
+}
+
+/* ---------- guide / about ---------- */
+function openAbout(){const m=$('#aboutPanel');m.style.display='flex';m.querySelector('.modal').innerHTML=`<button class="x" id="abX">×</button><h3>About HVAC Design</h3>
+ <p class="small">HVAC Design draws an air-source heat pump hot-water system as a schematic, and runs it through a whole day in the <b>Live demo</b>.</p>
+ <ul class="small" style="line-height:1.75"><li>${EQ.length} parts: heat pump, circulator pump, hot-water cylinder and taps</li><li>Connect nozzles with automatic right-angle routing</li><li>A 24-hour simulation with tank layers, compressor cycles, defrost and tap draw-offs</li></ul>
+ <p class="small muted">Everything stays in your browser — nothing is uploaded. Your drawing is backed up automatically.</p>`;
+ m.querySelector('#abX').onclick=()=>m.style.display='none';m.onclick=e=>{if(e.target===m)m.style.display='none';};}
+function openHelp(){const m=$('#helpOverlay');m.style.display='flex';m.querySelector('.modal').innerHTML=`<button class="x" id="hlX">×</button>
+ <h2>HVAC Design guide</h2><p class="muted small">Press <kbd>F1</kbd> whenever you need this page.</p>
+ <h3>Build the system</h3><ol><li>Open <b>Parts</b>, then click a part (drops at the centre) or drag it onto the canvas.</li><li>Click a <b>nozzle</b> on one unit, then a nozzle on another. A pipe is routed for you; arrows show the nozzle direction.</li><li>Select anything to edit it in the <b>Inspect</b> panel. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes.</li><li><b>Starter system</b> in the top bar restores the heat-pump loop.</li></ol>
+ <h3>Run the day</h3><p><b>Live demo</b> simulates the system you drew for 24 hours — every heat pump, cylinder, pump and tap, wired by the pipes (add a second heat pump to a cylinder and it joins in as the lag unit). Set each part’s rating in the Inspect panel. It runs for 24 hours: outdoor temperature, compressor cycles, defrosts, tank layers and shower and tap draw-offs, animated on the schematic and charted underneath. Change the climate, set-point, tank size, heat-pump size or demand and the day recomputes. <kbd>Space</kbd> plays and pauses; drag the chart to scrub; <b>🚿 Shower</b> and <b>🚰 Tap</b> add a draw-off at the current time. When the clock reaches 24:00 the run ends by itself and a summary of the day appears.</p>
+ <h3>Air chart</h3><p>Shows the heat pump’s output and COP against outdoor air temperature, with the temperature range of the chosen climate shaded.</p>
+ <h3>Shortcuts</h3><p><kbd>R</kbd> rotate · <kbd>F</kbd> mirror · <kbd>Del</kbd> delete · arrows nudge (<kbd>Shift</kbd> ×5) · <kbd>+</kbd> <kbd>−</kbd> zoom · <kbd>0</kbd> fit · <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> undo / redo · <kbd>Space</kbd> live demo play / pause · <kbd>\</kbd> hide / show both side panels · <kbd>Esc</kbd> cancel · <kbd>F1</kbd> guide</p>`;
+ m.querySelector('#hlX').onclick=()=>m.style.display='none';m.onclick=e=>{if(e.target===m)m.style.display='none';};}
+
+/* ---------- new drawing ---------- */
+function fileNew(skip){ if(skip!==true&&S.units.length&&!confirm('Clear the canvas and start an empty drawing?'))return; if(liveOn())liveStop(); S=blank();S.name='';resetHistory();clearSel();renderAll();fitView2D(); }

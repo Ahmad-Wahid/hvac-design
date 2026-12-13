@@ -1,0 +1,144 @@
+/* Core model: state, history, geometry, routing, calculation, checks */
+const CFG={hops:true,guides:true,colorFill:true,flowArrows:true,showGrid:true,showLabels:true,calmMotion:false,route:'shortest'};
+const SEL={kind:null,id:null};
+let PEND=null;              // pending connection {u,p}
+/* v2: the heat pump's two nozzles got their directions right (top = hot water out, bottom = return in).
+   v1 drawings had them named the other way round, so swap the names to keep each pipe on the same physical nozzle. */
+function blank(){return {v:2,name:'',units:[],pipes:[],uid:1,pid:1};}
+function migrate(d){
+  if(!d||d.v>=2) return d;
+  const hp=new Set((d.units||[]).filter(u=>{const e=EQ_BY_ID[u.type];return e&&e.glyph==='ashp';}).map(u=>u.id));
+  const sw=r=>{if(hp.has(r.u)){if(r.p==='cond_in')r.p='cond_out';else if(r.p==='cond_out')r.p='cond_in';}};
+  (d.pipes||[]).forEach(p=>{sw(p.a);sw(p.b);});
+  d.v=2; return d;
+}
+let S=blank();
+const unit=id=>S.units.find(u=>u.id===id);
+const pipeById=id=>S.pipes.find(p=>p.id===id);
+const defOf=u=>EQ_BY_ID[u.type];
+const num=(v,d=0)=>{const n=parseFloat(v);return isFinite(n)?n:d};
+const r1=v=>Math.round(v*10)/10;
+
+/* ---------- history / autosave ---------- */
+let HIST=[],HI=-1,_lastJSON='';
+function commit(){
+  const j=JSON.stringify(S); if(j===_lastJSON) return; _lastJSON=j;
+  HIST=HIST.slice(0,HI+1); HIST.push(j); if(HIST.length>150) HIST.shift(); HI=HIST.length-1;
+  try{ localStorage.setItem('hvacdesign.autosave',JSON.stringify({t:Date.now(),name:S.name,n:S.units.length,data:S})); }catch(e){}
+}
+function resetHistory(){HIST=[];HI=-1;_lastJSON='';commit();}
+function undo(){ if(HI<=0) return; HI--; S=JSON.parse(HIST[HI]); _lastJSON=HIST[HI]; fixSel(); renderAll(); }
+function redo(){ if(HI>=HIST.length-1) return; HI++; S=JSON.parse(HIST[HI]); _lastJSON=HIST[HI]; fixSel(); renderAll(); }
+function fixSel(){ if(SEL.kind==='unit'&&!unit(SEL.id)) clearSel(); if(SEL.kind==='pipe'&&!pipeById(SEL.id)) clearSel(); }
+function clearSel(){SEL.kind=null;SEL.id=null;}
+
+/* ---------- ports & geometry ---------- */
+function usize(u){const d=defOf(u);return {w:u.w||d.w,h:u.h||d.h};}
+function findPort(u,ref){
+  const ps=defOf(u).ports; let p=ps.find(p=>p.id===ref); if(p) return p;
+  const m=/^([LRTB])(\d+)$/.exec(ref||''); if(m){ const a=ps.filter(p=>p.side===m[1]).sort((a,b)=>a.pos-b.pos); return a[+m[2]-1]||null; }
+  return null;
+}
+function xf(u,lx,ly){const {w,h}=usize(u);let x=lx-w/2,y=ly-h/2;if(u.mir)x=-x;const a=(u.rot||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return {x:u.x+x*c-y*s,y:u.y+x*s+y*c};}
+function xfd(u,dx,dy){if(u.mir)dx=-dx;const a=(u.rot||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return {x:Math.round(dx*c-dy*s),y:Math.round(dx*s+dy*c)};}
+function portWorld(u,p){const {w,h}=usize(u);const q=portLocal(defOf(u),p,w,h);const pt=xf(u,q.x,q.y);const d=xfd(u,q.dx,q.dy);return {x:pt.x,y:pt.y,dx:d.x,dy:d.y};}
+function bbox(u){const {w,h}=usize(u);const sw=((u.rot||0)/90)%2?h:w,sh=((u.rot||0)/90)%2?w:h;return {x:u.x-sw/2,y:u.y-sh/2,w:sw,h:sh};}
+function worldBounds(){
+  if(!S.units.length) return {x:0,y:0,w:800,h:500};
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  S.units.forEach(u=>{const b=bbox(u);x0=Math.min(x0,b.x);y0=Math.min(y0,b.y-6);x1=Math.max(x1,b.x+b.w);y1=Math.max(y1,b.y+b.h+22);});
+  return {x:x0,y:y0,w:x1-x0,h:y1-y0};
+}
+const snap2=(v,g=10)=>Math.round(v/g)*g;
+
+/* ---------- routing ---------- */
+function segHitsRect(p,q,r){ // axis-aligned segment vs rect
+  const x0=Math.min(p.x,q.x),x1=Math.max(p.x,q.x),y0=Math.min(p.y,q.y),y1=Math.max(p.y,q.y);
+  return x1>r.x&&x0<r.x+r.w&&y1>r.y&&y0<r.y+r.h;
+}
+function bestPath(P,Q,da,db,obst,mode){
+  const pen=mode==='fewBends'?150:mode==='balanced'?40:6;
+  const cands=[]; const mid=(a,b)=>(a+b)/2;
+  const xs=[mid(P.x,Q.x),Math.min(P.x,Q.x)-26,Math.max(P.x,Q.x)+26,P.x+26,P.x-26,Q.x+26,Q.x-26];
+  const ys=[mid(P.y,Q.y),Math.min(P.y,Q.y)-26,Math.max(P.y,Q.y)+26,P.y+26,P.y-26,Q.y+26,Q.y-26];
+  if(P.x===Q.x||P.y===Q.y) cands.push([]);
+  cands.push([{x:Q.x,y:P.y}],[{x:P.x,y:Q.y}]);
+  xs.forEach(x=>cands.push([{x,y:P.y},{x,y:Q.y}]));
+  ys.forEach(y=>cands.push([{x:P.x,y},{x:Q.x,y}]));
+  // 4-seg detours
+  [Math.min(P.x,Q.x)-40,Math.max(P.x,Q.x)+40].forEach(x=>ys.slice(1,3).forEach(y=>{cands.push([{x:P.x,y},{x,y},{x,y:Q.y}]);}));
+  let best=null,bs=1e18;
+  for(const c of cands){
+    const pts=[P,...c,Q]; let len=0,bends=0,ok=true,hits=0,prev=null;
+    const dirs=[];
+    for(let i=0;i<pts.length-1;i++){
+      const a=pts[i],b=pts[i+1]; if(a.x!==b.x&&a.y!==b.y){ok=false;break;}
+      const l=Math.abs(b.x-a.x)+Math.abs(b.y-a.y); if(!l) continue; len+=l;
+      dirs.push({x:Math.sign(b.x-a.x),y:Math.sign(b.y-a.y)});
+      obst.forEach(r=>{ if(segHitsRect(a,b,r)) hits++; });
+    }
+    if(!ok) continue;
+    let pr=da,s=0; dirs.forEach(d=>{ if(d.x!==pr.x||d.y!==pr.y) bends++; pr=d; });
+    if(dirs.length){ if(dirs[0].x*da.x+dirs[0].y*da.y<0) s+=500; const L=dirs[dirs.length-1]; if(L.x*db.x+L.y*db.y>0) s+=500; if(L.x!==-db.x||L.y!==-db.y) bends++; } else { if(da.x*db.x+da.y*db.y>=0) s+=0; }
+    s+=len+bends*pen+hits*1500;
+    if(s<bs){bs=s;best=pts;}
+  }
+  return best||[P,Q];
+}
+function dedupe(pts){const o=[];pts.forEach(p=>{const l=o[o.length-1];if(l&&Math.abs(l.x-p.x)<.01&&Math.abs(l.y-p.y)<.01)return;o.push({x:p.x,y:p.y});});
+  for(let i=o.length-2;i>0;i--){const a=o[i-1],b=o[i],c=o[i+1];if((a.x===b.x&&b.x===c.x)||(a.y===b.y&&b.y===c.y))o.splice(i,1);}return o;}
+const _routeCache=new Map();
+function routePipe(pp){
+  const ua=unit(pp.a.u),ub=unit(pp.b.u); if(!ua||!ub) return [];
+  const pa=findPort(ua,pp.a.p),pb=findPort(ub,pp.b.p); if(!pa||!pb) return [];
+  const A=portWorld(ua,pa),B=portWorld(ub,pb),L=14;
+  const P={x:A.x+A.dx*L,y:A.y+A.dy*L},Q={x:B.x+B.dx*L,y:B.y+B.dy*L};
+  const obst=S.units.map(u=>{const b=bbox(u);return {x:b.x+1,y:b.y+1,w:b.w-2,h:b.h-2};});
+  const mid=bestPath(P,Q,{x:A.dx,y:A.dy},{x:B.dx,y:B.dy},obst,CFG.route);
+  return dedupe([{x:A.x,y:A.y},...mid,{x:B.x,y:B.y}]);
+}
+function routeLength(pts){let l=0;for(let i=0;i<pts.length-1;i++)l+=Math.abs(pts[i+1].x-pts[i].x)+Math.abs(pts[i+1].y-pts[i].y);return l;}
+
+/* ---------- creation / editing ---------- */
+function newUnitId(prefix){let i=S.uid||1,id;do{id=prefix+(i++);}while(unit(id));S.uid=i;return id;}
+function addUnit(defId,x,y,opt={}){
+  const d=EQ_BY_ID[defId]; if(!d) return null;
+  const id=opt.id||newUnitId(slug(d.name).split('-')[0].slice(0,5)+'_');
+  const u={id,type:defId,name:opt.name||d.name,x:snap2(x,10),y:snap2(y,10),rot:opt.rot||0,mir:opt.mir||0,
+    s:opt.s||{}};
+  if(opt.w) u.w=opt.w; if(opt.h) u.h=opt.h;
+  S.units.push(u); return u;
+}
+function removeUnit(id){S.pipes=S.pipes.filter(p=>p.a.u!==id&&p.b.u!==id);S.units=S.units.filter(u=>u.id!==id);}
+function newPipeId(){let i=S.pid||1,id;do{id='e'+(i++);}while(pipeById(id));S.pid=i;return id;}
+function addPipe(a,b,f){
+  if(a.u===b.u&&a.p===b.p) return null;
+  const ua=unit(a.u),ub=unit(b.u); const pa=findPort(ua,a.p),pb=findPort(ub,b.p); if(!pa||!pb) return null;
+  if(!f){ f=pa.fluid; if(f==='e'&&pb.fluid!=='e') f=pb.fluid; }
+  const p={id:newPipeId(),a:{u:a.u,p:pa.id},b:{u:b.u,p:pb.id},f}; S.pipes.push(p); return p;
+}
+function portUsed(uid,pid){return S.pipes.filter(p=>(p.a.u===uid&&p.a.p===pid)||(p.b.u===uid&&p.b.p===pid)).length;}
+function pickPort(u,other,asSource,fl){
+  const ps=defOf(u).ports; let best=null,bs=-1e9;
+  const v={x:other.x-u.x,y:other.y-u.y}; const vl=Math.hypot(v.x,v.y)||1;
+  ps.forEach(p=>{const w=portWorld(u,p);let s=(w.dx*v.x+w.dy*v.y)/vl*3;
+    if(fl&&p.fluid===fl) s+=6; else if(fl&&p.fluid!==fl) s-=3;
+    s+= (asSource?(p.dir==='out'):(p.dir==='in'))?1.5:0; s-=portUsed(u.id,p.id)*12; if(s>bs){bs=s;best=p;}});
+  return best;
+}
+function loadTemplate(t){
+  S=blank(); S.name=t.name;
+  t.u.forEach(r=>{
+    const [id,type,gx,gy,name,o]=r; const d=EQ_BY_NAME[type]; if(!d) return;
+    const op=o||{}; const x=t.xy?gx:80+gx*150, y=t.xy?gy:90+gy*115;
+    addUnit(d.id,x,y,{id,name:name||type,w:op.w,h:op.h,s:JSON.parse(JSON.stringify(op.s||{})),rot:op.rot,mir:op.mir});   // copy: editing a rating must not change the template
+    const u=unit(id); u.x=x;u.y=y;
+  });
+  (t.p||[]).forEach(r=>{
+    const [A,B,f]=r; const [ua,pa]=A.split('.'),[ub,pb]=B.split('.'); const a=unit(ua),b=unit(ub); if(!a||!b) return;
+    const fl=f||null; const portA=pa?findPort(a,pa):pickPort(a,b,true,fl), portB=pb?findPort(b,pb):pickPort(b,a,false,fl);
+    if(!portA||!portB) return;
+    addPipe({u:ua,p:portA.id},{u:ub,p:portB.id},f||null);
+  });
+  resetHistory(); clearSel(); PEND=null;
+}

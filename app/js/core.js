@@ -1,5 +1,5 @@
 /* Core model: state, history, geometry, routing, calculation, checks */
-const CFG={hops:true,guides:true,colorFill:true,flowArrows:true,showGrid:true,showLabels:true,calmMotion:false,route:'shortest'};
+const CFG={hops:true,guides:true,colorFill:true,flowArrows:true,showGrid:true,showLabels:true,calmMotion:false,pyEngine:true,route:'shortest'};
 const SEL={kind:null,id:null};
 let PEND=null;              // pending connection {u,p}
 /* v2: the heat pump's two nozzles got their directions right (top = hot water out, bottom = return in).

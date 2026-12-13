@@ -71,3 +71,11 @@ python3 -m unittest discover -s tests -t .
 ```
 
 If you change the physics in `app/js/live.js`, port the change to `hvacdesign/sim.py` and regenerate `tests/golden.json`.
+
+### The app uses it
+
+When the app is served by `serve.py`, the live demo asks the Python engine for the day (`POST /api/simulate`, answered
+by `hvacdesign/api.py`) every time it starts or something changes, and the dock label says **Python engine**. If the page
+is opened without `serve.py`, the endpoint is missing, or the server errors, the page calculates the day with its own
+JavaScript copy (`liveSim` in `app/js/live.js`) and the label says **browser engine**. Options → "Calculate the day in
+the Python engine" turns the server call off. The two engines give the same results (`tests/`).

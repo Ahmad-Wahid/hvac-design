@@ -30,7 +30,7 @@ function fillOptions(el){
   ${ck('showGrid','Dot grid')}${ck('showLabels','Part names')}${ck('flowArrows','Flow arrows on pipes')}${ck('colorFill','Tint symbols by part type')}${ck('hops','Hop over crossing pipes')}${ck('guides','Alignment guides while dragging')}
   <div class="row">Pipe routing <select class="f" id="optRoute"><option value="shortest">Shortest</option><option value="balanced">Balanced</option><option value="fewBends">Fewest bends</option></select></div>
   <h5>Live demo</h5>
-  ${ck('calmMotion','Calm mode — still pipes, fan and pump')}
+  ${ck('calmMotion','Calm mode — still pipes, fan and pump')}${ck('pyEngine','Calculate the day in the Python engine when the server offers it')}
   <h5>Saved data</h5>
   <div class="row"><button class="btn" id="optReset">Reset to the heat-pump example</button></div>
   <div class="row"><button class="btn" id="optWipe">Forget saved settings and backups</button></div>`;

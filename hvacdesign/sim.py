@@ -274,7 +274,7 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
                 tr.append({"minute": i, "outdoor": t_out, "store": store, "tk": [list(t.T) for t in tk],
                            "draw_lpm": qhT, "tq": tq, "hp": hp_rec,
                            "taps": [{"flow": fl[j], "temp": td[j], "target": tgt[j]} for j in range(nP)],
-                           "pump_kw": sum_pump, "standby_kw": sum_sb, "heat_kw": sum_q, "elec_kw": sum_p,
+                           "pump_kw": sum_pump, "pump_kw_each": pp, "standby_kw": sum_sb, "heat_kw": sum_q, "elec_kw": sum_p,
                            "elec_kwh": eel, "heat_kwh": qc, "tap_l": vt, "tap_kwh": ed,
                            "starts": sum(hs_starts)})
     tops = [r["store"][N - 1] for r in tr]

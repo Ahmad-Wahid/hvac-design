@@ -145,13 +145,39 @@ function liveSim(M){
     toutMin:Math.min(...tr.map(r=>r.tout)),toutMax:Math.max(...tr.map(r=>r.tout)),topMin:Math.min(...tops),topMax:Math.max(...tops)};
   return tr;
 }
-function liveRecompute(M){
+/* The day is calculated by the Python engine behind serve.py (hvacdesign/, POST /api/simulate) when the page is served by it.
+   If that is not there, or fails, the page's own liveSim() above does the same calculation. A newer request always wins:
+   an answer to an older one is dropped. */
+let lvReq=0;
+async function lvRun(M){
+  const id=++lvReq; LIVE.pending=true;
+  const done=r=>{ if(id===lvReq) LIVE.pending=false; return id===lvReq?r:null; };
+  if(CFG.pyEngine!==false){
+    try{
+      const P=LIVE.params,drawing={units:S.units.map(u=>({id:u.id,type:u.type,s:u.s||{}})),pipes:S.pipes.map(p=>({id:p.id,a:{u:p.a.u},b:{u:p.b.u}}))};
+      const r=await fetch('/api/simulate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({drawing,params:{climate:P.climate,sp:P.sp,dem:P.dem,extra:LIVE.extra}})});
+      if(id!==lvReq) return null;
+      if(r.ok){ const d=await r.json();
+        if(id!==lvReq) return null;
+        if(d.tr&&d.tr.length===1440&&d.n&&d.n.hps===M.hps.length&&d.n.tanks===M.tanks.length&&d.n.taps===M.taps.length){ LIVE.sum=d.sum; LIVE.engine='python'; return done(d.tr); } }
+      else if(r.status>=500&&!LIVE.pyWarned){ LIVE.pyWarned=true; toast('The Python engine failed, so the page calculates the day itself.'); }
+    }catch(e){ if(id!==lvReq) return null; }
+  }
+  LIVE.engine='browser'; return done(liveSim(M));
+}
+function liveApply(tr){
+  LIVE.tr=tr; liveSystemLabel(); liveBuild(); liveBuildCharts();
+  if(LIVE.starting){ LIVE.starting=false; LIVE.playing=true; liveLoopStart(); }
+  liveRender();
+}
+async function liveRecompute(M){
   M=M||liveModel();
   if(!M.ok){liveStop();toast('Live demo stopped — '+M.why);return;}
-  LIVE.model=M; LIVE.sig=M.sig; LIVE.tr=liveSim(M); liveSystemLabel(); liveBuild(); liveBuildCharts(); liveRender();
+  LIVE.model=M; LIVE.sig=M.sig;
+  const tr=await lvRun(M); if(tr&&LIVE.on) liveApply(tr);
 }
 /* the drawing changed (edit, undo, new part): re-simulate if the system itself is different */
-function liveSync(){ if(!LIVE.on) return; const M=liveModel(); if(LIVE.tr&&M.sig===LIVE.sig){LIVE.model=M;return;} liveRecompute(M); }
+function liveSync(){ if(!LIVE.on) return; const M=liveModel(); if((LIVE.tr||LIVE.pending)&&M.sig===LIVE.sig){LIVE.model=M;return;} liveRecompute(M); }
 
 /* ---------------- helpers ---------------- */
 const lvf=(v,d=1)=>(+v).toFixed(d);
@@ -339,7 +365,7 @@ function liveDock(){
 }
 function liveSystemLabel(){
   const e=$('#lvSys'),M=LIVE.model; if(!e||!M) return; const pl=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
-  e.textContent=`${pl(M.hps.length,'heat pump')} · ${lvf(M.hps.reduce((a,h)=>a+h.cap,0),1)} kW  |  ${pl(M.tanks.length,'cylinder')} · ${lvf(M.tanks.reduce((a,t)=>a+t.kwh,0),1)} kWh  |  ${pl(M.taps.length,'tap')}`;
+  e.textContent=`${pl(M.hps.length,'heat pump')} · ${lvf(M.hps.reduce((a,h)=>a+h.cap,0),1)} kW  |  ${pl(M.tanks.length,'cylinder')} · ${lvf(M.tanks.reduce((a,t)=>a+t.kwh,0),1)} kWh  |  ${pl(M.taps.length,'tap')}  |  ${LIVE.engine==='python'?'Python engine':'browser engine'}`;
 }
 function lvSet(id,v,sub,col){const e=$('#'+id); if(!e)return; e.querySelector('b').textContent=v; e.querySelector('.ks').textContent=sub||''; e.querySelector('b').style.color=col||'';}
 function liveKpis(st){
@@ -456,11 +482,13 @@ function liveStart(){
   if(innerHeight<520) liveFold(true);
   if(CFG.calmMotion) toast('Calm mode is on, so fans, pumps and pipes stay still. Turn it off in Options to see them move.');
   render2D();
-  setTimeout(()=>{ fitView2D(); LIVE.tr=liveSim(M); liveSystemLabel(); liveBuild(); liveBuildCharts(); LIVE.playing=true; liveLoopStart(); liveRender(); },60);
+  LIVE.starting=true;
+  setTimeout(async()=>{ fitView2D(); const tr=await lvRun(M); if(tr&&LIVE.on) liveApply(tr); },60);
 }
 /* the day is over: end the run by itself, leave the summary on screen */
 function liveFinish(){ LIVE.t=1439.99; liveRender(); liveStop(true); liveShowSummary(); }
 function liveStop(keepSummary){
+  lvReq++; LIVE.pending=false; LIVE.starting=false;
   LIVE.on=false;LIVE.playing=false; cancelAnimationFrame(LIVE.raf);LIVE.raf=0; const g=$('#gLive'); if(g)g.innerHTML='';
   (keepSummary===true?['#liveDock','#liveClock']:['#liveDock','#liveClock','#liveSum']).forEach(s=>{const e=$(s);if(e)e.remove();}); $('#center').classList.remove('live','fold'); document.body.classList.remove('live-on','lv-paused'); $('#btnLive').classList.remove('on');
   LIVE.tr=null;LIVE.base=null;LIVE.model=null;LIVE.sig=''; render2D();setTimeout(fitView2D,30);

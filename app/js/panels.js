@@ -27,6 +27,10 @@ function initPalette(){
 const EMPTY_SEL='Select a unit or a pipe to edit it. Click a part in the library to drop it on the canvas.';
 /* ratings that the Live demo reads from a part */
 function ratingRows(u){
+  const g0=defOf(u).glyph,tick=['ashp','tank','pv','bat'].includes(g0)?`<label class="c" style="margin-top:6px"><input type="checkbox" data-r="plot" ${u.s&&u.s.plot===false?'':'checked'}> Show in the live charts</label>`:'';   // off = this part's line is left out of the live demo's plots
+  return tick+ratingRows0(u);
+}
+function ratingRows0(u){
   const g=defOf(u).glyph,v=k=>lvRating(u,k),n=(k,lab,unit,min,max,step)=>`<div class="fieldrow">${lab} <input type="number" data-r="${k}" min="${min}" max="${max}" step="${step}" value="${v(k)}" style="width:70px"> ${unit}</div>`;
   if(g==='ashp') return `<div class="small muted" style="margin-top:6px">Live demo rating</div>`+n('cap','Heating output at 7 °C','kW',1.5,20,0.5)+n('sb','Standby power','W',0,500,1);
   if(g==='pump') return `<div class="small muted" style="margin-top:6px">Live demo rating</div>`+n('pw','Electric power','kW',0,1,0.01)+n('sbp','Standby power','W',0,100,0.5);

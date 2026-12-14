@@ -1,1 +1,120 @@
-{"v":2,"name":"Heat-pump hot-water loop","units":[{"id":"hp","type":"air-to-water-heat-pump","name":"Air-to-water heat pump","x":80,"y":90,"rot":0,"mir":0,"s":{"cap":3.5}},{"id":"pump","type":"circulator-pump","name":"Charge pump","x":230,"y":90,"rot":0,"mir":0,"s":{}},{"id":"tank","type":"hot-water-cylinder","name":"Hot-water cylinder","x":380,"y":90,"rot":0,"mir":0,"s":{"kwh":16.4,"loss":1.6,"chg":0,"dis":0}},{"id":"t1","type":"hot-water-tap","name":"Kitchen tap","x":530,"y":32.5,"rot":0,"mir":0,"s":{"kind":"basin"}},{"id":"t2","type":"hot-water-tap","name":"Shower","x":530,"y":159,"rot":0,"mir":0,"s":{"kind":"shower"}}],"pipes":[{"id":"e1","a":{"u":"hp","p":"cond_out"},"b":{"u":"pump","p":"in"},"f":"w"},{"id":"e2","a":{"u":"pump","p":"out"},"b":{"u":"tank","p":"top_in"},"f":"w"},{"id":"e3","a":{"u":"tank","p":"top_out"},"b":{"u":"t1","p":"in"},"f":"w"},{"id":"e4","a":{"u":"tank","p":"mid_out"},"b":{"u":"t2","p":"in"},"f":"w"}],"uid":1,"pid":5}
+{
+  "format": "hvac-design-drawing",
+  "version": 3,
+  "name": "Heat-pump hot-water loop",
+  "units": [
+    {
+      "id": "hp",
+      "type": "air-to-water-heat-pump",
+      "name": "Air-to-water heat pump",
+      "x": 80,
+      "y": 90,
+      "rotation_deg": 0,
+      "mirrored": false,
+      "ratings": {
+        "heat_output_kw_at_7c": 3.5
+      }
+    },
+    {
+      "id": "pump",
+      "type": "circulator-pump",
+      "name": "Charge pump",
+      "x": 230,
+      "y": 90,
+      "rotation_deg": 0,
+      "mirrored": false,
+      "ratings": {}
+    },
+    {
+      "id": "tank",
+      "type": "hot-water-cylinder",
+      "name": "Hot-water cylinder",
+      "x": 380,
+      "y": 90,
+      "rotation_deg": 0,
+      "mirrored": false,
+      "ratings": {
+        "storage_capacity_kwh": 16.4,
+        "standing_loss_kwh_per_24h": 1.6,
+        "max_charge_power_kw": 0,
+        "max_discharge_power_kw": 0
+      }
+    },
+    {
+      "id": "t1",
+      "type": "hot-water-tap",
+      "name": "Kitchen tap",
+      "x": 530,
+      "y": 32.5,
+      "rotation_deg": 0,
+      "mirrored": false,
+      "ratings": {
+        "draw_off_profile": "basin"
+      }
+    },
+    {
+      "id": "t2",
+      "type": "hot-water-tap",
+      "name": "Shower",
+      "x": 530,
+      "y": 159,
+      "rotation_deg": 0,
+      "mirrored": false,
+      "ratings": {
+        "draw_off_profile": "shower"
+      }
+    }
+  ],
+  "pipes": [
+    {
+      "id": "e1",
+      "from": {
+        "unit": "hp",
+        "port": "cond_out"
+      },
+      "to": {
+        "unit": "pump",
+        "port": "in"
+      },
+      "medium": "water"
+    },
+    {
+      "id": "e2",
+      "from": {
+        "unit": "pump",
+        "port": "out"
+      },
+      "to": {
+        "unit": "tank",
+        "port": "top_in"
+      },
+      "medium": "water"
+    },
+    {
+      "id": "e3",
+      "from": {
+        "unit": "tank",
+        "port": "top_out"
+      },
+      "to": {
+        "unit": "t1",
+        "port": "in"
+      },
+      "medium": "water"
+    },
+    {
+      "id": "e4",
+      "from": {
+        "unit": "tank",
+        "port": "mid_out"
+      },
+      "to": {
+        "unit": "t2",
+        "port": "in"
+      },
+      "medium": "water"
+    }
+  ],
+  "next_unit_number": 1,
+  "next_pipe_number": 5
+}

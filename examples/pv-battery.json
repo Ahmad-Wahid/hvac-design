@@ -1,0 +1,187 @@
+{
+  "format": "hvac-design-drawing",
+  "version": 3,
+  "name": "PV, battery with load",
+  "units": [
+    {
+      "id": "pv",
+      "type": "solar-pv-array",
+      "name": "Solar PV array",
+      "x": 80,
+      "y": 147.5,
+      "rotation_deg": 0,
+      "mirrored": false,
+      "ratings": {
+        "peak_power_kwp": 4
+      }
+    },
+    {
+      "id": "dc",
+      "type": "dc-bus",
+      "name": "DC bus",
+      "x": 297.5,
+      "y": 147.5,
+      "rotation_deg": 0,
+      "mirrored": false,
+      "ratings": {}
+    },
+    {
+      "id": "bat",
+      "type": "battery",
+      "name": "Battery",
+      "x": 297.5,
+      "y": 297,
+      "rotation_deg": 0,
+      "mirrored": false,
+      "ratings": {
+        "battery_capacity_kwh": 5,
+        "battery_max_charge_power_kw": 2.5,
+        "battery_max_discharge_power_kw": 3.5,
+        "battery_min_charge_percent": 10,
+        "battery_max_charge_percent": 100,
+        "battery_initial_charge_percent": 50,
+        "show_gauge": true
+      }
+    },
+    {
+      "id": "inv",
+      "type": "inverter-dc-to-ac",
+      "name": "Inverter (DC to AC)",
+      "x": 530,
+      "y": 147.5,
+      "rotation_deg": 0,
+      "mirrored": false,
+      "ratings": {
+        "converter_rated_power_kw": 5,
+        "converter_efficiency_percent": 97
+      }
+    },
+    {
+      "id": "rect",
+      "type": "rectifier-ac-to-dc",
+      "name": "Rectifier (AC to DC)",
+      "x": 530,
+      "y": 297,
+      "rotation_deg": 0,
+      "mirrored": false,
+      "ratings": {
+        "converter_rated_power_kw": 3,
+        "converter_efficiency_percent": 97
+      }
+    },
+    {
+      "id": "home",
+      "type": "building-load",
+      "name": "House",
+      "x": 755,
+      "y": 147.5,
+      "rotation_deg": 0,
+      "mirrored": false,
+      "ratings": {
+        "building_use_kwh_per_day": 9,
+        "pv_surplus_use": "charge_battery_first"
+      }
+    },
+    {
+      "id": "grid",
+      "type": "grid-connection",
+      "name": "Grid connection",
+      "x": 980,
+      "y": 147.5,
+      "rotation_deg": 0,
+      "mirrored": false,
+      "ratings": {
+        "grid_import_capacity_kw": 10,
+        "grid_export_limit_kw": 3
+      }
+    }
+  ],
+  "pipes": [
+    {
+      "id": "e1",
+      "from": {
+        "unit": "pv",
+        "port": "out"
+      },
+      "to": {
+        "unit": "dc",
+        "port": "b1"
+      },
+      "medium": "dc_power"
+    },
+    {
+      "id": "e2",
+      "from": {
+        "unit": "dc",
+        "port": "b2"
+      },
+      "to": {
+        "unit": "inv",
+        "port": "in"
+      },
+      "medium": "dc_power"
+    },
+    {
+      "id": "e3",
+      "from": {
+        "unit": "inv",
+        "port": "out"
+      },
+      "to": {
+        "unit": "home",
+        "port": "in1"
+      },
+      "medium": "ac_power"
+    },
+    {
+      "id": "e4",
+      "from": {
+        "unit": "bat",
+        "port": "bus3"
+      },
+      "to": {
+        "unit": "dc",
+        "port": "b5"
+      },
+      "medium": "dc_power"
+    },
+    {
+      "id": "e5",
+      "from": {
+        "unit": "rect",
+        "port": "out"
+      },
+      "to": {
+        "unit": "dc",
+        "port": "b6"
+      },
+      "medium": "dc_power"
+    },
+    {
+      "id": "e6",
+      "from": {
+        "unit": "home",
+        "port": "in3"
+      },
+      "to": {
+        "unit": "rect",
+        "port": "in"
+      },
+      "medium": "ac_power"
+    },
+    {
+      "id": "e7",
+      "from": {
+        "unit": "home",
+        "port": "out2"
+      },
+      "to": {
+        "unit": "grid",
+        "port": "bus"
+      },
+      "medium": "ac_power"
+    }
+  ],
+  "next_unit_number": 1,
+  "next_pipe_number": 8
+}

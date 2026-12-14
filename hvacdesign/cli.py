@@ -8,6 +8,7 @@ import json
 import sys
 
 from .constants import CLIMATES
+from .drawing_file import from_file, is_file_format
 from .model import build_model
 from .sim import simulate
 from .starter import starter
@@ -21,6 +22,11 @@ def load_drawing(path: str | None) -> dict:
         d = json.load(f)
     if isinstance(d, dict) and "data" in d and "units" not in d:      # an autosave / backup wrapper
         d = d["data"]
+    if is_file_format(d):                                              # saved by the app, readable names
+        try:
+            d = from_file(d)
+        except ValueError as e:
+            raise SystemExit(f"{path}: {e}")
     if not isinstance(d, dict) or "units" not in d or "pipes" not in d:
         raise SystemExit(f"{path}: not a drawing (needs 'units' and 'pipes')")
     return d

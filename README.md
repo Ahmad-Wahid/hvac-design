@@ -65,6 +65,7 @@ Everything wired together is one network, simulated minute by minute.
 ## The editor
 
 - Click two nozzles to connect; right-angle routing, crossing hops, undo/redo, autosave.
+- Save and open: the Save and Open buttons in the top bar (or <kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>O</kbd>, or drop a file on the page) write and read a `.json` drawing with readable names (`storage_capacity_kwh`, `standing_loss_kwh_per_24h`, `medium: "water"`). Files from before this format (short keys such as `kwh`) still open. On a phone they sit in the **Starter system** menu. Opening is one undo step, and anything the app does not know is skipped and counted. `examples/` has files to try.
 - Parts and Inspect panels can be hidden (top bar / rail buttons, or `\`) to see the whole schematic.
 - Air chart: heat-pump output and COP against outdoor air temperature.
 - Responsive: desktop, tablet and phone (portrait and landscape). Below 900 px the Parts and Inspect panels become drawers over the canvas; on phones the tools move to a bottom bar, popups become sheets and the live dock stacks its charts above the tiles (fold it with the arrow). Touch: pinch to zoom, drag to pan, tap two nozzles to connect, long-press a part for its menu.
@@ -101,7 +102,7 @@ so the same 24 h day can be run from scripts, notebooks or the command line with
 ```bash
 python3 -m hvacdesign                              # the built-in starter system
 python3 -m hvacdesign examples/starter.json --climate cold --setpoint 50
-python3 -m hvacdesign my-drawing.json --csv day.csv    # minute-by-minute table
+python3 -m hvacdesign my-drawing.json --csv day.csv    # a drawing saved from the app, minute-by-minute table
 python3 -m hvacdesign --json                       # day summary as JSON
 ```
 

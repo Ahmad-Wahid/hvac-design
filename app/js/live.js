@@ -95,6 +95,7 @@ function liveModel(){
       const lo=u=>Math.min(100,num2(u,'bmin')),hi=u=>Math.max(lo(u),Math.min(100,num2(u,'bmax'))),ini=u=>Math.max(lo(u),Math.min(hi(u),num2(u,'bini')));
       const kw=(f)=>bt.reduce((a,u)=>a+num2(u,'bkwh')*f(u)/100,0);
       return {kwp:sumR(pv,'kwp'),cap:sumR(bt,'bkwh'),pc:sumR(bt,'bkwc'),pd:sumR(bt,'bkwd'),minK:kw(lo),maxK:kw(hi),iniK:kw(ini),
+        bt:bt.map(u=>({id:u.id,cap:num2(u,'bkwh'),pc:num2(u,'bkwc'),pd:num2(u,'bkwd'),minK:num2(u,'bkwh')*lo(u)/100,maxK:num2(u,'bkwh')*hi(u)/100,iniK:num2(u,'bkwh')*ini(u)/100,gc:u.s&&u.s.gchg?num2(u,'gprice'):-1})),      // each battery keeps its own limits, charge and grid-charging choice
         rI:sumR(iv,'cpw'),eI:wavg(iv,ceff),rR:sumR(rc,'cpw'),eR:wavg(rc,ceff),ids:g.map(u=>u.id),
         gc:bt.some(u=>u.s&&u.s.gchg)?Math.max(...bt.filter(u=>u.s&&u.s.gchg).map(u=>num2(u,'gprice'))):-1};});     // gc: charge from the grid while the price is at or below this (-1 = never)
     const where={}; isl.forEach((I,k)=>I.ids.forEach(id=>where[id]=k));
@@ -210,12 +211,13 @@ function livePv(M,tr){
   const [rise,set,peak]=LV_SUN[LIVE.params.climate],eb=LV_BAT_ETA;
   const raw=[];for(let m=0;m<1440;m++){const h=m/60;raw.push(LV_LOAD.find(x=>h>=x[0]&&h<x[1])[2]);}
   const rs=raw.reduce((a,b)=>a+b,0),Z=()=>new Array(1440).fill(0),unit1=rs>0?60/rs:0;
-  const o={g:Z(),l:Z(),c:Z(),d:Z(),s:Z(),i:Z(),e:Z(),u:Z(),x:Z(),ug:Z(),xg:Z(),cv:Z(),pb:Z(),ps:Z(),cap:0,wf:{},net:[],bat:{}};
+  const o={g:Z(),l:Z(),c:Z(),d:Z(),s:Z(),i:Z(),e:Z(),u:Z(),x:Z(),ug:Z(),xg:Z(),cv:Z(),pb:Z(),ps:Z(),cap:0,wf:{},net:[],bat:{},pv:{}};
   const T={gen:0,load:0,direct:0,toBat:0,fromBat:0,imp:0,exp:0,unserved:0,curtailed:0,hp:0,hpSolar:0,convLoss:0,expDc:0,gridChg:0,cost:0,income:0,chgCost:0};
   M.nets.forEach(N=>{
     const hz={i:Z(),e:Z(),l:Z(),g:Z()}; o.net.push(hz);
-    const impMax=N.grid?N.impKw:0,expMax=N.grid&&N.sell!=='never'?N.expKw:0,K=N.isl.length,st=N.isl.map(I=>({soc:I.iniK})); N.isl.forEach(I=>o.cap+=I.cap);
-    N.nodes.forEach(n=>{if(n.r==='batt') o.bat[n.id]={s:Z(),cap:n.w,min:n.min,max:n.max};});
+    const impMax=N.grid?N.impKw:0,expMax=N.grid&&N.sell!=='never'?N.expKw:0,K=N.isl.length,st=N.isl.map(I=>({b:I.bt.map(b=>({soc:b.iniK,cm:0}))})); N.isl.forEach(I=>o.cap+=I.cap);
+    N.nodes.forEach(n=>{if(n.r==='batt') o.bat[n.id]={s:Z(),cap:n.w,min:n.min,max:n.max};})
+    N.nodes.forEach(n=>{if(n.r==='gen') o.pv[n.id]=Z();});
     // domains: the converters are cut out, so the AC bus and each DC island are separate trees
     const idx={}; N.nodes.forEach((n,i)=>idx[n.id]=i); const isC=i=>N.nodes[i].r==='inv'||N.nodes[i].r==='rect';
     const ord=[],par=N.nodes.map(()=>null),seen=new Set();
@@ -234,27 +236,32 @@ function livePv(M,tr){
         l+=v; return v;});
       let rem=l;
       const A=N.isl.map(I=>({g:I.kwp*prof,dAC:0,xAC:0,pAC:0,disAC:0,chDC:0,chAC:0,rIn:0,gl:0}));
+      st.forEach(q=>q.b.forEach(b=>b.cm=0));      // DC charge power each battery has taken this minute
       const used=a=>a.dAC+a.xAC+a.pAC+a.disAC;                                       // AC power an island's inverters are putting out
       N.isl.forEach((I,k)=>{const a=A[k]; a.dAC=Math.min(I.rI>0?Math.min(a.g*I.eI,I.rI):0,rem); rem-=a.dAC; a.gl=a.g-a.dAC/I.eI;});    // 1. PV serves the loads
-      const room=k=>{const I=N.isl[k]; return I.cap>0?Math.max(0,Math.min(I.pc-A[k].chDC-A[k].chAC,(I.maxK-st[k].soc)*60/eb)):0;};     // DC charge power still possible
-      const chargeDC=k=>{const c=Math.min(A[k].gl,room(k)); A[k].chDC+=c; A[k].gl-=c; st[k].soc+=c*eb/60;};
+      /* batteries are simulated one by one: a charge is shared out in proportion to each one's free room, a discharge in proportion to what each can give */
+      const rm=(k,j)=>{const b=N.isl[k].bt[j],q=st[k].b[j]; return Math.max(0,Math.min(b.pc-q.cm,(b.maxK-q.soc)*60/eb));};      // DC charge power one battery can still take
+      const room=(k,sel)=>N.isl[k].bt.reduce((t,_,j)=>t+(!sel||sel(j)?rm(k,j):0),0);
+      const put=(k,c,sel)=>{const tot=room(k,sel); if(!(tot>0)||!(c>0)) return; N.isl[k].bt.forEach((_,j)=>{if(sel&&!sel(j)) return; const x=c*rm(k,j)/tot,q=st[k].b[j]; q.soc+=x*eb/60; q.cm+=x;});};
+      const chargeDC=k=>{const c=Math.min(A[k].gl,room(k)); A[k].chDC+=c; A[k].gl-=c; put(k,c);};
       let expRem=expMax;
       const sell=k=>{const I=N.isl[k],a=A[k],e=Math.max(0,Math.min(a.gl*I.eI,I.rI-used(a),expRem)); a.xAC+=e; a.gl-=e/I.eI; expRem-=e;};
       const acCharge=()=>N.isl.forEach((I,k)=>{ if(!(I.cap>0&&I.rR>0)) return; let want=Math.min(I.rR,room(k)/I.eR);
         for(let j=0;j<K&&want>1e-9;j++){const b=A[j],J=N.isl[j],t=Math.min(Math.max(0,Math.min(b.gl*J.eI,J.rI-used(b))),want); if(t<=0) continue;
-          b.pAC+=t; b.gl-=t/J.eI; want-=t; A[k].rIn+=t; A[k].chAC+=t*I.eR; st[k].soc+=t*I.eR*eb/60;}});
+          b.pAC+=t; b.gl-=t/J.eI; want-=t; A[k].rIn+=t; A[k].chAC+=t*I.eR; put(k,t*I.eR);}});
       if(N.sell==='sell'){ A.forEach((_,k)=>sell(k)); N.isl.forEach((_,k)=>chargeDC(k)); acCharge(); }
       else { N.isl.forEach((_,k)=>chargeDC(k)); acCharge(); A.forEach((_,k)=>sell(k)); }
       const pr=N.price,cheap=pr.f<pr.t?(h>=pr.f&&h<pr.t):pr.f>pr.t?(h>=pr.f||h<pr.t):false,pBuy=cheap?pr.c:pr.b;       // the price of a kWh bought from the grid right now
-      const gridOn=N.isl.map(I=>N.grid&&I.cap>0&&I.rR>0&&I.gc>=0&&pBuy<=I.gc+1e-9);      // a battery that charges from the grid while the price is low holds its charge instead of serving the load
-      if(rem>1e-12) N.isl.forEach((I,k)=>{const a=A[k]; if(!(I.cap>0)||rem<=0||a.chDC+a.chAC>1e-9||gridOn[k]) return;     // 3. a shortfall: the battery through its inverter
-        const x=Math.max(0,Math.min(rem,I.rI-used(a),Math.min(I.pd,Math.max(0,st[k].soc-I.minK)*60*eb)*I.eI)); a.disAC=x; rem-=x; st[k].soc-=x/I.eI/eb/60;});
+      const gridB=(k,j)=>{const I=N.isl[k]; return !!(N.grid&&I.rR>0&&I.bt[j].gc>=0&&pBuy<=I.bt[j].gc+1e-9);},gridOn=N.isl.map((I,k)=>I.bt.some((_,j)=>gridB(k,j)));      // a battery that charges from the grid while the price is low holds its charge instead of serving the load
+      if(rem>1e-12) N.isl.forEach((I,k)=>{const a=A[k]; if(!(I.cap>0)||rem<=0||a.chDC+a.chAC>1e-9) return;     // 3. a shortfall: the batteries through their inverter (one that is charging from the grid holds its charge)
+        const av=I.bt.map((b,j)=>gridB(k,j)?0:Math.min(b.pd,Math.max(0,st[k].b[j].soc-b.minK)*60*eb)),avT=av.reduce((t,v)=>t+v,0);
+        const x=Math.max(0,Math.min(rem,I.rI-used(a),avT*I.eI)); a.disAC=x; rem-=x; if(avT>0) st[k].b.forEach((q,j)=>{q.soc-=x/I.eI*av[j]/avT/eb/60;});});
       let imp=Math.min(rem,impMax),gch=0; const uns=rem-imp;
       if(A.every(a=>a.xAC<1e-9)) N.isl.forEach((I,k)=>{ if(!gridOn[k]) return; const a=A[k];       // grid charging: through the rectifier, with the import capacity left after the load
-        const t=Math.max(0,Math.min(I.rR-a.rIn,room(k)/I.eR,impMax-imp)); if(t<=1e-9) return; a.rIn+=t; a.chAC+=t*I.eR; st[k].soc+=t*I.eR*eb/60; imp+=t; gch+=t;});
+        const sel=j=>gridB(k,j),t=Math.max(0,Math.min(I.rR-a.rIn,room(k,sel)/I.eR,impMax-imp)); if(t<=1e-9) return; a.rIn+=t; a.chAC+=t*I.eR; put(k,t*I.eR,sel); imp+=t; gch+=t;});
       let g=0,direct=0,exp=0,chg=0,dis=0,disAC=0,cur=0,loss=0,expDc=0,soc=0;
       A.forEach((a,k)=>{const I=N.isl[k]; g+=a.g; direct+=a.dAC; exp+=a.xAC; chg+=a.chDC+a.chAC; dis+=a.disAC/I.eI; disAC+=a.disAC; cur+=a.gl; expDc+=a.xAC/I.eI;
-        loss+=used(a)*(1/I.eI-1)+a.rIn*(1-I.eR); soc+=st[k].soc;});
+        loss+=used(a)*(1/I.eI-1)+a.rIn*(1-I.eR); soc+=st[k].b.reduce((t,q)=>t+q.soc,0);});
       if(pass){
         T.gen+=g/60;T.load+=l/60;T.direct+=direct/60;T.toBat+=chg/60;T.fromBat+=dis/60;T.imp+=imp/60;T.exp+=exp/60;T.unserved+=uns/60;T.curtailed+=cur/60;T.convLoss+=loss/60;T.expDc+=expDc/60;
         T.gridChg+=gch/60; T.cost+=imp*pBuy/60; T.income+=exp*pr.s/60; T.chgCost+=gch*pBuy/60; o.pb[m]=pBuy; o.ps[m]=pr.s;
@@ -262,7 +269,8 @@ function livePv(M,tr){
         o.g[m]+=g;o.l[m]+=l;o.c[m]+=chg;o.d[m]+=dis;o.s[m]+=soc;o.i[m]+=imp;o.e[m]+=exp;o.u[m]+=uns;o.x[m]+=cur;o.cv[m]+=loss;
         if(N.grid){o.ug[m]+=uns;o.xg[m]+=cur;}
         hz.i[m]=imp;hz.e[m]=exp;hz.l[m]=l;hz.g[m]=g;
-        N.nodes.forEach(n=>{if(n.r==='batt'){const I=N.isl[n.k]; o.bat[n.id].s[m]=I.cap>0?st[n.k].soc*n.w/I.cap:0;}});
+        N.nodes.forEach(n=>{if(n.r==='gen') o.pv[n.id][m]=n.w*prof;});
+        N.nodes.forEach(n=>{if(n.r==='batt'){const j=N.isl[n.k].bt.findIndex(b=>b.id===n.id); o.bat[n.id].s[m]=j>=0?st[n.k].b[j].soc:0;}});
         if(N.wires.length){
           const sf=l>0?(l-uns)/l:1;
           const inj=N.nodes.map((n,i)=>{const I=N.isl[n.k],a=A[n.k];      // + = the part puts power on its wire(s)
@@ -315,8 +323,8 @@ async function lvRun(M){
   LIVE.engine='browser'; const tr=liveSim(M); LIVE.pv=livePv(M,tr); return done(tr);
 }
 function liveApply(tr){
-  LIVE.tr=tr; const dk=$('#liveDock'); if(dk) dk.classList.toggle('pwr',!!(LIVE.model&&LIVE.model.power)); liveSystemLabel(); liveBuild(); liveBuildCharts();
-  if(LIVE.starting){ LIVE.starting=false; LIVE.playing=true; liveLoopStart(); }
+  LIVE.tr=tr; LIVE.nameSig=null; const dk=$('#liveDock'); if(dk) dk.classList.toggle('pwr',!!(LIVE.model&&LIVE.model.power)); liveSystemLabel(); liveBuild(); liveBuildCharts();
+  if(LIVE.starting){ LIVE.starting=false; LIVE.playing=false; document.body.classList.add('lv-paused'); }   // the demo opens paused: the user presses Play
   liveRender();
 }
 async function liveRecompute(M){
@@ -326,7 +334,10 @@ async function liveRecompute(M){
   const tr=await lvRun(M); if(tr&&LIVE.on) liveApply(tr);
 }
 /* the drawing changed (edit, undo, new part): re-simulate if the system itself is different */
-function liveSync(){ if(!LIVE.on) return; const M=liveModel(); if((LIVE.tr||LIVE.pending)&&M.sig===LIVE.sig){LIVE.model=M;return;} liveRecompute(M); }
+const lvNameSig=()=>Object.keys(LV_KINDS).map(k=>lvParts(k).map(q=>q.name+(lvShown(q.id)?'':'\u0003')).join('\u0001')).join('\u0002');      // names and ticks: a change redraws the plots
+function liveSync(){ if(!LIVE.on) return; const M=liveModel(); if((LIVE.tr||LIVE.pending)&&M.sig===LIVE.sig){LIVE.model=M;
+    if(LIVE.tr){const ns=lvNameSig(); if(ns!==LIVE.nameSig){LIVE.nameSig=ns; lvChartPicker(); liveBuildCharts(); liveChartFrame();}}      // a part was renamed: its legend and the Parts list follow
+    return;} liveRecompute(M); }
 
 /* ---------------- helpers ---------------- */
 const lvf=(v,d=1)=>(+v).toFixed(d);
@@ -514,7 +525,7 @@ function liveRender(){
 function liveDock(){
   let d=$('#liveDock'); if(d) return d;
   d=document.createElement('div'); d.id='liveDock';
-  d.innerHTML=`<div class="ld-r1">
+  d.innerHTML=`<div class="ld-grip" id="lvGrip" title="Drag up or down to resize the charts and tiles · double-click: default height"></div><div class="ld-r1">
       <button class="lvb" id="lvFold" title="Hide or show the charts and tiles">▾</button><button class="lvb pri" id="lvPlay">▶ Play</button><button class="lvb" id="lvRestart" title="Back to 00:00">⏮</button><button class="lvb" id="lvBack" title="Back 1 hour">−1 h</button><button class="lvb" id="lvFwd" title="Forward 1 hour">+1 h</button>
       <label class="lvl">Speed <select id="lvSpd">${LV_SPEEDS.map(s=>`<option value="${s[1]}">${s[0]}</option>`).join('')}</select></label>
       <label class="lvl" title="Run 4× faster while nothing is happening (no draw-off, heat pumps off)"><input type="checkbox" id="lvSkip" checked> Skip idle</label>
@@ -524,6 +535,7 @@ function liveDock(){
       <label class="lvl">Climate <select id="lvClim">${Object.keys(LV_CLIMATES).map(k=>`<option value="${k}">${LV_CLIMATES[k].n}</option>`).join('')}</select></label>
       <label class="lvl">Set <input type="number" id="lvSp" min="45" max="65" step="1"> °C</label>
       <label class="lvl">Use <input type="range" id="lvDem" min=".5" max="2" step=".25" style="width:70px" title="Hot-water demand multiplier"> <output id="lvDemV"></output></label>
+      <span id="lvChSel" style="display:none"></span>
       <span class="lvsys" id="lvSys" title="Read from the drawing. Select a part and edit its rating in the Inspect panel."></span></div>
     <div class="ld-body"><div class="ld-charts" id="lvChWrap"><canvas id="lvChart"></canvas></div><div class="ld-kpis" id="lvKpis"></div></div>`;
   $('#center').appendChild(d);
@@ -535,6 +547,14 @@ function liveDock(){
   $('#lvShower').onclick=()=>liveExtra('shower',8); $('#lvTap').onclick=()=>liveExtra('basin',5); $('#lvClear').onclick=()=>{LIVE.extra=[];liveRecompute();toast('Extra draw-offs cleared',true);};
   $('#lvClose').onclick=()=>liveStop();
   $('#lvFold').onclick=()=>liveFold();
+  // drag the top edge to make the dock taller or shorter (double-click: back to the default height)
+  const gr=$('#lvGrip'); let gy=null;
+  const setH=h=>{const c=$('#center').getBoundingClientRect(); document.documentElement.style.setProperty('--dock-h',Math.round(Math.max(120,Math.min(c.height-110,h)))+'px');};
+  gr.addEventListener('pointerdown',e=>{if(d.classList.contains('fold'))return; gy=e.clientY; gr.setPointerCapture(e.pointerId); e.preventDefault();});
+  gr.addEventListener('pointermove',e=>{if(gy===null)return; setH($('#center').getBoundingClientRect().bottom-e.clientY);});
+  const gend=()=>{if(gy===null)return; gy=null; fitView2D(); if(LIVE.tr){liveBuildCharts();liveChartFrame();}};
+  gr.addEventListener('pointerup',gend); gr.addEventListener('pointercancel',gend);
+  gr.addEventListener('dblclick',()=>{document.documentElement.style.removeProperty('--dock-h'); setTimeout(()=>{fitView2D(); if(LIVE.tr){liveBuildCharts();liveChartFrame();}},40);});
   const bind=(id,key,conv)=>{$(id).addEventListener('change',e=>{LIVE.params[key]=conv(e.target.value);liveRecompute();});};
   bind('#lvClim','climate',v=>v); bind('#lvSp','sp',v=>Math.max(45,Math.min(65,+v||55)));
   $('#lvDem').addEventListener('input',e=>{LIVE.params.dem=+e.target.value;$('#lvDemV').textContent='×'+(+e.target.value).toFixed(2).replace(/0$/,'');});
@@ -544,8 +564,9 @@ function liveDock(){
   new ResizeObserver(()=>{if(LIVE.on&&LIVE.tr){liveBuildCharts();liveChartFrame();}}).observe($('#lvChWrap'));
   // kpi tiles
   const K=[['kOut','Outdoor air','°C'],['kHp','Heat pumps',''],['kQ','Heat output','kW'],['kP','Electric input','kW'],['kCop','COP now',''],['kTop','Tank top','°C'],['kMid','Stored heat',''],['kBot','Tank bottom','°C'],['kFl','Tap flow','L/min'],['kE','Electricity today','kWh'],['kSpf','Daily COP so far',''],['kV','Tap water used','L']];
-  K.push(['kPv','Solar output','kW'],['kBat','Battery',''],['kGrid','Grid','kW']);   // shown only when the drawing has PV
-  $('#lvKpis').innerHTML=K.map(k=>`<div class="kpi${['kPv','kBat','kGrid'].includes(k[0])?'':' hw'}" id="${k[0]}"><div class="kl">${k[1]}</div><div class="kv2"><b>–</b><small>${k[2]}</small></div><div class="ks"></div></div>`).join('');
+  LV_TILES.forEach(t=>K.push([t.id,t.label,t.unit]));   // electricity tiles come from the registry; each shows only when its part is in the drawing
+  const elec=new Set(LV_TILES.map(t=>t.id)),grp=Object.fromEntries(LV_TILES.map(t=>[t.id,t.group]));
+  $('#lvKpis').innerHTML=K.map(k=>`<div class="kpi${elec.has(k[0])?'':' hw'}" id="${k[0]}"${grp[k[0]]?` data-grp="${grp[k[0]]}" style="order:${LV_GROUPS.indexOf(grp[k[0]])+1}"`:''}><div class="kl">${k[1]}</div><div class="kv2"><b>–</b><small>${k[2]}</small></div><div class="ks"></div></div>`).join('');
   ['lvSp','lvDem'].forEach(id=>{const l=$('#'+id).closest('label'); if(l) l.classList.add('hw');}); ['lvShower','lvTap','lvClear'].forEach(id=>$('#'+id).classList.add('hw'));
   return d;
 }
@@ -570,17 +591,27 @@ function liveKpis(st){
   lvSet('kFl',lvf(flow),flow>0?`delivered ${lvf(td)} °C`:'no draw-off',lvLuke(st)?'#c0281c':'');
   lvSet('kE',lvf(st.eel,2),'since 00:00'); lvSet('kSpf',st.eel>0.01?lvf(st.qc/st.eel,2):'–',`${lvf(st.qc,1)} kWh heat`); lvSet('kV',lvf(st.vt,0),`mains ${lvf(Tm,0)} °C`);
 }
+/* Tiles for the electricity side, one registry entry per part type: group = its role family (LV_GROUPS), show(M,P) = is the part in the drawing,
+   update(M,P,i) = fill the tile for minute i through lvSet. A new part type adds an entry here, not code in the dock. */
+const LV_GROUPS=['sources','storage','converters','distribution','loads'];
+const LV_TILES=[
+  {id:'kPv',group:'sources',label:'Solar output',unit:'kW',show:()=>true,
+   update:(M,P,i)=>lvSet('kPv',lvf(P.g[i],2),`wired load ${lvf(P.l[i],2)} kW`,P.g[i]>0?'#d98a00':'')},
+  {id:'kBat',group:'storage',label:'Battery',unit:'',show:()=>true,
+   update:(M,P,i)=>{ if(P.cap>0){const pc=P.s[i]/P.cap*100; lvSet('kBat',lvf(pc,0)+' %',P.c[i]>0.005?`charging ${lvf(P.c[i],2)} kW`:P.d[i]>0.005?`discharging ${lvf(P.d[i],2)} kW`:`${lvf(P.s[i],1)} / ${lvf(P.cap,1)} kWh`,lvSocCol(pc));}
+     else lvSet('kBat','–','no battery'); }},
+  {id:'kGrid',group:'sources',label:'Grid',unit:'kW',show:()=>true,
+   update:(M,P,i)=>{ const net=P.i[i]-P.e[i],lim=k=>M.nets.reduce((a,n)=>a+(n.grid?n[k]:0),0);
+     if(P.u[i]>0.005) lvSet('kGrid',lvf(P.u[i],2),P.ug[i]>0.005?`unserved — import capacity ${lvf(lim('impKw'),1)} kW reached`:'unserved — no grid wired','#c0281c');
+     else if(P.x[i]>0.005) lvSet('kGrid',lvf(P.x[i],2),P.xg[i]>0.005?`PV lost — export limit ${lvf(lim('expKw'),1)} kW reached`:'PV lost — no grid wired','#c0281c');
+     else lvSet('kGrid',lvf(Math.abs(net),2),net>0.005?`importing · ${lvf(P.pb[i],2)} / kWh`:net<-0.005?`exporting · ${lvf(P.ps[i],2)} / kWh`:'idle',net>0.005?'#c0281c':net<-0.005?'#1a9a4a':''); }},
+  {id:'kConv',group:'converters',label:'Converter losses',unit:'W',show:M=>M.nets.some(n=>n.nodes.some(q=>(q.r==='inv'||q.r==='rect')&&q.act)),
+   update:(M,P,i)=>{ let tot=0; for(let m=0;m<=i;m++) tot+=P.cv[m]/60; 
+     lvSet('kConv',lvf(P.cv[i]*1000,0),`${lvf(tot,2)} kWh so far`,P.cv[i]>0.0005?'#c0281c':''); }}
+];
 function livePvKpis(){
   const M=LIVE.model,P=LIVE.pv,on=!!(M&&M.nets&&M.nets.length&&P),i=Math.min(1439,Math.max(0,Math.floor(LIVE.t)));
-  ['kPv','kBat','kGrid'].forEach(id=>{const e=$('#'+id); if(e) e.style.display=on?'':'none';}); if(!on) return;
-  lvSet('kPv',lvf(P.g[i],2),`wired load ${lvf(P.l[i],2)} kW`,P.g[i]>0?'#d98a00':'');
-  if(P.cap>0){const pc=P.s[i]/P.cap*100; lvSet('kBat',lvf(pc,0)+' %',P.c[i]>0.005?`charging ${lvf(P.c[i],2)} kW`:P.d[i]>0.005?`discharging ${lvf(P.d[i],2)} kW`:`${lvf(P.s[i],1)} / ${lvf(P.cap,1)} kWh`,lvSocCol(pc));}
-  else lvSet('kBat','–','no battery');
-  const net=P.i[i]-P.e[i];
-  const lim=k=>M.nets.reduce((a,n)=>a+(n.grid?n[k]:0),0);
-  if(P.u[i]>0.005) lvSet('kGrid',lvf(P.u[i],2),P.ug[i]>0.005?`unserved — import capacity ${lvf(lim('impKw'),1)} kW reached`:'unserved — no grid wired','#c0281c');
-  else if(P.x[i]>0.005) lvSet('kGrid',lvf(P.x[i],2),P.xg[i]>0.005?`PV lost — export limit ${lvf(lim('expKw'),1)} kW reached`:'PV lost — no grid wired','#c0281c');
-  else lvSet('kGrid',lvf(Math.abs(net),2),net>0.005?`importing · ${lvf(P.pb[i],2)} / kWh`:net<-0.005?`exporting · ${lvf(P.ps[i],2)} / kWh`:'idle',net>0.005?'#c0281c':net<-0.005?'#1a9a4a':'');
+  LV_TILES.forEach(t=>{const e=$('#'+t.id),v=on&&t.show(M,P); if(e) e.style.display=v?'':'none'; if(v) t.update(M,P,i);});
 }
 function liveClockCard(st){
   const h=(LIVE.t/60)%24,day=h>=7&&h<18.5;
@@ -589,64 +620,101 @@ function liveClockCard(st){
   $('#lcMark').style.left=(LIVE.t/1440*100)+'%';
   const lw=lvLuke(st),def=st.hp.some(h=>h.def); $('#lcWarn').textContent=lw?'⚠ Lukewarm water — tank depleted':def?'❄ Defrost cycle':''; $('#lcWarn').style.display=(lw||def)?'block':'none';
   $('#lvPlay').textContent=LIVE.playing?'⏸ Pause':(LIVE.t>=1439?'↻ Replay':'▶ Play');
+  const lb=$('#btnLive'); if(lb){lb.classList.toggle('run',!!LIVE.playing); lb.title=LIVE.playing?'The live demo is running. Click to close it':'The live demo is paused. Press Play in the dock to run it, or click here to close it';}
 }
 /* charts */
-function lvPane(H,i){const mt=6,mb=16,gap=6,ph=(H-mt-mb-3*gap)/4;return {y0:mt+i*(ph+gap),h:ph};}
 function liveBuildCharts(){
-  const wrap=$('#lvChWrap'),cv=$('#lvChart'),M=LIVE.model; if(!wrap||!LIVE.tr||!M) return; const W=wrap.clientWidth,H=wrap.clientHeight; if(W<50||H<50) return; const dpr=window.devicePixelRatio||1;
+  const wrap=$('#lvChWrap'),cv=$('#lvChart'),M=LIVE.model; if(!wrap||!LIVE.tr||!M) return; lvChartPicker(); const W=wrap.clientWidth,H0=wrap.clientHeight; if(W<50||H0<50) return; const H=Math.max(H0,lvCharts().length*LV_MINPANE+22+(lvCharts().length-1)*6);   /* many plots: each keeps a readable height and the dock scrolls */ const dpr=window.devicePixelRatio||1;
   cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';
   const b=document.createElement('canvas'); b.width=W*dpr;b.height=H*dpr; const x=b.getContext('2d'); x.scale(dpr,dpr); LIVE.base=b; LIVE.cw=W;LIVE.ch=H;
-  if(M.power) return lvPowerCharts(x,W,H);
-  const ml=44,mr=8,pw=W-ml-mr,X=m=>ml+m/1440*pw,tr=LIVE.tr,P=LIVE.params,N=LIVE.N,capSum=M.hps.reduce((a,h)=>a+h.cap,0); x.font='10px Inter,Arial,sans-serif'; x.textBaseline='middle';
-  const panes=[0,1,2,3].map(i=>lvPane(H,i));
-  // grid + frame
-  panes.forEach((p,i)=>{x.fillStyle='#fafbfd';x.fillRect(ml,p.y0,pw,p.h);x.strokeStyle='#e3e8ef';x.lineWidth=1;for(let h=0;h<=24;h+=3){x.beginPath();x.moveTo(X(h*60)+.5,p.y0);x.lineTo(X(h*60)+.5,p.y0+p.h);x.stroke();}x.strokeStyle='#c9d2de';x.strokeRect(ml+.5,p.y0+.5,pw,p.h);});
-  x.fillStyle='#667';x.textAlign='center';for(let h=0;h<=24;h+=3){x.fillText(String(h).padStart(2,'0'),X(h*60),H-7);}
-  // pane 1: temperatures (storage = volume-weighted mean of the cylinders)
-  let p=panes[0],Y=T=>p.y0+p.h*(1-T/70); x.textAlign='right';[0,35,70].forEach(v=>{x.fillStyle='#778';x.fillText(v,ml-5,Y(v));});
-  x.setLineDash([4,3]);x.strokeStyle='#9aa7ba';x.beginPath();x.moveTo(ml,Y(P.sp));x.lineTo(ml+pw,Y(P.sp));x.stroke();x.setLineDash([1.5,3]);x.beginPath();x.moveTo(ml,Y(P.sp-M.tanks[0].hys));x.lineTo(ml+pw,Y(P.sp-M.tanks[0].hys));x.stroke();x.setLineDash([]);
-  const line=(get,col,w)=>{x.strokeStyle=col;x.lineWidth=w;x.beginPath();tr.forEach((r,i)=>{const px=X(i),py=Y(get(r));i?x.lineTo(px,py):x.moveTo(px,py);});x.stroke();};
-  line(r=>r.tout,'#8ea0b8',1.2);line(r=>r.store[0],'#2b6fd6',1.5);line(r=>r.store[Math.floor(N/2)],'#f0932b',1.5);line(r=>r.store[N-1],'#d6402b',1.8);
-  // pane 2: stored heat, % of what the storages can hold (all storages together)
-  p=panes[1]; const Ys=v=>p.y0+p.h*(1-v/100); x.textAlign='right';[0,50,100].forEach(v=>{x.fillStyle='#778';x.fillText(v,ml-5,Ys(v));});
-  x.strokeStyle='#e3e8ef';x.lineWidth=1;x.beginPath();x.moveTo(ml,Ys(50)+.5);x.lineTo(ml+pw,Ys(50)+.5);x.stroke();
-  const soc=tr.map(r=>{let e=0,c=0;M.tanks.forEach((_,ti)=>{const q=lvStore(M,r,ti);e+=q.kwh;c+=q.cap;});return Math.min(100,e/c*100);});
-  x.fillStyle='rgba(26,154,74,.22)';x.beginPath();x.moveTo(X(0),Ys(0));soc.forEach((v,i)=>x.lineTo(X(i),Ys(v)));x.lineTo(X(1439),Ys(0));x.closePath();x.fill();
-  x.strokeStyle='#1a9a4a';x.lineWidth=1.6;x.beginPath();soc.forEach((v,i)=>{i?x.lineTo(X(i),Ys(v)):x.moveTo(X(i),Ys(v));});x.stroke();
-  // pane 3: heat pumps (all together)
-  p=panes[2];const ymax=Math.max(6,Math.ceil(capSum*1.4)),Y2=v=>p.y0+p.h*(1-v/ymax);x.textAlign='right';[0,ymax/2,ymax].forEach(v=>{x.fillStyle='#778';x.fillText(Math.round(v*10)/10,ml-5,Y2(v));});
-  x.fillStyle='rgba(240,147,43,.38)';x.beginPath();x.moveTo(X(0),Y2(0));tr.forEach((r,i)=>x.lineTo(X(i),Y2(r.q)));x.lineTo(X(1439),Y2(0));x.closePath();x.fill();
-  x.strokeStyle='#e07c10';x.lineWidth=1.2;x.beginPath();tr.forEach((r,i)=>{i?x.lineTo(X(i),Y2(r.q)):x.moveTo(X(i),Y2(r.q));});x.stroke();
-  x.strokeStyle='#173b72';x.lineWidth=1.3;x.beginPath();tr.forEach((r,i)=>{i?x.lineTo(X(i),Y2(r.p)):x.moveTo(X(i),Y2(r.p));});x.stroke();
-  x.fillStyle='#d98a00';tr.forEach((r,i)=>{if(r.hp.some(h=>h.def))x.fillRect(X(i)-.5,p.y0+p.h-4,Math.max(1.5,pw/1440),4);});
-  // pane 4: draw-offs, stacked over all taps
-  p=panes[3];const peak=Math.max(15,...tr.map(r=>r.tp.reduce((a,t)=>a+t.fl,0))),Y3=v=>p.y0+p.h*(1-v/peak);x.textAlign='right';[0,peak/2,peak].forEach(v=>{x.fillStyle='#778';x.fillText(Math.round(v*10)/10,ml-5,Y3(v));});
-  const bw=Math.max(1,pw/1440+.3);
-  tr.forEach((r,i)=>{let acc=0;r.tp.forEach((t,j)=>{if(t.fl>0){x.fillStyle=lvOut(M.taps[j].kind).col;x.fillRect(X(i),Y3(acc+t.fl),bw,Y3(acc)-Y3(acc+t.fl));acc+=t.fl;}});});
-  // pane titles + legend
-  x.textAlign='left';x.font='bold 10px Inter,Arial,sans-serif';[['Tank & air  °C',0],['Stored heat  %',1],['Heat pumps  kW',2],['Tap flow  L/min',3]].forEach(([t,i])=>{x.fillStyle='#173b72';x.fillText(t,ml+6,panes[i].y0+9);});
-  x.font='10px Inter,Arial,sans-serif';let lx=ml+104;[['top','#d6402b'],['mid','#f0932b'],['bottom','#2b6fd6'],['air','#8ea0b8']].forEach(([t,c])=>{if(lx+t.length*6+13>W-mr)return;x.fillStyle=c;x.fillRect(lx,panes[0].y0+5,10,3);x.fillStyle='#556';x.fillText(t,lx+13,panes[0].y0+9);lx+=t.length*6+28;});
-  lx=ml+112;[['thermal','#e07c10'],['electric','#173b72'],['defrost','#d98a00']].forEach(([t,c])=>{if(lx+t.length*6+13>W-mr)return;x.fillStyle=c;x.fillRect(lx,panes[2].y0+5,10,3);x.fillStyle='#556';x.fillText(t,lx+13,panes[2].y0+9);lx+=t.length*6+28;});
-  lx=ml+112;[...new Set(M.taps.map(t=>t.kind))].forEach(k=>{const o=lvOut(k);if(lx+o.name.length*6+13>W-mr)return;x.fillStyle=o.col;x.fillRect(lx,panes[3].y0+5,10,5);x.fillStyle='#556';x.fillText(o.name,lx+13,panes[3].y0+9);lx+=o.name.length*6+28;});
-  x.fillStyle='#9aa7ba';x.textAlign='right';x.fillText('set-point',ml+pw-4,Y(P.sp)-5);
+  lvDrawCharts(x,W,H);
 }
-/* charts for a day with no heat pump: PV and use, battery charge, grid flow */
-function lvPowerCharts(x,W,H){
-  const P=LIVE.pv; if(!P) return; const ml=44,mr=8,pw=W-ml-mr,X=m=>ml+m/1440*pw,mt=6,mb=16,gap=6,ph=(H-mt-mb-2*gap)/3,pane=i=>({y0:mt+i*(ph+gap),h:ph});
+/* Charts, one registry entry per chart (a part brings its plots with it): group = role family, show(M,P) = is the part in the drawing,
+   draw(c) paints one pane (c.x canvas, c.p {y0,h}, c.X minute->px, c.area/line/axis/leg helpers). Any mix works: a heat pump with PV and a battery
+   shows both sets. The user adds or drops a plot in the "Plots" picker (LIVE.hide holds the ids switched off). */
+const LV_MINPANE=64,LV_HP=(M)=>M.hps.length>0;
+const LV_CHARTS=[
+  {id:'hTemp',group:'sources',title:'Tank & air  °C',label:'Tank and air temperatures',show:(M)=>M.hps.length>0&&lvVis('tank').length>0,
+   draw:c=>{const {x,p,M,tr,P,N}=c,Y=T=>p.y0+p.h*(1-T/70),tk=lvVis('tank'); c.axis(Y,70,[0,35,70]);
+     x.setLineDash([4,3]);x.strokeStyle='#9aa7ba';x.beginPath();x.moveTo(c.ml,Y(P.sp));x.lineTo(c.ml+c.pw,Y(P.sp));x.stroke();x.setLineDash([1.5,3]);x.beginPath();x.moveTo(c.ml,Y(P.sp-M.tanks[0].hys));x.lineTo(c.ml+c.pw,Y(P.sp-M.tanks[0].hys));x.stroke();x.setLineDash([]);
+     const ln=(get,col,w,d)=>c.line(tr.map(get),Y,col,w,d); ln(r=>r.tout,'#8ea0b8',1.2);
+     if(tk.length===1){const ti=tk[0].k; ln(r=>r.tk[ti][0],'#2b6fd6',1.5);ln(r=>r.tk[ti][Math.floor(N/2)],'#f0932b',1.5);ln(r=>r.tk[ti][N-1],'#d6402b',1.8);
+       c.leg([['top','#d6402b'],['mid','#f0932b'],['bottom','#2b6fd6'],['air','#8ea0b8']],104);}
+     else{tk.forEach((q,j)=>c.line(tr.map(r=>r.tk[q.k][N-1]),Y,lvCol(q.i),lvW(j))); c.leg([...tk.map(q=>[q.name+' top',lvCol(q.i)]),['air','#8ea0b8']],104);}
+     x.fillStyle='#9aa7ba';x.textAlign='right';x.fillText('set-point',c.ml+c.pw-4,Y(P.sp)-5);}},
+  {id:'hStore',group:'storage',title:'Stored heat  %',label:'Stored heat',show:(M)=>M.hps.length>0&&lvVis('tank').length>0,
+   draw:c=>{const {x,p,M,tr}=c,Y=v=>p.y0+p.h*(1-v/100),tk=lvVis('tank'); c.axis(Y,100,[0,50,100]);
+     x.strokeStyle='#e3e8ef';x.lineWidth=1;x.beginPath();x.moveTo(c.ml,Y(50)+.5);x.lineTo(c.ml+c.pw,Y(50)+.5);x.stroke();
+     const soc=q=>tr.map(r=>{const o=lvStore(M,r,q.k);return Math.min(100,o.kwh/o.cap*100);});
+     if(tk.length===1) c.area(soc(tk[0]),Y,'rgba(26,154,74,.22)','#1a9a4a'); else {tk.forEach((q,j)=>c.line(soc(q),Y,lvCol(q.i),lvW(j))); c.leg(tk.map(q=>[q.name,lvCol(q.i)]));}}},
+  {id:'hHp',group:'sources',title:'Heat pumps  kW',label:'Heat pump output',show:(M)=>M.hps.length>0&&lvVis('hp').length>0,
+   draw:c=>{const {x,p,M,tr}=c,hs=lvVis('hp'),top=Math.max(6,Math.ceil(hs.reduce((a,q)=>a+M.hps[q.k].cap,0)*1.4)),Y=v=>p.y0+p.h*(1-v/top); c.axis(Y,top);
+     if(hs.length===1){const k=hs[0].k; c.area(tr.map(r=>r.hp[k].q),Y,'rgba(240,147,43,.38)','#e07c10'); c.line(tr.map(r=>r.hp[k].p),Y,'#173b72'); c.leg([['thermal','#e07c10'],['electric','#173b72'],['defrost','#d98a00']],112);}
+     else{hs.forEach((q,j)=>{c.line(tr.map(r=>r.hp[q.k].q),Y,lvCol(q.i),lvW(j)); c.line(tr.map(r=>r.hp[q.k].p),Y,lvCol(q.i),1.1,[3,2]);}); c.leg([...hs.map(q=>[q.name,lvCol(q.i)]),['dashed = electric','#556']],112);}
+     x.fillStyle='#d98a00';tr.forEach((r,i)=>{if(hs.some(q=>r.hp[q.k].def))x.fillRect(c.X(i)-.5,p.y0+p.h-4,Math.max(1.5,c.pw/1440),4);});}},
+  {id:'hTap',group:'loads',title:'Tap flow  L/min',label:'Tap flow',show:(M)=>M.hps.length>0&&M.taps.length>0,
+   draw:c=>{const {x,p,M,tr}=c,peak=Math.max(15,...tr.map(r=>r.tp.reduce((a,t)=>a+t.fl,0))),Y=v=>p.y0+p.h*(1-v/peak); c.axis(Y,peak); const bw=Math.max(1,c.pw/1440+.3);
+     tr.forEach((r,i)=>{let acc=0;r.tp.forEach((t,j)=>{if(t.fl>0){x.fillStyle=lvOut(M.taps[j].kind).col;x.fillRect(c.X(i),Y(acc+t.fl),bw,Y(acc)-Y(acc+t.fl));acc+=t.fl;}});});
+     c.leg([...new Set(M.taps.map(t=>t.kind))].map(k=>{const o=lvOut(k);return [o.name,o.col];}),112);}},
+  {id:'cSolar',group:'sources',title:'Solar and use  kW',label:'Solar and use',show:(M,P)=>!!P&&M.nets.length>0&&lvVis('pv').length>0,
+   draw:c=>{const P=LIVE.pv,pv=lvVis('pv'),ser=pv.map(q=>P.pv[q.id]),top=Math.max(2,Math.ceil(Math.max(...ser.flat(),...P.l)*1.15)),Y=v=>c.p.y0+c.p.h*(1-v/top); c.axis(Y,top);
+     if(pv.length===1){c.area(ser[0],Y,'rgba(240,170,20,.38)','#d98a00'); c.line(P.l,Y,'#173b72'); c.leg([['solar','#d98a00'],['use','#173b72']]);}
+     else{pv.forEach((q,j)=>c.line(ser[j],Y,lvCol(q.i),lvW(j))); c.line(P.l,Y,'#173b72',1.6); c.leg([...pv.map(q=>[q.name,lvCol(q.i)]),['use','#173b72']]);}}},
+  {id:'cBat',group:'storage',title:()=>lvVis('bat').length>1?'Battery charge  kWh':'Battery charge  %',label:'Battery charge',show:(M,P)=>!!P&&M.nets.length>0&&(lvParts('bat').length===0||lvVis('bat').length>0),
+   draw:c=>{const P=LIVE.pv,bt=lvVis('bat'),multi=bt.length>1;      // several batteries: kWh, because they share one charge level and would sit on the same % line
+     const top=multi?Math.max(1,Math.ceil(Math.max(...bt.map(q=>P.bat[q.id].cap))*1.1)):100,Y=v=>c.p.y0+c.p.h*(1-v/top); c.axis(Y,top,multi?undefined:[0,50,100]);
+     const soc=q=>{const b=P.bat[q.id];return multi?b.s:b.s.map(v=>b.cap>0?v/b.cap*100:0);};
+     if(!bt.length){c.x.fillStyle='#9aa7ba';c.x.textAlign='center';c.x.fillText('no battery',c.ml+c.pw/2,c.p.y0+c.p.h/2);}
+     else if(!multi) c.area(soc(bt[0]),Y,'rgba(26,154,74,.22)','#1a9a4a');
+     else {bt.forEach((q,j)=>{c.line(Array(1440).fill(P.bat[q.id].cap),Y,lvCol(q.i),1,[2,3]); c.line(soc(q),Y,lvCol(q.i),lvW(j));}); c.leg(bt.map(q=>[`${q.name} (${lvf(P.bat[q.id].cap,1)} kWh)`,lvCol(q.i)]));}}},
+  {id:'cGrid',group:'sources',title:'Grid  kW',label:'Grid import and export',show:(M,P)=>!!P&&M.nets.length>0,
+   draw:c=>{const P=LIVE.pv,top=Math.max(1,Math.ceil(Math.max(...P.i,...P.e,...P.u,...P.x)*1.15)),Y=v=>c.p.y0+c.p.h*(1-v/top); c.axis(Y,top);
+     c.area(P.i,Y,'rgba(192,40,28,.30)','#c0281c'); c.area(P.e,Y,'rgba(26,154,74,.30)','#1a9a4a');
+     c.x.fillStyle='rgba(192,40,28,.9)';P.u.forEach((v,i)=>{if(v>.005)c.x.fillRect(c.X(i)-.5,c.p.y0+c.p.h-4,Math.max(1.5,c.pw/1440),4);}); c.leg([['import','#c0281c'],['export','#1a9a4a']]);}},
+  {id:'cConv',group:'converters',title:'Converter losses  W',label:'Converter losses',show:(M,P)=>!!P&&M.nets.some(n=>n.nodes.some(q=>(q.r==='inv'||q.r==='rect')&&q.act)),
+   draw:c=>{const P=LIVE.pv,w=P.cv.map(v=>v*1000),top=Math.max(10,Math.ceil(Math.max(...w)*1.15)),Y=v=>c.p.y0+c.p.h*(1-v/top); c.axis(Y,top);
+     c.area(w,Y,'rgba(192,40,28,.22)','#c0281c'); c.leg([['loss','#c0281c']]);}}
+];
+const lvW=j=>Math.max(1.2,3.2-.9*j);      // the first of several lines is the thickest, so two identical lines both stay visible
+const lvCol=i=>['#e07c10','#2b6fd6','#1a9a4a','#8e44ad','#c0281c','#0e9aa7','#b8860b','#6b7385'][i%8];      // one colour per part of a kind, so two sources of the same type tell apart
+const LV_KINDS={hp:'heat pump',tank:'cylinder',pv:'solar array',bat:'battery'};
+/* the parts of one kind in the running system: {id,name,k = index in the model,i = number within its kind (its colour)} */
+function lvParts(kind){const M=LIVE.model; if(!M) return []; const nm=id=>{const u=unit(id);return u?u.name:id;};
+  if(kind==='hp') return M.hps.map((h,k)=>({id:h.id,name:nm(h.id),k,i:k}));
+  if(kind==='tank') return M.tanks.map((t,k)=>({id:t.id,name:nm(t.id),k,i:k}));
+  const r=kind==='pv'?'gen':'batt',o=[]; (M.nets||[]).forEach(N=>N.nodes.forEach(n=>{if(n.r===r) o.push({id:n.id,name:nm(n.id),k:o.length,i:o.length});})); return o;}
+const lvShown=id=>{const u=unit(id); return !(u&&u.s&&u.s.plot===false);};      // the "Show in the live charts" tick of the part (Inspect panel), saved with the drawing
+const lvVis=kind=>lvParts(kind).filter(q=>lvShown(q.id));
+const lvAvail=()=>LIVE.model?LV_CHARTS.filter(t=>t.show(LIVE.model,LIVE.pv)):[];
+const lvCharts=()=>lvAvail().filter(t=>!(LIVE.hide||{})[t.id]);
+function lvChartPicker(){
+  const e=$('#lvChSel'); if(!e) return; const all=lvAvail(),parts=Object.keys(LV_KINDS).flatMap(k=>lvParts(k).map(q=>({...q,kind:k})));
+  e.style.display=(all.length>1||parts.length>1)?'':'none'; if(all.length<2&&parts.length<2){e.innerHTML='';return;}
+  const open=e.querySelector('details')&&e.querySelector('details').open,hid=LIVE.hide||{},nOn=all.filter(t=>!hid[t.id]).length;
+  const chk=(attr,id,on,txt,grp)=>`<label${grp?` data-grp="${grp}"`:''}><input type="checkbox" ${attr}="${id}"${on?' checked':''}> ${txt}</label>`;
+  e.innerHTML=`<details${open?' open':''}><summary title="Add or drop a plot or a part">Plots · ${nOn} of ${all.length}</summary><div class="pl">`+
+    `<b>Plots</b>`+all.map(t=>chk('data-ch',t.id,!hid[t.id],t.label,t.group)).join('')+
+    (parts.length>1?`<b>Parts</b>`+parts.map(q=>chk('data-pt',q.id,lvShown(q.id),`${q.name} <small>${LV_KINDS[q.kind]}</small>`)).join(''):'')+'</div></details>';
+  const dt=e.querySelector('details'),place=()=>{const r=dt.querySelector('summary').getBoundingClientRect(),l=dt.querySelector('.pl'); l.style.left=Math.max(4,Math.min(r.left,innerWidth-l.offsetWidth-4))+'px'; l.style.top=(r.bottom+4)+'px';};      // fixed, so the dock's rows cannot clip it
+  dt.addEventListener('toggle',()=>{if(dt.open)place();}); if(dt.open)place();
+  if(!LIVE.pickerOut){LIVE.pickerOut=true; document.addEventListener('pointerdown',ev=>{const d=document.querySelector('#lvChSel details'); if(d&&d.open&&!d.contains(ev.target))d.open=false;});}
+  const redo=()=>{lvChartPicker();liveBuildCharts();liveChartFrame();};
+  e.querySelectorAll('input[data-ch]').forEach(i=>i.onchange=()=>{LIVE.hide=LIVE.hide||{};if(i.checked)delete LIVE.hide[i.dataset.ch];else LIVE.hide[i.dataset.ch]=1; if(!lvCharts().length){delete LIVE.hide[i.dataset.ch];} redo();});
+  e.querySelectorAll('input[data-pt]').forEach(i=>i.onchange=()=>{const u=unit(i.dataset.pt); if(!u) return; u.s=u.s||{}; const was=u.s.plot; u.s.plot=i.checked; if(!lvCharts().length){u.s.plot=was; lvChartPicker(); return;} changed();});      // the same flag as the Inspect tick
+}
+function lvDrawCharts(x,W,H){
+  const list=lvCharts(),n=list.length; if(!n) return;
+  const ml=44,mr=8,pw=W-ml-mr,X=m=>ml+m/1440*pw,mt=6,mb=16,gap=6,ph=(H-mt-mb-(n-1)*gap)/n,pane=i=>({y0:mt+i*(ph+gap),h:ph});
   x.font='10px Inter,Arial,sans-serif'; x.textBaseline='middle';
-  [0,1,2].forEach(i=>{const p=pane(i);x.fillStyle='#fafbfd';x.fillRect(ml,p.y0,pw,p.h);x.strokeStyle='#e3e8ef';x.lineWidth=1;for(let h=0;h<=24;h+=3){x.beginPath();x.moveTo(X(h*60)+.5,p.y0);x.lineTo(X(h*60)+.5,p.y0+p.h);x.stroke();}x.strokeStyle='#c9d2de';x.strokeRect(ml+.5,p.y0+.5,pw,p.h);});
+  list.forEach((_,i)=>{const p=pane(i);x.fillStyle='#fafbfd';x.fillRect(ml,p.y0,pw,p.h);x.strokeStyle='#e3e8ef';x.lineWidth=1;for(let h=0;h<=24;h+=3){x.beginPath();x.moveTo(X(h*60)+.5,p.y0);x.lineTo(X(h*60)+.5,p.y0+p.h);x.stroke();}x.strokeStyle='#c9d2de';x.strokeRect(ml+.5,p.y0+.5,pw,p.h);});
   x.fillStyle='#667';x.textAlign='center';for(let h=0;h<=24;h+=3){x.fillText(String(h).padStart(2,'0'),X(h*60),H-7);}
-  const area=(arr,Y,p,col,line)=>{x.fillStyle=col;x.beginPath();x.moveTo(X(0),Y(0));arr.forEach((v,i)=>x.lineTo(X(i),Y(v)));x.lineTo(X(1439),Y(0));x.closePath();x.fill();if(line){x.strokeStyle=line;x.lineWidth=1.3;x.beginPath();arr.forEach((v,i)=>{i?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v));});x.stroke();}};
-  const axis=(p,Y,top)=>{x.textAlign='right';[0,top/2,top].forEach(v=>{x.fillStyle='#778';x.fillText(Math.round(v*10)/10,ml-5,Y(v));});};
-  let p=pane(0),top=Math.max(2,Math.ceil(Math.max(...P.g,...P.l)*1.15)),Y=v=>p.y0+p.h*(1-v/top); axis(p,Y,top);
-  area(P.g,Y,p,'rgba(240,170,20,.38)','#d98a00'); x.strokeStyle='#173b72';x.lineWidth=1.4;x.beginPath();P.l.forEach((v,i)=>{i?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v));});x.stroke();
-  p=pane(1);const Y2=v=>p.y0+p.h*(1-v/100); x.textAlign='right';[0,50,100].forEach(v=>{x.fillStyle='#778';x.fillText(v,ml-5,Y2(v));});
-  if(P.cap>0) area(P.s.map(v=>v/P.cap*100),Y2,p,'rgba(26,154,74,.22)','#1a9a4a'); else {x.fillStyle='#9aa7ba';x.textAlign='center';x.fillText('no battery',ml+pw/2,p.y0+p.h/2);}
-  p=pane(2);const gmax=Math.max(1,Math.ceil(Math.max(...P.i,...P.e,...P.u,...P.x)*1.15)),Y3=v=>p.y0+p.h*(1-v/gmax); axis(p,Y3,gmax);
-  area(P.i,Y3,p,'rgba(192,40,28,.30)','#c0281c'); area(P.e,Y3,p,'rgba(26,154,74,.30)','#1a9a4a');
-  x.fillStyle='rgba(192,40,28,.9)';P.u.forEach((v,i)=>{if(v>.005)x.fillRect(X(i)-.5,p.y0+p.h-4,Math.max(1.5,pw/1440),4);});
-  x.textAlign='left';x.font='bold 10px Inter,Arial,sans-serif';[['Solar and use  kW',0],['Battery charge  %',1],['Grid  kW',2]].forEach(([t,i])=>{x.fillStyle='#173b72';x.fillText(t,ml+6,pane(i).y0+9);});
-  x.font='10px Inter,Arial,sans-serif';[[['solar','#d98a00'],['use','#173b72']],0,[['import','#c0281c'],['export','#1a9a4a']]].forEach((set,i)=>{if(!set)return;let lx=ml+118;set.forEach(([t,c])=>{x.fillStyle=c;x.fillRect(lx,pane(i).y0+5,10,3);x.fillStyle='#556';x.fillText(t,lx+13,pane(i).y0+9);lx+=t.length*6+28;});});
+  list.forEach((t,i)=>{const p=pane(i);
+    const c={x,p,ml,pw,X,M:LIVE.model,tr:LIVE.tr,P:LIVE.params,N:LIVE.N,
+      area:(arr,Y,col,line)=>{x.fillStyle=col;x.beginPath();x.moveTo(X(0),Y(0));arr.forEach((v,k)=>x.lineTo(X(k),Y(v)));x.lineTo(X(1439),Y(0));x.closePath();x.fill();if(line)c.line(arr,Y,line);},
+      line:(arr,Y,col,w,dash)=>{x.strokeStyle=col;x.lineWidth=w||1.3;x.setLineDash(dash||[]);x.beginPath();arr.forEach((v,k)=>{k?x.lineTo(X(k),Y(v)):x.moveTo(X(k),Y(v));});x.stroke();x.setLineDash([]);},
+      axis:(Y,top,ticks)=>{x.textAlign='right';(ticks||[0,top/2,top]).forEach(v=>{x.fillStyle='#778';x.fillText(Math.round(v*10)/10,ml-5,Y(v));});},
+      leg:(set,off)=>{x.font='10px Inter,Arial,sans-serif';x.textAlign='left';let lx=ml+(off||118);set.forEach(([tx,col])=>{if(lx+tx.length*6+13>W-mr)return;x.fillStyle=col;x.fillRect(lx,p.y0+5,10,3);x.fillStyle='#556';x.fillText(tx,lx+13,p.y0+9);lx+=tx.length*6+28;});}};
+    t.draw(c); x.textAlign='left';x.font='bold 10px Inter,Arial,sans-serif';x.fillStyle='#173b72';x.fillText(typeof t.title==='function'?t.title():t.title,ml+6,p.y0+9);});
 }
 function liveChartFrame(){
   const cv=$('#lvChart'); if(!cv||!LIVE.base) return; const c=cv.getContext('2d'),dpr=window.devicePixelRatio||1,W=LIVE.cw,H=LIVE.ch;
@@ -722,7 +790,7 @@ function liveFinish(){ LIVE.t=1439.99; liveRender(); liveStop(true); liveShowSum
 function liveStop(keepSummary){
   lvReq++; LIVE.pending=false; LIVE.starting=false;
   LIVE.on=false;LIVE.playing=false; cancelAnimationFrame(LIVE.raf);LIVE.raf=0; const g=$('#gLive'); if(g)g.innerHTML='';
-  (keepSummary===true?['#liveDock','#liveClock']:['#liveDock','#liveClock','#liveSum']).forEach(s=>{const e=$(s);if(e)e.remove();}); $('#center').classList.remove('live','fold'); document.body.classList.remove('live-on','lv-paused'); $('#btnLive').classList.remove('on');
+  (keepSummary===true?['#liveDock','#liveClock']:['#liveDock','#liveClock','#liveSum']).forEach(s=>{const e=$(s);if(e)e.remove();}); $('#center').classList.remove('live','fold'); document.body.classList.remove('live-on','lv-paused'); $('#btnLive').classList.remove('on','run'); $('#btnLive').title='Run a live 24-hour simulation of the system you drew';
   LIVE.am=null;LIVE.amSig='';LIVE.tr=null;LIVE.base=null;LIVE.model=null;LIVE.sig=''; render2D();setTimeout(fitView2D,30);
 }
 /* fold the dock down to its control row so the schematic gets the room (handy on phones) */

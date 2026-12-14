@@ -64,6 +64,7 @@ function init(){
     $('#btnRestoreClose').onclick=()=>{bar.style.display='none';(localStorage.removeItem('hvacdesign.prev'),localStorage.removeItem('loopwright.prev'));}; }
   // header
   $('#btnUndo').onclick=undo;$('#btnRedo').onclick=redo;$('#btnNew').onclick=fileNew;
+  $('#btnOpen').onclick=fileOpen;$('#btnSave').onclick=fileSave;initFileIO();
   $('#btnTpl').onclick=e=>togglePop('tplPanel',e.currentTarget,fillTemplates);
   $('#btnSet').onclick=e=>togglePop('setPanel',e.currentTarget,fillOptions);
   $('#btnFit').onclick=fitView2D;
@@ -81,6 +82,8 @@ function onKey(e){
   const mod=e.ctrlKey||e.metaKey;
   if(e.key==='F1'){e.preventDefault();openHelp();return;}
   if(e.key==='Escape'){PEND=null;closePops();hideCtx();['airPanel','aboutPanel','helpOverlay'].forEach(i=>$('#'+i).style.display='none');renderOverlayOnly();return;}
+  if(mod&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='s'){e.preventDefault();fileSave();return;}
+  if(mod&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='o'){e.preventDefault();fileOpen();return;}
   if(typing) return;
   if(e.key==='\\'){e.preventDefault();togglePanels();return;}
   if(e.key===' '&&typeof LIVE!=='undefined'&&LIVE.on){e.preventDefault();liveToggle();return;}

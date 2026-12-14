@@ -3,7 +3,7 @@ const V={x:40,y:20,k:1};
 const CATFILL={G:'#ffe1d6',S:'#fff0c9',T:'#dcf3e6',W:'#e9e2fa',P:'#e3edfb'};
 let GUIDES=[]; let MOUSE={x:0,y:0};
 const $=s=>document.querySelector(s);
-const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 
 function toast(msg,ok){const t=$('#toast');t.textContent=msg;t.className='toast'+(ok?' ok':'');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.add('fade'),2200);}
 function labelLines(n){ if(n.length<=17) return [n]; const i=n.indexOf(' ('); if(i>0) return [n.slice(0,i),n.slice(i+1)];

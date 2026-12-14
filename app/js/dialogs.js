@@ -13,7 +13,10 @@ function applyCfg(){document.body.classList.toggle('calm',!!CFG.calmMotion);}
 function fillTemplates(el){
   el.innerHTML=`<h4>Starter system</h4>
    <p class="small muted" style="margin:2px 0 8px">Pick a starting point. The heat-pump loop and the solar system are separate drawings; wire them together if you like.</p>
+   <div class="tplFile"><button class="btn" id="tplOpen">Open file…</button><button class="btn" id="tplSave">Save file</button></div>
    <div id="tplList">${TPL.map((t,i)=>`<button class="tplItem" data-t="${i}"><b>${esc(t.name)}</b><span>${esc(t.desc)}</span></button>`).join('')}</div>`;
+  el.querySelector('#tplOpen').onclick=()=>{el.style.display='none';fileOpen();};
+  el.querySelector('#tplSave').onclick=()=>{el.style.display='none';fileSave();};
   el.querySelector('#tplList').onclick=e=>{
     const t=e.target.closest('[data-t]'); if(!t) return;
     if(liveOn()) liveStop();
@@ -88,8 +91,97 @@ function openHelp(){const m=$('#helpOverlay');m.style.display='flex';m.querySele
  <h3>Build the system</h3><ol><li>Open <b>Parts</b>, then click a part (drops at the centre) or drag it onto the canvas.</li><li>Click a <b>nozzle</b> on one unit, then a nozzle on another. A pipe or wire is routed for you; arrows show which way the water or power flows.</li><li>Select anything to edit it in the <b>Inspect</b> panel. <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes.</li><li><b>Starter system</b> in the top bar loads a starting drawing: the heat-pump loop or a solar system.</li></ol>
  <h3>Run the day</h3><p><b>Live demo</b> simulates the system you drew for 24 hours — every heat pump, cylinder, pump and tap wired by the pipes (add a second heat pump to a cylinder and it joins in as the lag unit), and every PV array, battery, converter, house and grid connection wired by the wires. Set each part’s rating in the Inspect panel. It runs for 24 hours: outdoor temperature, compressor cycles, defrosts, tank layers and shower and tap draw-offs, animated on the schematic and charted underneath. Change the climate, set-point, ratings or demand and the day recomputes. <kbd>Space</kbd> plays and pauses; drag the chart to scrub; <b>🚿 Shower</b> and <b>🚰 Tap</b> add a draw-off at the current time. When the clock reaches 24:00 the run ends by itself and a summary of the day appears.</p>
  <h3>Air chart</h3><p>Shows the heat pump’s output and COP against outdoor air temperature, with the temperature range of the chosen climate shaded.</p>
- <h3>Shortcuts</h3><p><kbd>R</kbd> rotate · <kbd>F</kbd> mirror · <kbd>Del</kbd> delete · arrows nudge (<kbd>Shift</kbd> ×5) · <kbd>+</kbd> <kbd>−</kbd> zoom · <kbd>0</kbd> fit · <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> undo / redo · <kbd>Space</kbd> live demo play / pause · <kbd>\</kbd> hide / show both side panels · <kbd>Esc</kbd> cancel · <kbd>F1</kbd> guide</p>`;
+ <h3>Shortcuts</h3><p><kbd>R</kbd> rotate · <kbd>F</kbd> mirror · <kbd>Del</kbd> delete · arrows nudge (<kbd>Shift</kbd> ×5) · <kbd>+</kbd> <kbd>−</kbd> zoom · <kbd>0</kbd> fit · <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> undo / redo · <kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>O</kbd> save / open a .json file (or drop one on the page) · <kbd>Space</kbd> live demo play / pause · <kbd>\</kbd> hide / show both side panels · <kbd>Esc</kbd> cancel · <kbd>F1</kbd> guide</p>`;
  m.querySelector('#hlX').onclick=()=>m.style.display='none';m.onclick=e=>{if(e.target===m)m.style.display='none';};}
 
 /* ---------- new drawing ---------- */
 function fileNew(skip){ if(skip!==true&&S.units.length&&!confirm('Clear the canvas and start an empty drawing?'))return; if(liveOn())liveStop(); S=blank();S.name='';resetHistory();clearSel();renderAll();fitView2D(); }
+
+/* ---------- save / open a drawing as a .json file ---------- */
+const FILE_MAX=2*1024*1024, FILE_UNITS=500, FILE_PIPES=1500;
+/* The saved file uses readable names; the app keeps short keys inside. Keep this table in step with hvacdesign/constants.py. */
+const FILE_RATING={cap:'heat_output_kw_at_7c',sb:'standby_power_w',pw:'electric_power_kw',sbp:'pump_standby_power_w',
+  kwh:'storage_capacity_kwh',gauge:'show_gauge',loss:'standing_loss_kwh_per_24h',chg:'max_charge_power_kw',dis:'max_discharge_power_kw',hys:'hysteresis_k',sensor:'sensor_height_percent',
+  kwp:'peak_power_kwp',bkwh:'battery_capacity_kwh',bkwc:'battery_max_charge_power_kw',bkwd:'battery_max_discharge_power_kw',bmin:'battery_min_charge_percent',bmax:'battery_max_charge_percent',bini:'battery_initial_charge_percent',gchg:'charge_from_grid_when_cheap',gprice:'grid_charge_price_limit_per_kwh',
+  cpw:'converter_rated_power_kw',ceff:'converter_efficiency_percent',gimp:'grid_import_capacity_kw',gexp:'grid_export_limit_kw',pbuy:'buy_price_per_kwh',psell:'sell_price_per_kwh',pcheap:'cheap_buy_price_per_kwh',chfrom:'cheap_period_from_hour',chto:'cheap_period_to_hour',
+  use:'building_use_kwh_per_day',sell:'pv_surplus_use',kind:'draw_off_profile'};
+const FILE_VALUE={sell:{bat:'charge_battery_first',sell:'sell_first',never:'never_sell'}};
+const FILE_MEDIUM={w:'water',p:'ac_power',d:'dc_power'};
+const inv=o=>Object.keys(o).reduce((a,k)=>(a[o[k]]=k,a),{});
+function toFileFormat(s){
+  const R=FILE_RATING; 
+  return {format:'hvac-design-drawing',version:3,name:s.name||'',
+    units:s.units.map(u=>{const o={id:u.id,type:u.type,name:u.name,x:u.x,y:u.y,rotation_deg:u.rot||0,mirrored:!!u.mir};
+      if(u.w) o.width=u.w; if(u.h) o.height=u.h;
+      o.ratings={}; Object.keys(u.s||{}).forEach(k=>{const v=u.s[k]; o.ratings[R[k]||k]=(FILE_VALUE[k]&&FILE_VALUE[k][v])||v;}); return o;}),
+    pipes:s.pipes.map(p=>({id:p.id,from:{unit:p.a.u,port:p.a.p},to:{unit:p.b.u,port:p.b.p},medium:FILE_MEDIUM[p.f]||p.f})),
+    next_unit_number:s.uid,next_pipe_number:s.pid};
+}
+function fromFileFormat(f){
+  if(f.version>3) throw new Error('This drawing comes from a newer version of HVAC Design.');
+  if(!Array.isArray(f.units)||!Array.isArray(f.pipes)) throw new Error('This file is not a drawing (it needs “units” and “pipes”).');
+  const R=inv(FILE_RATING),M=inv(FILE_MEDIUM),isO=x=>x&&typeof x==='object'&&!Array.isArray(x);
+  return {v:2,name:f.name,uid:f.next_unit_number,pid:f.next_pipe_number,
+    units:f.units.map(u=>{if(!isO(u))return null; const c={id:u.id,type:u.type,name:u.name,x:u.x,y:u.y,rot:u.rotation_deg,mir:u.mirrored?1:0,w:u.width,h:u.height,s:{}};
+      if(isO(u.ratings)) Object.keys(u.ratings).forEach(k=>{const sk=R[k]||k,v=u.ratings[k]; c.s[sk]=(FILE_VALUE[sk]&&inv(FILE_VALUE[sk])[v])||v;}); return c;}),
+    pipes:f.pipes.map(p=>isO(p)&&isO(p.from)&&isO(p.to)?{id:p.id,a:{u:p.from.unit,p:p.from.port},b:{u:p.to.unit,p:p.to.port},f:M[p.medium]||p.medium}:null)};
+}
+function fileSlug(){return (S.name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'hvac-design';}
+function fileSave(){
+  const a=document.createElement('a'); a.download=fileSlug()+'.json';
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(toFileFormat(S),null,2)+'\n'],{type:'application/json'}));
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  toast('Saved '+a.download,true);
+}
+function fileOpen(){const i=$('#fileIn'); if(i) i.click();}
+/* A file is untrusted input: keep only what the app knows, and report what it dropped. */
+function cleanDrawing(raw){
+  let d=raw;
+  if(d&&typeof d==='object'&&!Array.isArray(d)&&d.data&&!d.units) d=d.data;          // an automatic backup wrapper
+  if(d&&typeof d==='object'&&!Array.isArray(d)&&d.version!==undefined) d=fromFileFormat(d);   // readable names (version 3)
+  if(!d||typeof d!=='object'||!Array.isArray(d.units)||!Array.isArray(d.pipes)) throw new Error('This file is not a drawing (it needs “units” and “pipes”).');
+  if(d.v>2) throw new Error('This drawing comes from a newer version of HVAC Design.');
+  if(d.units.length>FILE_UNITS||d.pipes.length>FILE_PIPES) throw new Error('This drawing is too large.');
+  d=migrate(JSON.parse(JSON.stringify(d)));
+  const out=blank(), fin=x=>typeof x==='number'&&isFinite(x)&&Math.abs(x)<=1e6, by=new Map(); let skipped=0;
+  out.name=typeof d.name==='string'?d.name.slice(0,80):'';
+  d.units.forEach(u=>{
+    if(!u||typeof u!=='object'||typeof u.id!=='string'||!/^[\w.-]{1,40}$/.test(u.id)||by.has(u.id)||!EQ_BY_ID[u.type]||!fin(u.x)||!fin(u.y)){skipped++;return;}
+    const c={id:u.id,type:u.type,name:String(u.name==null?EQ_BY_ID[u.type].name:u.name).slice(0,80),x:u.x,y:u.y,rot:fin(u.rot)?u.rot:0,mir:u.mir?1:0,s:{}};
+    if(fin(u.w)&&u.w>0) c.w=u.w; if(fin(u.h)&&u.h>0) c.h=u.h;
+    if(u.s&&typeof u.s==='object') Object.keys(u.s).forEach(k=>{const v=u.s[k]; if(/^\w{1,12}$/.test(k)&&(fin(v)||typeof v==='boolean'||(typeof v==='string'&&v.length<=40))) c.s[k]=v;});
+    by.set(c.id,c); out.units.push(c);
+  });
+  const pids=new Set();
+  d.pipes.forEach(p=>{
+    const ua=p&&p.a&&by.get(p.a.u), ub=p&&p.b&&by.get(p.b.u); if(!ua||!ub){skipped++;return;}
+    const pa=findPort(ua,p.a.p), pb=findPort(ub,p.b.p); if(!pa||!pb||pa.fluid!==pb.fluid||(ua===ub&&pa.id===pb.id)){skipped++;return;}
+    let id=typeof p.id==='string'&&/^[\w.-]{1,40}$/.test(p.id)&&!pids.has(p.id)?p.id:null; if(!id){let i=1;while(pids.has('e'+i))i++;id='e'+i;}
+    pids.add(id); out.pipes.push({id,a:{u:ua.id,p:pa.id},b:{u:ub.id,p:pb.id},f:FLUIDS[p.f]?p.f:pa.fluid});
+  });
+  out.uid=Math.max(1,Math.floor(num(d.uid,1))); out.pid=Math.max(1,Math.floor(num(d.pid,1)),out.pipes.length+1);
+  return {d:out,skipped};
+}
+function fileOpenFrom(file){
+  if(!file) return;
+  if(file.size>FILE_MAX){toast('That file is too large for a drawing (over 2 MB).');return;}
+  const fr=new FileReader();
+  fr.onerror=()=>toast('Could not read that file.');
+  fr.onload=()=>{
+    let raw; try{raw=JSON.parse(fr.result);}catch(e){toast('That file is not valid JSON.');return;}
+    let r; try{r=cleanDrawing(raw);}catch(e){toast(e.message);return;}
+    if(liveOn()) liveStop();
+    S=r.d; clearSel(); PEND=null; commit();                       // a history step: Ctrl+Z brings the old drawing back
+    renderAll(); fitView2D();
+    toast('Opened “'+(S.name||file.name)+'”'+(r.skipped?' · skipped '+r.skipped+' unusable item'+(r.skipped>1?'s':''):''),true);
+  };
+  fr.readAsText(file);
+}
+function initFileIO(){
+  const inp=$('#fileIn'); inp.onchange=()=>{fileOpenFrom(inp.files[0]);inp.value='';};
+  const has=e=>e.dataTransfer&&Array.from(e.dataTransfer.types||[]).includes('Files'); let depth=0;
+  addEventListener('dragenter',e=>{if(!has(e))return;e.preventDefault();depth++;document.body.classList.add('dropping');});
+  addEventListener('dragover',e=>{if(!has(e))return;e.preventDefault();e.dataTransfer.dropEffect='copy';});
+  addEventListener('dragleave',e=>{if(!has(e))return;if(--depth<=0){depth=0;document.body.classList.remove('dropping');}});
+  addEventListener('drop',e=>{if(!has(e))return;e.preventDefault();depth=0;document.body.classList.remove('dropping');fileOpenFrom(e.dataTransfer.files[0]);});
+}

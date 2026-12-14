@@ -9,7 +9,7 @@ Where it is going: generic HVAC systems (heating, hot water, cooling, ventilatio
 (PV, batteries, the grid, a house that decides when to store and when to sell, and later control strategies and automation).
 What is in today is a heat-pump hot-water system and a PV, battery and grid system, which you can also wire together.
 
-**Try it: https://ahmad-wahid.github.io/hvac-design/** (runs entirely in your browser; the Python engine is used when you run `serve.py` locally).
+**Try it: https://gridtherm.eu** (runs entirely in your browser; the Python engine is used when you run `serve.py` locally).
 
 ## The parts
 

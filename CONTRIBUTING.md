@@ -1,7 +1,9 @@
 # Contributing to HVAC Design
 
 Fork the repository and create a feature branch from upstream `main`. Keep the
-pull request focused on one change and open it against `main`. Use the bug or
+pull request focused on one change and open it against `main`. The upstream
+`main` branch is protected: submit changes through a pull request for the
+repository owner to review. Use the bug or
 feature form to explain the problem and link the issue in your pull request.
 See the [Code of Conduct](CODE_OF_CONDUCT.md) for community expectations.
 
@@ -25,8 +27,24 @@ drawing, exercise the changed behavior, and stop the server with Ctrl+C.
    and ports to `GL`. Check that the part appears in the palette, can be placed,
    and connects at the expected ports.
 2. If the part participates in the live simulation, map its glyph in `LV_ROLE`
-   and implement any new model behavior in [the browser simulator](app/js/live.js).
+   and handle it in both `liveModel()` and `liveSim()` in
+   [the browser simulator](app/js/live.js).
    Port physics changes to [the Python simulator](hvacdesign/sim.py).
 3. Add a representative drawing to [the test cases](tests/cases.py) when
-   simulation behavior changes. Use the browser results to update
-   [the golden data](tests/golden.json), then rerun the Python comparison tests.
+   simulation behavior changes, then regenerate the golden data below.
+
+
+## Regenerate the browser golden data
+
+Run these commands from the repository root with Python 3 and Node.js.
+The generator runs the browser's JavaScript simulator on the drawings in
+`tests/cases.py` without opening the app.
+
+```sh
+python3 -c 'import json; from tests.cases import CASES; print(json.dumps(CASES))' |
+  node tests/generate_golden.cjs > tests/golden.json.new &&
+  mv tests/golden.json.new tests/golden.json
+python3 -m unittest tests.test_matches_browser -v
+```
+
+Review the resulting [golden data](tests/golden.json) diff before committing.

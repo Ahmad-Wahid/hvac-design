@@ -9,3 +9,9 @@ addParts([
 ['Heat-network interface unit','G','phe','DHS',{p:'L25:w=prim_in>in,L75:w=prim_out>in,R25:w=sec_out>out,R75:w=sec_in>out',w:70,h:64,grp:'Converters'}],
 ['Greywater heat recovery','W','phe','',{p:'L25:w=a_in>in,L75:w=a_out>in,R25:w=b_out>out,R75:w=b_in>out',w:52,h:60,grp:'Converters'}]
 ]);
+
+
+/* Starter: needs this family and the emitter family */
+addStarter({name:'Heat-network substation',desc:'Interface unit on a district heat network feeding a cylinder and radiators',
+ u:[['hn','Heat-network interface unit',0,0],['pm','Circulator pump',1,0],['st','Hot-water cylinder',2,0],['r1','Wall radiator',3,-0.4],['r2','Wall radiator',3,0.6]],
+ p:[['hn','pm'],['pm','st'],['st','r1'],['st','r2']]});

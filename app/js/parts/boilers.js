@@ -1,4 +1,4 @@
-/* More boilers: parts in the library. They can be placed, wired and rated; the live demo does not simulate them yet. */
+/* More boilers: parts in the library. They can be placed, wired and rated; the live demo runs the parts listed in simParts at the end. */
 addParts([
 ['Condensing gas boiler','G','boiler','CB',{p:'L25:w=ret>in,L75:w=sup_in>in,R25:w=sup>out,B100:p=fuel',w:60,h:70,grp:'Sources'}],
 ['Wood-pellet boiler','G','boiler','BM',{p:'L25:w=ret>in,L75:w=sup_in>in,R25:w=sup>out,B100:p=fuel',w:60,h:70,grp:'Sources'}],
@@ -10,3 +10,9 @@ addParts([
 addStarter({name:'Wood-pellet boiler with buffer',desc:'Pellet boiler, buffer vessel, expansion vessel and two radiator circuits',
  u:[['bo','Wood-pellet boiler',0,0],['p1','Circulator pump',1,0,'Boiler pump'],['buf','Buffer vessel',2,0],['xv','Pressure expansion vessel',1,1.2],['p2','Circulator pump',3,0,'Circuit pump'],['r1','Wall radiator',4,-0.4],['r2','Wall radiator',4,0.6]],
  p:[['bo','p1'],['p1','buf'],['buf','p2'],['p2','r1'],['buf','r2'],['xv','buf']]});
+
+/* How the live demo runs these parts: role, kind and default ratings */
+simParts({
+  'Condensing gas boiler':{r:'src',k:'boiler',d:{bcap:24,beff:98}},
+  'Wood-pellet boiler':{r:'src',k:'boiler',flat:1,d:{bcap:15,beff:90}},
+  'Electric immersion heater':{r:'src',k:'elec',d:{cap:3}}});

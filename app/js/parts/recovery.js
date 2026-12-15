@@ -16,3 +16,9 @@ addParts([
 ['Liquid-desiccant absorber','A','humid','LDD',{p:'L50:a=in>in,R50:a=out>out,T25:w=sol_in>in,B75:w=sol_out>out',w:52,h:48,grp:'Converters'}],
 ['Desiccant solution regenerator','A','humid','REG',{p:'L50:a=in>in,R50:a=out>out,T25:w=sol_in>in,B75:w=sol_out>out',w:52,h:48,grp:'Converters'}]
 ]);
+
+
+/* Starter: needs the recovery, ground, air handling and emitter families */
+addStarter({name:'Recovery ventilation with earth duct',desc:'Earth-to-air pre-conditioning, rotary recovery wheel, supply and extract fans for one zone',
+ u:[['ed','Earth-to-air duct',0,0],['rw','Rotary recovery wheel',1,0],['sf','Air fan',2,0,'Supply fan'],['z','Zone (displacement ventilation)',3,0],['ef','Air fan',2,1.2,'Extract fan']],
+ p:[['ed','rw','a'],['rw','sf','a'],['sf','z','a'],['z','ef','a'],['ef','rw','a']]});

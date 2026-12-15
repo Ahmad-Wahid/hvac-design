@@ -3,7 +3,7 @@ const CAT_BLURB={G:'Heat source',W:'Circulation',S:'Storage',T:'Draw-off',P:'Ele
 
 /* The library groups parts by what they do in a system, thermal and electrical together: sources, storage, converters, distribution, loads.
    A new part goes into one of these groups by its glyph; it is listed under "Other" until it is added here. */
-const PALETTE_GROUPS=[['Sources',['ashp','boiler','pv','grid']],['Storage',['tank','bat']],['Converters',['inv','rect']],['Distribution',['pump','hbus','acbus','dcbus']],['Loads and draw-off',['dhw','load']]];
+const PALETTE_GROUPS=[['Sources',['ashp','boiler','pv','grid','gasgrid']],['Storage',['tank','bat']],['Converters',['inv','rect']],['Distribution',['pump','hbus','acbus','dcbus']],['Loads and draw-off',['dhw','load']]];
 function renderPalette(){
   const item=d=>`<div class="eqItem" draggable="true" data-eq="${d.id}" title="Click to place, or drag onto the canvas">${iconSVG(d)}<span class="nm">${esc(d.name)}</span></div>`;
   const listed=new Set(PALETTE_GROUPS.flatMap(g=>g[1])); let h='';
@@ -34,11 +34,16 @@ function ratingRows0(u){
   const g=defOf(u).glyph,v=k=>lvRating(u,k),n=(k,lab,unit,min,max,step)=>`<div class="fieldrow">${lab} <input type="number" data-r="${k}" min="${min}" max="${max}" step="${step}" value="${v(k)}" style="width:70px"> ${unit}</div>`;
   if(g==='ashp') return `<div class="small muted" style="margin-top:6px">Live demo rating</div>`+n('cap','Heating output at 7 °C','kW',1.5,20,0.5)+n('sb','Standby power','W',0,500,1);
   if(g==='boiler') return `<div class="small muted" style="margin-top:6px">Live demo rating</div>`+n('bcap','Rated output','kW',3,60,0.5)+n('beff','Efficiency, return water 30 °C or colder','%',80,100,0.5)+`<div class="small muted" style="margin:-2px 0 4px">Efficiency falls about 0.3 points per K as the return water gets hotter (condensing is lost above ~55 °C).</div>`;
+  if(g==='gasgrid') return `<div class="small muted" style="margin-top:6px">Live demo rating · gas grid</div>`+n('gasp','Gas price','/ kWh',0,10,0.01)+n('gasco2','CO₂ emission','kg / kWh',0,1,0.01)+`<div class="small muted" style="margin:-2px 0 4px">Wire its gas nozzle to the gas inlet of one or more boilers. Natural gas is about 0.2 kg CO₂ per kWh.</div>`;
   if(g==='pump') return `<div class="small muted" style="margin-top:6px">Live demo rating</div>`+n('pw','Electric power','kW',0,1,0.01)+n('sbp','Standby power','W',0,100,0.5);
   if(g==='tank'){ const kwh=+v('kwh'),l=Math.round(kwh/(LV_CPW*LV_NOM_DT));
     return `<div class="small muted" style="margin-top:6px">Live demo rating · storage</div>`+n('kwh','Capacity','kWh',1,500,0.5)+`<div class="small muted" style="margin:-2px 0 4px">≈ ${l} L of water (55 °C store, 8 °C mains)</div>`+
       `<label class="c"><input type="checkbox" data-r="gauge" ${u.s&&u.s.gauge?'checked':''}> Show stored-heat gauge (bar and %) in the live demo</label>`+
       n('loss','Standing loss','kWh / 24 h',0,20,0.1)+n('chg','Max charge power','kW',0,100,0.5)+n('dis','Max discharge power','kW',0,100,0.5)+`<div class="small muted">0 = no limit. A shower draws about 20 kW of heat, a kitchen tap about 13 kW.</div>`+
+      `<div class="small muted" style="margin-top:6px">Heating control · when a heat pump and a boiler share this cylinder</div>`+
+      `<div class="fieldrow">Strategy <select data-r="ctl" style="max-width:190px">${[['backup','Back-up: first source leads, the other helps'],['cost','Cheapest heat wins'],['temp','Outdoor changeover']].map(([k,t])=>`<option value="${k}"${String(v('ctl'))===k?' selected':''}>${t}</option>`).join('')}</select></div>`+
+      (String(v('ctl'))==='temp'?n('swt','Heat pump at or above, boiler below','°C outdoor',-25,25,0.5):'')+
+      (String(v('ctl'))==='cost'?`<div class="small muted">Per kWh of heat: heat pump = electricity price ÷ COP, boiler = gas price ÷ efficiency. Electricity price comes from the grid connection wired to the heat pump, gas price from the gas grid wired to the boiler.</div>`:'')+
       `<div class="small muted" style="margin-top:6px">Control</div>`+n('hys','Hysteresis (start below set-point)','K',0.5,20,0.5)+n('sensor','Control sensor height','%',5,95,5)+`<div class="small muted">Lower sensor and smaller hysteresis keep the cylinder fuller, with more starts. The cylinder always loses its standing loss, running or not.</div>`; }
   if(g==='pv') return `<div class="small muted" style="margin-top:6px">Live demo rating · solar PV (DC)</div>`+n('kwp','Peak power','kWp',0.5,50,0.5)+`<div class="small muted">PV makes DC. Wire it to a battery on the DC side and to an inverter, which gives AC to the house. PV serves the house first.</div>`;
   if(g==='bat') return `<div class="small muted" style="margin-top:6px">Live demo rating · battery (DC)</div>`+n('bkwh','Capacity','kWh',0.5,200,0.5)+

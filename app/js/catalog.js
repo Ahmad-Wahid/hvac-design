@@ -71,6 +71,27 @@ const EQ_RAW = [
 ['Building load','P','load']
 ];
 
+/* What each nozzle is for, by glyph and nozzle id: "short name: what to join to it". The text before the colon is the short name used in messages. */
+const NOZ = {
+  ashp:{cond_out:'Hot water out: the supply to a pump and cylinder',cond_in:'Return in: cooler water coming back to the heat pump',pwr:'Power inlet: wire it to a building load or grid output'},
+  boiler:{flow:'Hot water out: the supply to a pump and cylinder',return:'Return in: cooler water coming back to the boiler',gas:'Gas inlet: join a gas grid connection'},
+  gasgrid:{gas:'Gas out: join the gas inlet of a boiler'},
+  pump:{in:'Water in',out:'Water out',pwr:'Power inlet: wire it to a building load or grid output',pwr2:'Second power inlet: another supply for the same pump'},
+  tank:{top_in:'Hot water in, top: charge from a heat source',mid_in:'Hot water in, middle: charge from a heat source',bot_in:'Return in, bottom',top_out:'Hot water out, top: to a tap',mid_out:'Hot water out, middle: to a tap',hot_out:'Hot water out, upper middle: to a tap',bot_in2:'Water connection, bottom right'},
+  dhw:{in:'Hot water in: join a cylinder outlet'},
+  pv:{out:'DC power out: to a DC bus, battery or inverter'},
+  bat:{_:'DC connection: charges and discharges through the DC side'},
+  dcbus:{_:'DC connection: every nozzle of a bus is the same point'},
+  acbus:{_:'AC connection: every nozzle of a bus is the same point'},
+  hbus:{_:'Hot-water connection: every nozzle of a bus is the same point'},
+  inv:{in:'DC in: from PV, a battery or a DC bus',out:'AC out: to a building load or AC bus'},
+  rect:{in:'AC in: from a building load or AC bus',out:'DC out: to a battery or DC bus'},
+  grid:{_:'AC connection to the site: power flows both ways'},
+  load:{_:'AC connection: power flows both ways'}
+};
+const nozText=(def,p)=>((NOZ[def.glyph]||{})[p.id]||(NOZ[def.glyph]||{})._||`${FLUIDS[p.fluid].name} connection`);
+const nozShort=(def,p)=>nozText(def,p).split(':')[0];
+
 const EQ = []; const EQ_BY_ID = {}; const EQ_BY_NAME = {};
 const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 function parsePorts(spec,defFluid){

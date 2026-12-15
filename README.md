@@ -27,7 +27,7 @@ outdoor temperature decides which one runs.
 
 ## The editor
 
-- Click two nozzles to connect; right-angle routing, crossing hops, undo/redo, autosave.
+- Click two nozzles to connect; right-angle routing, crossing hops, undo/redo, autosave. Hover a nozzle to see what it is for. While a connection is pending, nozzles that can join it turn green and the others grey; a wrong connection is refused with the reason and the pending connection stays.
 - Save and open: the Save and Open buttons in the top bar (or <kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>O</kbd>, or drop a file on the page) write and read a `.json` drawing with readable names (`storage_capacity_kwh`, `standing_loss_kwh_per_24h`, `medium: "water"`). Files from before this format (short keys such as `kwh`) still open. On a phone they sit in the **Starter system** menu. Opening is one undo step, and anything the app does not know is skipped and counted. `examples/` has files to try.
 - Parts and Inspect panels can be hidden (top bar / rail buttons, or `\`) to see the whole schematic.
 - Responsive: desktop, tablet and phone (portrait and landscape). Below 900 px the Parts and Inspect panels become drawers over the canvas; on phones the tools move to a bottom bar, popups become sheets and the live dock stacks its charts above the tiles (fold it with the arrow). Touch: pinch to zoom, drag to pan, tap two nozzles to connect, long-press a part for its menu.

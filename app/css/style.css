@@ -121,6 +121,14 @@ input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--acce
 .handle{fill:#fff;stroke:var(--accent);stroke-width:1.2}
 .port{fill:#fff;stroke:#1b2635;stroke-width:.9;cursor:crosshair}
 .port:hover,.port.pend{fill:var(--accent);stroke:var(--accent)}
+.port.ok{fill:#d1fae5;stroke:#059669;stroke-width:1.6;fill-opacity:1;stroke-opacity:1}
+.port.bad{fill:#e5e7eb;stroke:#9ca3af;fill-opacity:.55;stroke-opacity:.55;cursor:not-allowed}
+.port.bad:hover{fill:#fecaca;stroke:#dc2626}
+#nozTip{display:none;position:fixed;z-index:80;pointer-events:none;max-width:280px;background:#1b2635;color:#fff;font-size:12px;line-height:1.35;padding:8px 10px;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+#nozTip b{display:block;margin-bottom:2px}
+#nozTip .nt-m{color:#a9b6c8;font-size:11px;margin-top:2px}
+#nozTip .nt-ok{color:#86efac;margin-top:5px}
+#nozTip .nt-bad{color:#fca5a5;margin-top:5px}
 .pipe{fill:none;stroke-linejoin:round;stroke-linecap:round;cursor:pointer}
 .pipe-hit{fill:none;stroke:transparent;stroke-width:10;cursor:pointer}
 .pipe.sel{filter:drop-shadow(0 0 3px rgba(13,148,136,.9))}

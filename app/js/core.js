@@ -112,11 +112,26 @@ function addUnit(defId,x,y,opt={}){
 }
 function removeUnit(id){S.pipes=S.pipes.filter(p=>p.a.u!==id&&p.b.u!==id);S.units=S.units.filter(u=>u.id!==id);}
 function newPipeId(){let i=S.pid||1,id;do{id='e'+(i++);}while(pipeById(id));S.pid=i;return id;}
+/* Can nozzle a join nozzle b? Returns '' if yes, else the reason in plain words (used by the editor before a pipe is made, and by addPipe). */
+function nozLabel(u,p){return `${u.name||defOf(u).name} · ${nozShort(defOf(u),p)}`;}
+function connectCheck(a,b){
+  const ua=unit(a.u),ub=unit(b.u); if(!ua||!ub) return 'That part no longer exists.';
+  const pa=findPort(ua,a.p),pb=findPort(ub,b.p); if(!pa||!pb) return 'That nozzle does not exist.';
+  const A=nozLabel(ua,pa),B=nozLabel(ub,pb);
+  if(ua.id===ub.id) return `Both nozzles are on ${ua.name||defOf(ua).name}. Join this nozzle to a different part.`;
+  if(pa.fluid!==pb.fluid){
+    if(['p','d'].includes(pa.fluid)&&['p','d'].includes(pb.fluid)) return `AC and DC electricity cannot be joined directly (${A} to ${B}). Put an inverter (DC to AC) or a rectifier (AC to DC) between them.`;
+    return `${FLUIDS[pa.fluid].name} cannot join ${FLUIDS[pb.fluid].name.toLowerCase()} (${A} to ${B}). Pick a ${FLUIDS[pa.fluid].name.toLowerCase()} nozzle.`;
+  }
+  if(['w','g'].includes(pa.fluid)&&pa.dir!=='bi'&&pa.dir===pb.dir) return `Both nozzles are ${pa.dir==='in'?'inlets':'outlets'} (${A} and ${B}). Join an outlet to an inlet.`;
+  const dup=S.pipes.find(p=>(p.a.u===a.u&&p.a.p===pa.id&&p.b.u===b.u&&p.b.p===pb.id)||(p.a.u===b.u&&p.a.p===pb.id&&p.b.u===a.u&&p.b.p===pa.id));
+  if(dup) return `${A} and ${B} are already joined by pipe ${dup.id}.`;
+  return '';
+}
 function addPipe(a,b,f){
   if(a.u===b.u&&a.p===b.p) return null;
   const ua=unit(a.u),ub=unit(b.u); const pa=findPort(ua,a.p),pb=findPort(ub,b.p); if(!pa||!pb) return null;
-  ADDERR='';
-  if(pa.fluid!==pb.fluid){ ADDERR=`Nozzles of different kinds cannot be joined (${FLUIDS[pa.fluid].name.toLowerCase()} to ${FLUIDS[pb.fluid].name.toLowerCase()}).`; return null; }
+  ADDERR=connectCheck(a,b); if(ADDERR) return null;
   if(!f) f=pa.fluid;
   const p={id:newPipeId(),a:{u:a.u,p:pa.id},b:{u:b.u,p:pb.id},f}; S.pipes.push(p); return p;
 }

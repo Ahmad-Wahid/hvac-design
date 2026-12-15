@@ -5,7 +5,7 @@ let GUIDES=[]; let MOUSE={x:0,y:0};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 
-function toast(msg,ok){const t=$('#toast');t.textContent=msg;t.className='toast'+(ok?' ok':'');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.add('fade'),2200);}
+function toast(msg,ok,ms){const t=$('#toast');t.textContent=msg;t.className='toast'+(ok?' ok':'');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.add('fade'),ms||2200);}
 function labelLines(n){ if(n.length<=17) return [n]; const i=n.indexOf(' ('); if(i>0) return [n.slice(0,i),n.slice(i+1)];
   let best=-1;for(let k=0;k<n.length;k++)if(n[k]===' '&&(best<0||Math.abs(k-n.length/2)<Math.abs(best-n.length/2)))best=k; return best>0?[n.slice(0,best),n.slice(best+1)]:[n]; }
 
@@ -73,7 +73,8 @@ function overlaySVG(){
   GUIDES.forEach(g=>{s+= g.v?`<line x1="${g.v}" y1="-5000" x2="${g.v}" y2="5000" stroke="#f59e0b" stroke-width=".7" stroke-dasharray="4 3"/>`:`<line x1="-5000" y1="${g.h}" x2="5000" y2="${g.h}" stroke="#f59e0b" stroke-width=".7" stroke-dasharray="4 3"/>`;});
   // ports hit circles + selection handles
   S.units.forEach(u=>{defOf(u).ports.forEach(p=>{const w=portWorld(u,p);const pend=PEND&&PEND.u===u.id&&PEND.p===p.id;
-    s+=`<circle class="port${pend?' pend':''}" cx="${w.x}" cy="${w.y}" r="${pend?4:3.2}" fill-opacity="${pend?1:.01}" stroke-opacity="${pend?1:.01}" data-port="${u.id}|${p.id}"><title>${u.id}.${p.id} · ${FLUIDS[p.fluid].name} · ${p.dir==='in'?'in ▶':'◀ out'}</title></circle>`;});});
+    const k=PEND&&!pend?(connectCheck(PEND,{u:u.id,p:p.id})?' bad':' ok'):'';      // while a connection is pending: green = can join, grey = cannot
+    s+=`<circle class="port${pend?' pend':''}${k}" cx="${w.x}" cy="${w.y}" r="${pend?4:k===' ok'?4.2:3.2}" fill-opacity="${pend?1:.01}" stroke-opacity="${pend?1:.01}" data-port="${u.id}|${p.id}"></circle>`;});});
   if(SEL.kind==='unit'){const u=unit(SEL.id);if(u){const b=bbox(u);const x0=b.x-3,y0=b.y-3,x1=b.x+b.w+3,y1=b.y+b.h+3;
     s+=`<rect class="selbox" x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" fill="none" stroke="#0d9488" stroke-dasharray="3 2" stroke-width=".9" pointer-events="none"/>`;
     [[x0,y0,'nw'],[(x0+x1)/2,y0,'n'],[x1,y0,'ne'],[x1,(y0+y1)/2,'e'],[x1,y1,'se'],[(x0+x1)/2,y1,'s'],[x0,y1,'sw'],[x0,(y0+y1)/2,'w']].forEach(([x,y,c])=>{
@@ -132,7 +133,8 @@ function initView2D(){
     if(tp){ const [uid,pid]=tp.dataset.port.split('|');
       if(!PEND){PEND={u:uid,p:pid};MOUSE=pt;renderOverlayOnly();toast('Click another nozzle to connect (Esc cancels)');}
       else if(PEND.u===uid&&PEND.p===pid){PEND=null;renderOverlayOnly();}
-      else { const np=addPipe(PEND,{u:uid,p:pid}); PEND=null; if(np){selectPipe(np.id);toast('Connected '+np.id,true);} else if(ADDERR) toast(ADDERR); changed(); }
+      else { const why=connectCheck(PEND,{u:uid,p:pid}); if(why){toast(why,false,5200);drag={kind:'none'};return;}      // refused: nothing is made, the connection stays pending so another nozzle can be picked
+        const np=addPipe(PEND,{u:uid,p:pid}); PEND=null; if(np){selectPipe(np.id);toast('Connected '+np.id,true);} else if(ADDERR) toast(ADDERR); changed(); }
       drag={kind:'none'}; return; }
     if(th&&SEL.kind==='unit'){ const u=unit(SEL.id); drag={kind:'resize',h:th.dataset.handle,u,start:pt,o:{w:usize(u).w,h:usize(u).h,x:u.x,y:u.y}}; return; }
     if(tu){ const id=tu.dataset.unit; const u=unit(id);
@@ -146,6 +148,18 @@ function initView2D(){
     if(typeof isCompact==='function'&&isCompact()&&(panelShown('left')||panelShown('right'))){setPanel('left',false);setPanel('right',false);}
     drag={kind:'pan',sx:e.clientX,sy:e.clientY,ox:V.x,oy:V.y,moved:false};
   });
+  /* hover card of a nozzle: what it is for, its fluid and direction, what it can join; while a connection is pending also whether it can join the pending nozzle */
+  const tip=document.createElement('div'); tip.id='nozTip'; document.body.appendChild(tip);
+  const showTip=(e,tp)=>{ const [uid,pid]=tp.dataset.port.split('|'),u=unit(uid),p=u&&findPort(u,pid); if(!p){tip.style.display='none';return;}
+    const def=defOf(u),[head,...rest]=nozText(def,p).split(':'),fl=FLUIDS[p.fluid].name,dir=p.dir==='in'?'inlet ▶':p.dir==='out'?'◀ outlet':'both ways';
+    const joins=p.dir==='bi'?`any ${fl.toLowerCase()} nozzle`:['w','g'].includes(p.fluid)?`${fl.toLowerCase()}: an ${p.dir==='in'?'outlet':'inlet'}`:`${fl.toLowerCase()} nozzles`;
+    const used=S.pipes.filter(q=>(q.a.u===uid&&q.a.p===p.id)||(q.b.u===uid&&q.b.p===p.id)).map(q=>q.id);
+    let v=''; if(PEND&&!(PEND.u===uid&&PEND.p===pid)){const why=connectCheck(PEND,{u:uid,p:pid}); v=why?`<div class="nt-bad">✕ ${esc(why)}</div>`:'<div class="nt-ok">✔ Can join the nozzle you picked</div>';}
+    tip.innerHTML=`<b>${esc(head)}</b>${rest.length?`<div>${esc(rest.join(':').trim())}</div>`:''}<div class="nt-m">${esc(u.name||def.name)} · ${esc(p.id)} · ${fl} · ${dir}</div><div class="nt-m">Joins: ${joins}${used.length?` · pipes: ${esc(used.join(', '))}`:''}</div>${v}`;
+    tip.style.display='block'; const r=tip.getBoundingClientRect(); let x=e.clientX+14,y=e.clientY+14; if(x+r.width>innerWidth-6)x=Math.max(6,e.clientX-r.width-14); if(y+r.height>innerHeight-6)y=Math.max(6,e.clientY-r.height-14); tip.style.left=x+'px'; tip.style.top=y+'px'; };
+  cv.addEventListener('pointermove',e=>{ const tp=e.target.closest&&e.target.closest('[data-port]'); if(tp&&(!drag||drag.kind==='none')) showTip(e,tp); else tip.style.display='none'; });
+  cv.addEventListener('pointerleave',()=>{tip.style.display='none';});
+  cv.addEventListener('pointerdown',e=>{ if(e.pointerType==='touch'){const tp=e.target.closest('[data-port]'); if(tp){showTip(e,tp); clearTimeout(showTip._t); showTip._t=setTimeout(()=>{tip.style.display='none';},3500);}} });      // touch: the card shows for a few seconds
   cv.addEventListener('pointermove',e=>{
     if(PTR.has(e.pointerId))PTR.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(lp&&Math.hypot(e.clientX-lpx,e.clientY-lpy)>8){clearTimeout(lp);lp=null;}

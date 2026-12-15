@@ -1,1 +1,17 @@
-/* Heat emitters and building loads: filled in by its own change. */
+/* Heat emitters and building loads: parts in the library. They can be placed, wired and rated; the live demo does not simulate them yet. */
+addParts([
+['Wall radiator','T','rad','',{p:'L22:w=in>in,L78:w=out>in',w:56,h:44,grp:'Loads and draw-off'}],
+['Hydronic radiant panel','T','panelrad','',{p:'L50:w=in>in,R50:w=out>out',w:70,h:36,grp:'Loads and draw-off'}],
+['Active chilled beam','T','coolbeam','',{p:'L50:w=in>in,R50:w=out>out',w:76,h:26,grp:'Loads and draw-off'}],
+['Fan-coil terminal','A','box','FCU',{p:'L50:a=in>in,R50:a=out>out,T30:w=w_in>in,T70:w=w_out>in',w:56,h:44,grp:'Loads and draw-off'}],
+['Ceiling cassette','T','idu','CAS',{p:'L25:r=liq>in,L75:r=gas>in',w:70,h:34,grp:'Loads and draw-off'}],
+['Multi-split indoor unit','T','idu','IDU',{p:'L25:r=liq>in,L75:r=gas>in,B50:a=air>out',w:70,h:34,grp:'Loads and draw-off'}],
+['Occupied space','T','zone','Indoor',{p:'L50:a=supply>in,R50:a=return>out',w:120,h:80,grp:'Loads and draw-off'}],
+['Zone (mixed ventilation)','T','zone','ZONE',{p:'L50:a=supply>in,R50:a=return>out',w:120,h:80,grp:'Loads and draw-off'}],
+['Zone (displacement ventilation)','T','zone','ZONE',{p:'L50:a=supply>in,R50:a=return>out',w:120,h:80,grp:'Loads and draw-off'}],
+['Swimming pool','T','pool','POOL',{p:'L50:w=in>in,R50:w=out>out',w:80,h:42,grp:'Loads and draw-off'}],
+['Glasshouse','T','green','',{p:'L50:a>bi,R50:a>bi',w:90,h:70,grp:'Loads and draw-off'}],
+['IT rack','T','server','',{p:'L50:a=cold>in,R50:a=hot>out',w:40,h:60,grp:'Loads and draw-off'}],
+['Computer-room air handler','T','ahu','CRAH',{p:'L50:a=in>in,R50:a=out>out,T25:c=w_in>in,B75:c=w_out>out',w:110,h:56,grp:'Loads and draw-off'}],
+['Underwater data pod','T','subsea','',{p:'L50:w=in>in,R50:w=out>out',w:70,h:50,grp:'Loads and draw-off'}]
+]);

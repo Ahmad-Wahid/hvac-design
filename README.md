@@ -19,6 +19,12 @@ The demo simulates whatever is drawn, every part taking part, minute by minute o
 pause or drag the chart to scrub. Arrows on pipes, wires and nozzles follow the actual flow, every wire shows its power,
 and charts and KPI tiles per part sit underneath. At 24:00 the run ends with a summary. Calm mode (Options) freezes all motion.
 
+A heat source can be a heat pump or a gas / oil boiler. A boiler has a rated output and an efficiency that falls as the return
+water gets hotter, and the results show fuel in kWh next to electricity. A gas grid connection joined to the boiler's gas inlet
+adds gas cost and CO2. When one cylinder has both a heat pump and a boiler, its Inspect panel sets the heating control: the first
+source leads and the other helps (default), the cheapest heat wins (electricity price ÷ COP against gas price ÷ efficiency), or an
+outdoor temperature decides which one runs.
+
 ## The editor
 
 - Click two nozzles to connect; right-angle routing, crossing hops, undo/redo, autosave.

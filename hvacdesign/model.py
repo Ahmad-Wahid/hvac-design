@@ -37,7 +37,7 @@ def rating(unit: dict, key: str):
             vol = 0
         if vol > 0:                      # drawings from before kWh ratings stored litres
             return round(vol * CPW * NOM_DT * 10) / 10
-    return DEFAULTS[key] if _blank(v) else v
+    return DEFAULTS.get(key) if _blank(v) else v   # cop, head and eff have no default: blank means off
 
 
 @dataclass
@@ -59,6 +59,7 @@ class HeatPump:
     stage: int = 0            # lead / lag order on a shared storage
     boiler: bool = False      # burns fuel instead of drawing electricity
     eff: float = 0.0          # boiler efficiency at 30 C return water, 0..1
+    cop: float = 0.0          # rated COP at 7 C air, 35 C water; 0 keeps the model's own
 
 
 @dataclass
@@ -164,6 +165,7 @@ def build_model(drawing: dict) -> Model:
         else:
             h = HeatPump(u["id"], _num(rating(u, "cap"), DEFAULTS["cap"]),
                          max(0.0, _num(rating(u, "sb"), 0)) / 1000, r.tank, r.pipes)
+            h.cop = max(0.0, _num(rating(u, "cop"), 0))
         if h.tank >= 0:
             r2 = route(u["id"], set(h.pipes))
             if r2.tank == h.tank:        # a second, separate path = the return leg
@@ -203,6 +205,14 @@ def build_model(drawing: dict) -> Model:
     elif not any(h.tank >= 0 for h in hps):
         why = "pipe a heat pump or boiler to a cylinder, directly or through a circulator pump"
 
-    pump_info = [PumpInfo(u["id"], max(0.0, _num(rating(u, "pw"), 0)), max(0.0, _num(rating(u, "sbp"), 0)) / 1000,
-                          [k for k, h in enumerate(hps) if u["id"] in h.pump_ids]) for u in pm_u]
+    pump_info = []
+    for u in pm_u:
+        ks = [k for k, h in enumerate(hps) if u["id"] in h.pump_ids]
+        head = max(0.0, _num(rating(u, "head"), 0))
+        if head > 0:     # head turns the pump's power into hydraulic power: flow from its sources' rated output at 5 K, over the efficiency
+            eff = min(1.0, max(0.1, _num(rating(u, "eff"), 60) / 100))
+            pw = 9.81 * head * sum(hps[k].cap for k in ks) / (4186 * 5) / eff
+        else:
+            pw = max(0.0, _num(rating(u, "pw"), 0))
+        pump_info.append(PumpInfo(u["id"], pw, max(0.0, _num(rating(u, "sbp"), 0)) / 1000, ks))
     return Model(hps, tanks, pump_info, taps, not why, why)

@@ -55,7 +55,7 @@ function liveModel(){
   const hps=hpU.map(u=>{
     const boiler=defOf(u).glyph==='boiler';      // a boiler burns fuel instead of drawing electricity: rated output, efficiency at 30 °C return, no standby
     const h=boiler?{u,id:u.id,boiler,cap:Math.max(1,+lvRating(u,'bcap')||LV_DEF.bcap),eff:Math.min(1,Math.max(.5,(+lvRating(u,'beff')||LV_DEF.beff)/100)),sb:0,...route(u)}
-      :{u,id:u.id,boiler,cap:+lvRating(u,'cap')||LV_DEF.cap,eff:0,sb:Math.max(0,+lvRating(u,'sb')||0)/1000,...route(u)};
+      :{u,id:u.id,boiler,cap:+lvRating(u,'cap')||LV_DEF.cap,cop:Math.max(0,+lvRating(u,'cop')||0),eff:0,sb:Math.max(0,+lvRating(u,'sb')||0)/1000,...route(u)};
     h.ret=null; h.pumpIds=[];
     if(h.tank>=0){
       const r=route(u,new Set(h.pipes)); if(r.tank===h.tank) h.ret=r;          // a second, separate path = the return leg
@@ -116,20 +116,24 @@ function liveModel(){
       nPv:of('gen').length,nBat:of('batt').length,nLoad:of('load').length});
   });
   const power=!hps.length&&nets.length>0; if(power) why='';      // no heat pump but a powered network: the demo runs the electricity day alone
-  const sig=JSON.stringify([power,nets,hps.map(h=>[h.id,h.boiler,h.eff,h.cap,h.sb,h.tank,h.pipes,h.ret&&h.ret.pipes,h.pumpIds]),tanks.map(t=>[t.id,t.kwh,t.loss,t.chg,t.dis,t.gauge,t.hys,t.sensor]),taps.map(t=>[t.id,t.kind,t.tank,t.pipes]),pmU.map(u=>[u.id,lvRating(u,'pw'),lvRating(u,'sbp')])]);
+  const sig=JSON.stringify([power,nets,hps.map(h=>[h.id,h.boiler,h.eff,h.cap,h.cop,h.sb,h.tank,h.pipes,h.ret&&h.ret.pipes,h.pumpIds]),tanks.map(t=>[t.id,t.kwh,t.loss,t.chg,t.dis,t.gauge,t.hys,t.sensor]),taps.map(t=>[t.id,t.kind,t.tank,t.pipes]),pmU.map(u=>[u.id,lvRating(u,'pw'),lvRating(u,'sbp'),lvRating(u,'head'),lvRating(u,'eff')])]);
   /* each circulator pump: its electric power, and which heat pumps' circuits it belongs to (it runs while any of them runs) */
-  const pumpInfo=pmU.map(u=>({id:u.id,pw:Math.max(0,+lvRating(u,'pw')||0),sb:Math.max(0,+lvRating(u,'sbp')||0)/1000,ks:hps.map((h,k)=>h.pumpIds.includes(u.id)?k:-1).filter(k=>k>=0)}));
+  const pumpInfo=pmU.map(u=>{const ks=hps.map((h,k)=>h.pumpIds.includes(u.id)?k:-1).filter(k=>k>=0),head=Math.max(0,+lvRating(u,'head')||0);
+    /* a pump head turns the pump's power into hydraulic power: flow from its sources' rated output at a 5 K difference, divided by the pump efficiency */
+    const pw=head>0?9.81*head*ks.reduce((a,k)=>a+hps[k].cap,0)/(4186*5)/Math.min(1,Math.max(.1,(+lvRating(u,'eff')||60)/100)):Math.max(0,+lvRating(u,'pw')||0);
+    return {id:u.id,pw,sb:Math.max(0,+lvRating(u,'sbp')||0)/1000,ks};});
   return {hps,tanks,pumps:pmU,pumpInfo,taps,nets,power,hbus:S.units.some(u=>role(u)==='hbus'),ok:!why,why,sig};
 }
 
 /* ---------------- physics ---------------- */
+const LV_COP_REF=0.42*(35+5+273.15)/((35+5)-(7-6));   // the model's COP at 7 °C outdoor air and 35 °C water: what a rated COP is set against
 function lvOutdoor(h,C){return C.m+C.a*Math.cos(2*Math.PI*(h-15)/24)+0.8*Math.sin(h*1.3+1);}
 /* heat-pump output (kW) and COP at outdoor temperature Tout and tank-water temperature Tw */
-function lvHpPerf(Tout,Tw,capRated){
+function lvHpPerf(Tout,Tw,capRated,copRated){
   const Tc=Tw+5,Te=Tout-6;
   const cap=capRated*Math.min(1.25,Math.max(0.5,1+0.028*(Tout-7)))*Math.min(1.1,Math.max(0.7,1-0.008*(Tw-40)));
   const cop=Math.min(5,Math.max(1.3,0.42*(Tc+273.15)/Math.max(8,Tc-Te)));
-  return {cap,cop};
+  return {cap,cop:cop*(copRated>0?copRated/LV_COP_REF:1)};   // a rated COP scales the whole curve; blank keeps the model's own
 }
 /* boiler efficiency (share of the fuel's heat that reaches the water) at return-water temperature Tr: the rated value holds up to 30 °C,
    then it falls 0.3 points per K as less of the flue gas condenses */
@@ -163,7 +167,7 @@ function liveSim(M){
           if(s.on){s.onFor++; if(s.onFor>=8&&(ctrl>=P.sp-3*stage||t.T[0]>=P.sp+3||t.T[0]>=59)){s.on=false;s.offFor=0;s.defLeft=0;s.runAcc=0;}}
           else{s.offFor++; if(s.offFor>=3&&ctrl<P.sp-t.hys-4*stage){s.on=true;s.onFor=0;if(pass)hsStarts[k]++;}}
           if(s.on&&M.hps[k].boiler){ eff[k]=lvBoilerEff(t.Tw,M.hps[k].eff); qth[k]=M.hps[k].cap; pel[k]=0; if(pass)runMin++; }
-          else if(s.on){ const perf=lvHpPerf(Tout,t.Tw,M.hps[k].cap); let Q=perf.cap,Pe=Q/perf.cop; cop[k]=perf.cop;
+          else if(s.on){ const perf=lvHpPerf(Tout,t.Tw,M.hps[k].cap,M.hps[k].cop); let Q=perf.cap,Pe=Q/perf.cop; cop[k]=perf.cop;
             if(Tout<5){s.runAcc++; if(s.runAcc>=45){s.defLeft=4;s.runAcc=0;}}
             if(s.defLeft>0){s.defLeft--;def[k]=true;Q=0;Pe=0.22*M.hps[k].cap;}
             qth[k]=Q; pel[k]=Pe; if(pass)runMin++; } });

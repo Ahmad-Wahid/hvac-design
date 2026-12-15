@@ -18,11 +18,11 @@ class Api(unittest.TestCase):
         self.assertEqual(len(d["tr"]), 1440)
         r = d["tr"][700]
         self.assertEqual(sorted(r), sorted(["tout", "store", "tk", "qh", "tq", "hp", "tp", "pp", "pw", "sb", "q", "p",
-                                           "eel", "qc", "vt", "ed", "starts"]))
+                                           "eel", "qc", "vt", "ed", "starts", "fk", "fuel", "qb"]))
         self.assertEqual(len(r["tk"]), 1)
         self.assertEqual(len(r["tk"][0]), 12)
-        self.assertEqual(sorted(r["hp"][0]), sorted(["on", "def", "q", "p", "cop", "starts", "lim", "Tsup"]))
-        self.assertEqual(sorted(d["sum"]), sorted(["eel", "eelPump", "eelSb", "qc", "spf", "vol", "ed", "starts", "loss",
+        self.assertEqual(sorted(r["hp"][0]), sorted(["on", "def", "q", "p", "cop", "eff", "fuel", "starts", "lim", "Tsup"]))
+        self.assertEqual(sorted(d["sum"]), sorted(["eel", "eelPump", "eelSb", "fuel", "qb", "qc", "spf", "vol", "ed", "starts", "loss",
                                                   "limChg", "limDis", "runH", "minDel", "luke", "toutMin", "toutMax",
                                                   "topMin", "topMax"]))
         json.dumps(d, allow_nan=False)                        # valid JSON for the browser

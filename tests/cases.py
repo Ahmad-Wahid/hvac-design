@@ -13,6 +13,7 @@ def _p(a, b, n):
 
 
 HP, PUMP, TANK, TAP = "air-to-water-heat-pump", "circulator-pump", "hot-water-cylinder", "hot-water-tap"
+BOILER = "gas-oil-boiler"
 
 
 def with_units(base, set_=None, add_units=(), add_pipes=()):
@@ -25,6 +26,12 @@ def with_units(base, set_=None, add_units=(), add_pipes=()):
 
 
 S = starter()
+BOILER_ONLY = {
+    "name": "Boiler hot-water loop",
+    "units": [_u("boiler", BOILER, bcap=12, beff=98)] + [copy.deepcopy(u) for u in S["units"][1:]],
+    "pipes": [_p("boiler", "pump", 1)] + copy.deepcopy(S["pipes"][1:]),
+}
+BOTH = with_units(S, None, [_u("boiler", BOILER, bcap=12, beff=98), _u("pump2", PUMP)], [("boiler", "pump2"), ("pump2", "tank")])
 CASES = {
     "starter": {"drawing": S, "params": {}},
     "cold_sp50_dem15": {"drawing": S, "params": {"climate": "cold", "sp": 50, "dem": 1.5}},
@@ -47,5 +54,10 @@ CASES = {
                       "params": {"climate": "cold"}},
     "loose_hp": {"drawing": with_units(S, None, [_u("hpX", HP)]), "params": {}},
     "extra_draws": {"drawing": S, "params": {"extra": [{"tap": "t1", "s": 100, "d": 30}, {"tap": "t2", "s": 1430, "d": 25}]}},
+    "boiler_only": {"drawing": BOILER_ONLY, "params": {}},
+    "boiler_cold_sp60": {"drawing": with_units(BOILER_ONLY, {"boiler": {"bcap": 6, "beff": 92}}), "params": {"climate": "cold", "sp": 60}},
+    "boiler_charge_limited": {"drawing": with_units(BOILER_ONLY, {"tank": {"chg": 4}}), "params": {}},
+    "heat_pump_and_boiler": {"drawing": BOTH, "params": {"climate": "cold"}},
+    "boiler_loose": {"drawing": with_units(S, None, [_u("boilerX", BOILER)]), "params": {}},
     "two_taps_same_kind": {"drawing": with_units(S, None, [_u("t3", TAP, kind="shower")], [("tank", "t3")]), "params": {}},
 }

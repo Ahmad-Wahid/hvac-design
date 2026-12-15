@@ -3,7 +3,7 @@ const CAT_BLURB={G:'Heat source',W:'Circulation',S:'Storage',T:'Draw-off',P:'Ele
 
 /* The library groups parts by what they do in a system, thermal and electrical together: sources, storage, converters, distribution, loads.
    A new part goes into one of these groups by its glyph; it is listed under "Other" until it is added here. */
-const PALETTE_GROUPS=[['Sources',['ashp','pv','grid']],['Storage',['tank','bat']],['Converters',['inv','rect']],['Distribution',['pump','hbus','acbus','dcbus']],['Loads and draw-off',['dhw','load']]];
+const PALETTE_GROUPS=[['Sources',['ashp','boiler','pv','grid']],['Storage',['tank','bat']],['Converters',['inv','rect']],['Distribution',['pump','hbus','acbus','dcbus']],['Loads and draw-off',['dhw','load']]];
 function renderPalette(){
   const item=d=>`<div class="eqItem" draggable="true" data-eq="${d.id}" title="Click to place, or drag onto the canvas">${iconSVG(d)}<span class="nm">${esc(d.name)}</span></div>`;
   const listed=new Set(PALETTE_GROUPS.flatMap(g=>g[1])); let h='';
@@ -27,12 +27,13 @@ function initPalette(){
 const EMPTY_SEL='Select a unit or a pipe to edit it. Click a part in the library to drop it on the canvas.';
 /* ratings that the Live demo reads from a part */
 function ratingRows(u){
-  const g0=defOf(u).glyph,tick=['ashp','tank','pv','bat'].includes(g0)?`<label class="c" style="margin-top:6px"><input type="checkbox" data-r="plot" ${u.s&&u.s.plot===false?'':'checked'}> Show in the live charts</label>`:'';   // off = this part's line is left out of the live demo's plots
+  const g0=defOf(u).glyph,tick=['ashp','boiler','tank','pv','bat'].includes(g0)?`<label class="c" style="margin-top:6px"><input type="checkbox" data-r="plot" ${u.s&&u.s.plot===false?'':'checked'}> Show in the live charts</label>`:'';   // off = this part's line is left out of the live demo's plots
   return tick+ratingRows0(u);
 }
 function ratingRows0(u){
   const g=defOf(u).glyph,v=k=>lvRating(u,k),n=(k,lab,unit,min,max,step)=>`<div class="fieldrow">${lab} <input type="number" data-r="${k}" min="${min}" max="${max}" step="${step}" value="${v(k)}" style="width:70px"> ${unit}</div>`;
   if(g==='ashp') return `<div class="small muted" style="margin-top:6px">Live demo rating</div>`+n('cap','Heating output at 7 °C','kW',1.5,20,0.5)+n('sb','Standby power','W',0,500,1);
+  if(g==='boiler') return `<div class="small muted" style="margin-top:6px">Live demo rating</div>`+n('bcap','Rated output','kW',3,60,0.5)+n('beff','Efficiency, return water 30 °C or colder','%',80,100,0.5)+`<div class="small muted" style="margin:-2px 0 4px">Efficiency falls about 0.3 points per K as the return water gets hotter (condensing is lost above ~55 °C).</div>`;
   if(g==='pump') return `<div class="small muted" style="margin-top:6px">Live demo rating</div>`+n('pw','Electric power','kW',0,1,0.01)+n('sbp','Standby power','W',0,100,0.5);
   if(g==='tank'){ const kwh=+v('kwh'),l=Math.round(kwh/(LV_CPW*LV_NOM_DT));
     return `<div class="small muted" style="margin-top:6px">Live demo rating · storage</div>`+n('kwh','Capacity','kWh',1,500,0.5)+`<div class="small muted" style="margin:-2px 0 4px">≈ ${l} L of water (55 °C store, 8 °C mains)</div>`+

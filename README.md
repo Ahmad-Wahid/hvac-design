@@ -23,6 +23,8 @@ and charts and KPI tiles per part sit underneath. At 24:00 the run ends with a s
 
 - Click two nozzles to connect; right-angle routing, crossing hops, undo/redo, autosave.
 - Save and open: the Save and Open buttons in the top bar (or <kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>O</kbd>, or drop a file on the page) write and read a `.json` drawing with readable names (`storage_capacity_kwh`, `standing_loss_kwh_per_24h`, `medium: "water"`). Files from before this format (short keys such as `kwh`) still open. On a phone they sit in the **Starter system** menu. Opening is one undo step, and anything the app does not know is skipped and counted. `examples/` has files to try.
+- Ratings in Inspect: rated capacity, COP, pump head and efficiency, fan air state, coil leaving air and water ΔT. Leave a field empty for its default.
+- Results (rail button): a steady-state calculation from the ratings and the outdoor air. It gives coil loads, water flow, pump shaft power and plant power (load ÷ COP), shows them under Computed in Inspect, and downloads as CSV.
 - Parts and Inspect panels can be hidden (top bar / rail buttons, or `\`) to see the whole schematic.
 - Responsive: desktop, tablet and phone (portrait and landscape). Below 900 px the Parts and Inspect panels become drawers over the canvas; on phones the tools move to a bottom bar, popups become sheets and the live dock stacks its charts above the tiles (fold it with the arrow). Touch: pinch to zoom, drag to pan, tap two nozzles to connect, long-press a part for its menu.
 

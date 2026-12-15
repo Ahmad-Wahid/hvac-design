@@ -34,7 +34,7 @@ const lvRating=(u,k)=>{const v=u.s&&u.s[k];
 
 /* ---------------- model: read the drawing ---------------- */
 function liveModel(){
-  const role=u=>LV_ROLE[defOf(u).glyph];
+  const role=u=>{const d=defOf(u);return d.nosim?undefined:LV_ROLE[d.glyph];};
   const pick=r=>S.units.filter(u=>role(u)===r);
   const hpU=pick('src'),tkU=pick('store'),pmU=pick('mover'),tpU=pick('sink');
   const adj={}; S.units.forEach(u=>adj[u.id]=[]);

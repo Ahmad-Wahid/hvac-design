@@ -68,7 +68,7 @@ function init(){
   $('#btnTpl').onclick=e=>togglePop('tplPanel',e.currentTarget,fillTemplates);
   $('#btnSet').onclick=e=>togglePop('setPanel',e.currentTarget,fillOptions);
   $('#btnFit').onclick=fitView2D;
-  $('#btnAir').onclick=openAirChart;$('#btnHelp').onclick=openHelp;$('#btnAbout').onclick=openAbout;
+  $('#btnAir').onclick=openAirChart;$('#btnCalc').onclick=openCalc;$('#btnHelp').onclick=openHelp;$('#btnAbout').onclick=openAbout;
   document.addEventListener('pointerdown',e=>{if(!e.target.closest('.pop')&&!e.target.closest('#btnTpl,#btnSet'))closePops();});
   // parts drawer, project name
   $('#btnParts').onclick=()=>setPanel('left',!panelShown('left'));

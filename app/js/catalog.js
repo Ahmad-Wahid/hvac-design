@@ -3,10 +3,14 @@
 const FLUIDS = {
   w:{name:'Hot water',color:'#e8452c',dash:'',bw:''},
   p:{name:'AC electricity',color:'#2563eb',dash:'5 3',bw:''},
-  d:{name:'DC electricity',color:'#d9480f',dash:'2 3',bw:''}
+  d:{name:'DC electricity',color:'#d9480f',dash:'2 3',bw:''},
+  c:{name:'Chilled water',color:'#119fd6',dash:'',bw:''},
+  y:{name:'Glycol / brine',color:'#7d52d8',dash:'7 2.5 1.5 2.5',bw:'7 2.5 1.5 2.5'},
+  a:{name:'Air',color:'#6f7f94',dash:'',bw:''},
+  r:{name:'Refrigerant',color:'#d1349a',dash:'4.5 2.5',bw:'4.5 2.5'}
 };
-const CATS = {G:'Heat source',W:'Circulation',S:'Storage',T:'Draw-off',P:'Electricity'};
-const CAT_FLUID = {G:'w',W:'w',S:'w',T:'w',P:'p'};
+const CATS = {G:'Heat source',W:'Circulation',S:'Storage',T:'Draw-off',P:'Electricity',A:'Air handling',C:'Sensing and control'};
+const CAT_FLUID = {G:'w',W:'w',S:'w',T:'w',P:'p',A:'a',C:'w'};
 const K = '#1b2635';
 const sw = 1.35;
 const _P=(d,x='')=>`<path d="${d}" fill="none" stroke="${K}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
@@ -77,13 +81,17 @@ function parsePorts(spec,defFluid){
     const side=m[1]; cnt[side]++; const fl=m[3]||defFluid; return {id:m[4]||(side+cnt[side]),side,pos:+m[2]/100,fluid:fl,dir:m[5]||(fl==='p'||fl==='d'?'bi':(side==='L'||side==='T')?'in':'out')};   // an electric nozzle with no stated direction can carry power either way
   }).filter(Boolean);
 }
-EQ_RAW.forEach(r=>{
+function eqDef(r){
   const [name,cat,gl,code,o]=[r[0],r[1],r[2],r[3]||'',r[4]||{}]; const g=GL[gl]||GL.box;
   const f=o.f||g.f||CAT_FLUID[cat];
   const ports=parsePorts(o.p||g.ports||'L50,R50',f);
   const def={id:slug(name),name,cat,glyph:gl,code,w:o.w||g.w,h:o.h||g.h,d:o.d||g.d,ports,fluid:f};
-  EQ.push(def); EQ_BY_ID[def.id]=def; EQ_BY_NAME[name]=def;
-});
+  if(o.grp) def.grp=o.grp;
+  EQ.push(def); EQ_BY_ID[def.id]=def; EQ_BY_NAME[name]=def; return def;
+}
+EQ_RAW.forEach(eqDef);
+/* A part family (js/parts/*.js) adds its parts here. They are placed, wired and rated like any part, but the live demo leaves them out (nosim). */
+function addParts(rows){ rows.forEach(r=>{ if(!EQ_BY_NAME[r[0]]) eqDef(r).nosim=true; }); }
 
 const PAD=9;
 function innerRect(def,w,h){

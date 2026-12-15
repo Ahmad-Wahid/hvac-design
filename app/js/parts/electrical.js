@@ -9,3 +9,9 @@ addParts([
 ['Electricity meter','P','emeter','',{p:'L50:p=in,R50:p=out',w:44,h:44,grp:'Distribution'}],
 ['Sun-tracking PV frame','P','pv','',{p:'L72:d=dc_neg,R72:d=dc_pos',w:86,h:56,grp:'Sources'}]
 ]);
+
+
+/* Starter: uses this family only */
+addStarter({name:'Rooftop PV, battery and EV post',desc:'Solar array and battery behind one inverter, feeding a switchboard with loads, an EV post and the grid',
+ u:[['pv','Solar PV array',0,0],['reg','Solar charge regulator',1,0],['bat','Battery',2,0],['inv','Inverter (DC to AC)',3,0],['sb','Switchboard',4,0],['ld','Building load',5,-0.6],['ev','EV charging post',5,0.3],['gr','Grid connection',5,1.2]],
+ p:[['pv','reg','d'],['reg','bat','d'],['bat','inv','d'],['inv','sb','p'],['sb','ld','p'],['sb','ev','p'],['sb','gr','p']]});

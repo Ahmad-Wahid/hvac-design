@@ -15,3 +15,5 @@ const TPL = [
   ['home','Building load',4.5,0.5,'House',{s:{use:9,sell:'bat'}}],['grid','Grid connection',6,0.5,null,{s:{gimp:10,gexp:3}}]],
  p:[['pv.out','dc.b1','d'],['dc.b2','inv.in','d'],['inv.out','home.in1','p'],['bat.bus3','dc.b5','d'],['rect.out','dc.b6','d'],['home.in3','rect.in','p'],['home.out2','grid.bus','p']]}
 ];
+/* starters from the part families: only those whose parts are all in the library */
+TPL.push(...MORE_TPL.filter(t=>t.u.every(r=>EQ_BY_NAME[r[1]])));

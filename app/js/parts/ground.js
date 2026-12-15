@@ -8,3 +8,9 @@ addParts([
 ['Sea outfall diffuser','G','intake','',{p:'L50:w=in>in',w:50,h:36,grp:'Sources'}],
 ['Earth-to-air duct','A','ground','',{p:'L50:a=in>in,R50:a=out>out',w:100,h:40,grp:'Sources'}]
 ]);
+
+
+/* Starter: needs the ground, heat pump, storage and emitter families */
+addStarter({name:'Borehole heating loop',desc:'Ground loop, brine circulator, heat pump, buffer vessel and two wall radiators',
+ u:[['bh','Borehole ground loop',0,0],['p1','Circulator pump',1,0,'Brine pump'],['hp','Water-loop heat pump',2,0],['p2','Circulator pump',3,0,'Heating pump'],['buf','Buffer vessel',4,0],['r1','Wall radiator',5,-0.4],['r2','Wall radiator',5,0.6]],
+ p:[['bh','p1','y'],['p1','hp','y'],['hp','p2'],['p2','buf'],['buf','r1'],['buf','r2']]});

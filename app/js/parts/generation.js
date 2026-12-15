@@ -8,3 +8,12 @@ addParts([
 ['Water electrolyser','P','elz','',{p:'L50:d=dc,R50:w=h2>out',w:56,h:56,grp:'Converters'}],
 ['Hydrogen vessel','S','h2','',{p:'L50:w=in>in,R50:w=out>out',w:70,h:48,grp:'Storage'}]
 ]);
+
+
+/* Starters: need this family and the electrical family */
+addStarter({name:'Micro-CHP with thermal store',desc:'Cogeneration engine serving a switchboard and a hot-water cylinder with a tap',
+ u:[['chp','Cogeneration engine (CHP)',0,0],['pm','Circulator pump',1,0],['st','Hot-water cylinder',2,0],['tp','Hot-water tap',3,0],['sb','Switchboard',1,1.6],['ld','Building load',2.4,1.6]],
+ p:[['chp','pm','w'],['pm','st'],['st','tp'],['chp','sb','p'],['sb','ld','p']]});
+addStarter({name:'Solar-to-hydrogen island',desc:'PV and battery on a DC bus behind an inverter; surplus runs an electrolyser into a vessel; a fuel-cell stack returns power overnight',
+ u:[['pv','Solar PV array',0,0],['dcb','DC bus',1,0.6],['inv','Inverter (DC to AC)',2,0],['sb','Switchboard',3,0],['bt','Battery',1,1.6],['el','Water electrolyser',2,1.6],['hv','Hydrogen vessel',3,1.6],['fc','Fuel-cell stack',4,1.6],['ld','Building load',4,0],['ld2','Building load',5,1.6,'Night load']],
+ p:[['pv','dcb','d'],['bt','dcb','d'],['el','dcb','d'],['dcb','inv','d'],['inv','sb','p'],['sb','ld','p'],['el','hv','w'],['hv','fc','w'],['fc','ld2','p']]});

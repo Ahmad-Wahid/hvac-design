@@ -1,4 +1,4 @@
-/* Valves and tees: parts in the library. They can be placed, wired and rated; the live demo does not simulate them yet. */
+/* Valves and tees: parts in the library. They can be placed, wired and rated; the live demo runs the parts listed in simParts at the end. */
 addParts([
 ['Ball valve','W','valve','',{p:'L50:w=in>in,R50:w=out>out',w:30,h:24,grp:'Distribution'}],
 ['Butterfly valve','W','valve','',{p:'L50:w=in>in,R50:w=out>out',w:30,h:24,grp:'Distribution'}],
@@ -14,3 +14,18 @@ addParts([
 ['Pressure-reducing regulator','W','valve','',{p:'L50:w=in>in,R50:w=out>out',w:30,h:24,grp:'Distribution'}],
 ['Y-strainer','W','strainer','',{p:'L50:w=in>in,R50:w=out>out',w:30,h:24,grp:'Distribution'}]
 ]);
+
+/* How the live demo runs these parts: role, kind and default ratings */
+simParts({
+  'Ball valve':{r:'pass'},
+  'Butterfly valve':{r:'pass'},
+  'Isolation valve':{r:'pass'},
+  'Flow-balancing valve':{r:'pass'},
+  'Modulating two-port valve':{r:'pass'},
+  'Three-port valve':{r:'pass'},
+  'Diverting tee':{r:'pass'},
+  'Mixing tee':{r:'pass'},
+  'Non-return valve':{r:'pass'},
+  'Pressure relief valve':{r:'pass'},
+  'Pressure-reducing regulator':{r:'pass'},
+  'Y-strainer':{r:'pass'}});

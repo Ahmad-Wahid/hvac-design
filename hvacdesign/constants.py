@@ -11,10 +11,16 @@ from __future__ import annotations
 #   sb / sbp  standby power of a heat pump / a circulator pump, W
 #   bcap  boiler rated output, kW
 #   beff  boiler efficiency at 30 C return water, %
+#   ctl   storage heating control when a heat pump and a boiler share it: 'backup', 'cost' or 'temp'
+#   swt   outdoor changeover temperature of the 'temp' strategy, C
+#   pbuy / pcheap / chfrom / chto  grid buy price, cheaper price, and the hours it applies (a heat pump's electricity price)
+#   gasp  gas grid price per kWh
+#   gasco2  gas grid CO2 emission, kg per kWh
 #   pw    circulator pump electric power while running, kW
 #   kind  tap kind: 'basin' or 'shower'
 DEFAULTS = {"cap": 3.5, "kwh": 16.4, "loss": 1.6, "chg": 0, "dis": 0, "hys": 7, "sensor": 30,
-            "sb": 10, "sbp": 1, "kind": "basin", "pw": 0.05, "bcap": 12, "beff": 98}
+            "sb": 10, "sbp": 1, "kind": "basin", "pw": 0.05, "bcap": 12, "beff": 98, "gasp": 0.10, "gasco2": 0.20,
+            "ctl": "backup", "swt": 0, "pbuy": 0.30, "pcheap": 0.12, "chfrom": 23, "chto": 7}
 
 CPW = 4.186 / 3600     # kWh per litre per K
 NOM_DT = 47            # nominal storage swing, K
@@ -42,6 +48,8 @@ DRAWS = [(400, 6, 1), (415, 6, 1), (435, 2, 0), (450, 3, 0), (730, 5, 0), (780, 
 # unit type (as saved by the editor) -> role in the simulation
 ROLES = {
     "air-to-water-heat-pump": "src", "ashp": "src", "gas-oil-boiler": "src", "boiler": "src",
+    "gas-grid-connection": "gasgrid", "gasgrid": "gasgrid",
+    "grid-connection": "grid", "grid": "grid",
     "hot-water-cylinder": "store", "tank": "store",
     "circulator-pump": "mover", "pump": "mover",
     "hot-water-tap": "sink", "dhw": "sink",

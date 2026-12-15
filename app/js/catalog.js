@@ -91,6 +91,8 @@ function eqDef(r){
 }
 EQ_RAW.forEach(eqDef);
 /* A part family (js/parts/*.js) adds its parts here. They are placed, wired and rated like any part, but the live demo leaves them out (nosim). */
+/* A part family may also add starter systems. They are listed once every part they use is in the library. */
+const MORE_TPL=[]; function addStarter(t){ MORE_TPL.push(t); }
 function addParts(rows){ rows.forEach(r=>{ if(!EQ_BY_NAME[r[0]]) eqDef(r).nosim=true; }); }
 
 const PAD=9;

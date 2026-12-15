@@ -130,7 +130,7 @@ function pickPort(u,other,asSource,fl){
   return best;
 }
 function loadTemplate(t){
-  S=blank(); S.name=t.name;
+  S=blank(); S.name=t.name; if(t.psy) S.psy.on=true;   // a starter about the air side turns the Results calculation on
   t.u.forEach(r=>{
     const [id,type,gx,gy,name,o]=r; const d=EQ_BY_NAME[type]; if(!d) return;
     const op=o||{}; const x=t.xy?gx:80+gx*150, y=t.xy?gy:90+gy*115;

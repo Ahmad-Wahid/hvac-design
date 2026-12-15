@@ -1,4 +1,4 @@
-/* Heat exchangers: parts in the library. They can be placed, wired and rated; the live demo does not simulate them yet. */
+/* Heat exchangers: parts in the library. They can be placed, wired and rated; the live demo runs the parts listed in simParts at the end. */
 addParts([
 ['Heat exchanger (generic)','W','hx','',{p:'L25:y=pri_in>in,L75:y=pri_out>in,R25:w=sec_out>out,R75:w=sec_in>out',w:56,h:64,grp:'Converters'}],
 ['Shell-and-tube exchanger','W','hx','',{p:'L25:y=pri_in>in,L75:y=pri_out>in,R25:w=sec_out>out,R75:w=sec_in>out',w:56,h:64,grp:'Converters'}],
@@ -15,3 +15,14 @@ addParts([
 addStarter({name:'Heat-network substation',desc:'Interface unit on a district heat network feeding a cylinder and radiators',
  u:[['hn','Heat-network interface unit',0,0],['pm','Circulator pump',1,0],['st','Hot-water cylinder',2,0],['r1','Wall radiator',3,-0.4],['r2','Wall radiator',3,0.6]],
  p:[['hn','pm'],['pm','st'],['st','r1'],['st','r2']]});
+
+/* How the live demo runs these parts: role, kind and default ratings */
+simParts({
+  'Heat exchanger (generic)':{r:'pass'},
+  'Shell-and-tube exchanger':{r:'pass'},
+  'Brazed plate exchanger':{r:'pass'},
+  'Spiral-plate exchanger':{r:'pass'},
+  'Tube-in-tube exchanger':{r:'pass'},
+  'Immersed plate exchanger':{r:'pass'},
+  'Greywater heat recovery':{r:'pass'},
+  'Heat-network interface unit':{r:'src',k:'dh',d:{bcap:10,beff:97}}});

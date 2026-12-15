@@ -19,6 +19,14 @@ The demo simulates whatever is drawn, every part taking part, minute by minute o
 pause or drag the chart to scrub. Arrows on pipes, wires and nozzles follow the actual flow, every wire shows its power,
 and charts and KPI tiles per part sit underneath. At 24:00 the run ends with a summary. Calm mode (Options) freezes all motion.
 
+Beyond heat pumps, boilers, cylinders, taps and the PV side, the demo runs the part families too. Each family file says how
+its parts run (`simParts`): heat sources (boilers, water and ground-source heat pumps, heat-network supply, CHP, solar
+collectors), stores, radiators and other emitters, pumps, valves and exchangers on the water side; wind, generators, fuel
+cells, electrolysers and EV posts on the electricity side. Chillers, their cooling loads and their dry coolers or towers,
+and air systems (fans, recovery units, earth ducts, coils, duct heaters) run in their own day (`app/js/live-cool.js`).
+Each of these parts gets a pill on the drawing with what it does that minute. Drawings with family parts always use the
+browser engine.
+
 ## The editor
 
 - Click two nozzles to connect; right-angle routing, crossing hops, undo/redo, autosave.

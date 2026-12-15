@@ -81,7 +81,7 @@ def to_browser(res) -> dict:
             "eel": _r(r["elec_kwh"], 6), "fuel": _r(r["fuel_kwh"], 6), "qb": _r(r["boiler_heat_kwh"], 6), "qc": _r(r["heat_kwh"], 6), "vt": _r(r["tap_l"], 4),
             "ed": _r(r["tap_kwh"], 6), "starts": r["starts"]})
     s = res.summary
-    summary = {"eel": s.electricity_kwh, "eelPump": s.pumps_kwh, "eelSb": s.standby_kwh, "fuel": s.fuel_kwh, "qb": s.boiler_heat_kwh, "qc": s.heat_kwh, "spf": s.spf,
+    summary = {"eel": s.electricity_kwh, "eelPump": s.pumps_kwh, "eelSb": s.standby_kwh, "fuel": s.fuel_kwh, "qb": s.boiler_heat_kwh, "gasKwh": s.gas_kwh, "gasCost": s.gas_cost, "gasCo2": s.gas_co2_kg, "qc": s.heat_kwh, "spf": s.spf,
                "vol": s.tap_water_l, "ed": s.tap_heat_kwh, "starts": s.starts, "loss": s.standing_loss_kwh,
                "limChg": s.charge_limited_min, "limDis": s.discharge_limited_tap_min, "runH": s.running_hours,
                "minDel": s.min_delivery_c, "luke": s.lukewarm_tap_min, "toutMin": s.outdoor_min_c,

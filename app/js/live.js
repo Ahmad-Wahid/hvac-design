@@ -34,7 +34,9 @@ const lvRating=(u,k)=>{const v=u.s&&u.s[k];
 
 /* ---------------- model: read the drawing ---------------- */
 function liveModel(){
-  const role=u=>{const d=defOf(u);return d.nosim?undefined:LV_ROLE[d.glyph];};
+  /* a part the demo does not simulate passes electricity through like a bus when all its electric nozzles are one kind (a switchboard, a meter, a charge regulator); otherwise it is left out */
+  const busOf=d=>{const f=new Set(d.ports.filter(p=>p.fluid==='p'||p.fluid==='d').map(p=>p.fluid));return f.size===1?(f.has('d')?'dcbus':'acbus'):undefined;};
+  const role=u=>{const d=defOf(u);return d.nosim?busOf(d):LV_ROLE[d.glyph];};
   const pick=r=>S.units.filter(u=>role(u)===r);
   const hpU=pick('src'),tkU=pick('store'),pmU=pick('mover'),tpU=pick('sink');
   const adj={}; S.units.forEach(u=>adj[u.id]=[]);
@@ -75,7 +77,7 @@ function liveModel(){
      circulator pumps. Every wired group is one network; a network that has a source (PV, battery or grid) gets its own day in livePv(). */
   const num2=(u,k)=>{const v=+lvRating(u,k);return Math.max(0,Number.isFinite(v)?v:LV_DEF[k]);};
   const sumR=(us,k)=>us.reduce((a,u)=>a+num2(u,k),0);
-  const eadj={}; S.pipes.forEach(p=>{if(!lvElec(p)||!adj[p.a.u]||!adj[p.b.u])return;(eadj[p.a.u]=eadj[p.a.u]||[]).push(p.b.u);(eadj[p.b.u]=eadj[p.b.u]||[]).push(p.a.u);});
+  const eadj={}; S.pipes.forEach(p=>{if(!lvElec(p)||!adj[p.a.u]||!adj[p.b.u]||!role(unit(p.a.u))||!role(unit(p.b.u)))return;(eadj[p.a.u]=eadj[p.a.u]||[]).push(p.b.u);(eadj[p.b.u]=eadj[p.b.u]||[]).push(p.a.u);});
   const nets=[],eseen=new Set(),src=u=>['gen','batt','grid'].includes(role(u));
   S.units.forEach(u0=>{
     if(eseen.has(u0.id)||(!eadj[u0.id]&&!src(u0))) return;

@@ -1,4 +1,4 @@
-/* Air handling: units, fans, ducts and coils: parts in the library. They can be placed, wired and rated; the live demo does not simulate them yet. */
+/* Air handling: units, fans, ducts and coils: parts in the library. They can be placed, wired and rated; the live demo runs the parts listed in simParts at the end. */
 addParts([
 ['Air handler (AHU)','A','ahu','AHU',{p:'L50:a=in>in,R50:a=out>out,T12:c=w_in>in,B88:c=w_out>out',w:110,h:56,grp:'Distribution'}],
 ['Packaged rooftop unit','A','ahu','RTU',{p:'L50:a=in>in,R50:a=out>out,T12:c=w_in>in,B88:c=w_out>out',w:110,h:56,grp:'Distribution'}],
@@ -24,5 +24,24 @@ addParts([
 
 /* Starter: needs the air handling, chiller, storage and emitter families. It turns the Results calculation on. */
 addStarter({name:'Dehumidifying air handler',desc:'Fresh air, chilled coil, electric reheat, fan and occupied space, with the coil load in Results',psy:true,
- u:[['fa','Fresh-air intake',0,0],['cc','Chilled-water coil',1,0],['rh','Electric duct heater',2,0,'Reheater'],['fan','Air fan',3,0],['sp','Occupied space',4,0],['ch','Water chiller',1,1.5],['bf','Buffer vessel',2.3,1.5,'Chilled buffer']],
- p:[['fa','cc','a'],['cc','rh','a'],['rh','fan','a'],['fan','sp','a'],['ch','cc','c'],['bf','ch','c']]});
+ u:[['fa','Fresh-air intake',0,0],['cc','Chilled-water coil',1,0],['rh','Electric duct heater',2,0,'Reheater',{s:{cap:6}}],['fan','Air fan',3,0],['sp','Occupied space',4,0],['ch','Water chiller',1,1.5,'Water chiller',{s:{cap:45}}],['bf','Buffer vessel',2.3,1.5,'Chilled buffer']],
+ p:[['fa','cc','a'],['cc','rh','a'],['rh','fan','a'],['fan','sp','a'],['ch.chw_out','bf','c'],['bf','cc.w_in','c'],['cc.w_out','ch.chw_in','c']]});
+
+/* How the live demo runs these parts: role, kind and default ratings */
+simParts({
+  'Hot-water coil':{r:'emit',k:'coil',d:{cap:5}},
+  'Generic air coil':{r:'emit',k:'coil',cool:1,d:{cap:5}},
+  'Air handler (AHU)':{r:'coil',k:'ahu',d:{cap:15}},
+  'Packaged rooftop unit':{r:'coil',k:'ahu',d:{cap:15}},
+  'Chilled-water coil':{r:'coil',k:'coil',d:{cap:10}},
+  'Process-water coil':{r:'coil',k:'coil',d:{cap:10}},
+  'Air fan':{r:'fan'},
+  'Air damper':{r:'apass'},
+  'Air filter':{r:'apass'},
+  'Air mixing box':{r:'apass'},
+  'Variable-air-volume box':{r:'apass'},
+  'Duct attenuator':{r:'apass'},
+  'Ceiling air diffuser':{r:'apass'},
+  'Extract grille':{r:'apass'},
+  'Fresh-air intake':{r:'apass'},
+  'Electric duct heater':{r:'aheat',k:'elec',d:{cap:3}}});

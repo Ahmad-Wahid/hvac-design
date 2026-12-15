@@ -20,3 +20,9 @@ addParts([
 ['Glycol run-around coil','A','coil','GL',{p:'L50:a=air_in>in,R50:a=air_out>out,T22:y=w_in>in,B78:y=w_out>out',w:62,h:68,grp:'Converters'}],
 ['Generic air coil','A','coil','C',{p:'L50:a=air_in>in,R50:a=air_out>out,T22:w=w_in>in,B78:w=w_out>out',w:62,h:68,grp:'Converters'}]
 ]);
+
+
+/* Starter: needs the air handling, chiller, storage and emitter families. It turns the Results calculation on. */
+addStarter({name:'Dehumidifying air handler',desc:'Fresh air, chilled coil, electric reheat, fan and occupied space, with the coil load in Results',psy:true,
+ u:[['fa','Fresh-air intake',0,0],['cc','Chilled-water coil',1,0],['rh','Electric duct heater',2,0,'Reheater'],['fan','Air fan',3,0],['sp','Occupied space',4,0],['ch','Water chiller',1,1.5],['bf','Buffer vessel',2.3,1.5,'Chilled buffer']],
+ p:[['fa','cc','a'],['cc','rh','a'],['rh','fan','a'],['fan','sp','a'],['ch','cc','c'],['bf','ch','c']]});

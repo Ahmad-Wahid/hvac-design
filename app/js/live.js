@@ -9,10 +9,10 @@
             loss = standing loss kWh per 24 h at 55 °C store / 18 °C room; chg, dis = maximum charge / discharge power in kW (0 = no limit);
             hys = control hysteresis in K (heat pumps start this far below the set-point); sensor = control sensor height in % of the cylinder.
    Standby electricity (always drawn while not running): heat pump sb in W, circulator pump sbp in W. */
-const LV_DEF={cap:3.5,kwh:16.4,loss:1.6,chg:0,dis:0,hys:7,sensor:30,sb:10,sbp:1,kind:'basin',pw:0.05,kwp:4,use:9,bkwh:5,bkwc:2.5,bkwd:3.5,bmin:10,bmax:100,bini:50,cpw:5,ceff:97,gimp:10,gexp:3,sell:'bat',pbuy:0.30,psell:0.08,pcheap:0.12,chfrom:23,chto:7,gprice:0.15};
+const LV_DEF={bcap:12,beff:98,cap:3.5,kwh:16.4,loss:1.6,chg:0,dis:0,hys:7,sensor:30,sb:10,sbp:1,kind:'basin',pw:0.05,kwp:4,use:9,bkwh:5,bkwc:2.5,bkwd:3.5,bmin:10,bmax:100,bini:50,cpw:5,ceff:97,gimp:10,gexp:3,sell:'bat',pbuy:0.30,psell:0.08,pcheap:0.12,chfrom:23,chto:7,gprice:0.15};
 const LV_CPW=4.186/3600, LV_NOM_DT=47, LV_LOSS_DT=37;     // kWh per litre per K; nominal swing; 55 °C store vs 18 °C room
 const LIVE={on:false,playing:false,t:0,spd:24,skip:true,params:{climate:'winter',sp:55,dem:1,hys:7},extra:[],tr:null,sum:null,model:null,sig:'',ref:null,raf:0,last:0,N:12,summaryShown:false};
-const LV_ROLE={ashp:'src',tank:'store',pump:'mover',dhw:'sink',pv:'gen',bat:'batt',grid:'grid',load:'load',inv:'inv',rect:'rect',dcbus:'dcbus',acbus:'acbus',hbus:'hbus'};   // glyph -> role in the simulation
+const LV_ROLE={ashp:'src',boiler:'src',tank:'store',pump:'mover',dhw:'sink',pv:'gen',bat:'batt',grid:'grid',load:'load',inv:'inv',rect:'rect',dcbus:'dcbus',acbus:'acbus',hbus:'hbus'};   // glyph -> role in the simulation
 const LV_CLIMATES={
   cold:{n:'Cold winter −4 °C',m:-4,a:4,tm:6},
   winter:{n:'Winter 3 °C',m:3,a:4.5,tm:8},
@@ -53,7 +53,9 @@ function liveModel(){
   /* everything reachable from a unit through circulator pumps only */
   const flood=id0=>{const seen=new Set([id0]),q=[id0];while(q.length){const id=q.shift();if(id!==id0&&!['mover','hbus'].includes(role(unit(id))))continue;adj[id].forEach(e=>{if(!seen.has(e.to)){seen.add(e.to);q.push(e.to);}});}return seen;};
   const hps=hpU.map(u=>{
-    const h={u,id:u.id,cap:+lvRating(u,'cap')||LV_DEF.cap,sb:Math.max(0,+lvRating(u,'sb')||0)/1000,...route(u)};
+    const boiler=defOf(u).glyph==='boiler';      // a boiler burns fuel instead of drawing electricity: rated output, efficiency at 30 °C return, no standby
+    const h=boiler?{u,id:u.id,boiler,cap:Math.max(1,+lvRating(u,'bcap')||LV_DEF.bcap),eff:Math.min(1,Math.max(.5,(+lvRating(u,'beff')||LV_DEF.beff)/100)),sb:0,...route(u)}
+      :{u,id:u.id,boiler,cap:+lvRating(u,'cap')||LV_DEF.cap,eff:0,sb:Math.max(0,+lvRating(u,'sb')||0)/1000,...route(u)};
     h.ret=null; h.pumpIds=[];
     if(h.tank>=0){
       const r=route(u,new Set(h.pipes)); if(r.tank===h.tank) h.ret=r;          // a second, separate path = the return leg
@@ -67,8 +69,8 @@ function liveModel(){
   const taps=tpU.map(u=>{const kind=lvRating(u,'kind'),rank=kc[kind]||0;kc[kind]=rank+1;return {u,id:u.id,kind,rank,...route(u)};});
   const seen={}; hps.forEach(h=>{h.stage=seen[h.tank]||0;seen[h.tank]=h.stage+1;});   // lead / lag order on a shared cylinder
   let why='';
-  if(!hps.length) why='add an air-to-water heat pump (or wire up solar PV, a battery or a grid connection)'; else if(!tanks.length) why='add a hot-water cylinder';
-  else if(!hps.some(h=>h.tank>=0)) why='pipe a heat pump to a cylinder, directly or through a circulator pump';
+  if(!hps.length) why='add an air-to-water heat pump or a boiler (or wire up solar PV, a battery or a grid connection)'; else if(!tanks.length) why='add a hot-water cylinder';
+  else if(!hps.some(h=>h.tank>=0)) why='pipe a heat pump or boiler to a cylinder, directly or through a circulator pump';
   /* Electricity. Wires (pipes of fluid 'p') join PV arrays, batteries, grid connections, building loads and the power inlets of heat pumps and
      circulator pumps. Every wired group is one network; a network that has a source (PV, battery or grid) gets its own day in livePv(). */
   const num2=(u,k)=>{const v=+lvRating(u,k);return Math.max(0,Number.isFinite(v)?v:LV_DEF[k]);};
@@ -114,7 +116,7 @@ function liveModel(){
       nPv:of('gen').length,nBat:of('batt').length,nLoad:of('load').length});
   });
   const power=!hps.length&&nets.length>0; if(power) why='';      // no heat pump but a powered network: the demo runs the electricity day alone
-  const sig=JSON.stringify([power,nets,hps.map(h=>[h.id,h.cap,h.sb,h.tank,h.pipes,h.ret&&h.ret.pipes,h.pumpIds]),tanks.map(t=>[t.id,t.kwh,t.loss,t.chg,t.dis,t.gauge,t.hys,t.sensor]),taps.map(t=>[t.id,t.kind,t.tank,t.pipes]),pmU.map(u=>[u.id,lvRating(u,'pw'),lvRating(u,'sbp')])]);
+  const sig=JSON.stringify([power,nets,hps.map(h=>[h.id,h.boiler,h.eff,h.cap,h.sb,h.tank,h.pipes,h.ret&&h.ret.pipes,h.pumpIds]),tanks.map(t=>[t.id,t.kwh,t.loss,t.chg,t.dis,t.gauge,t.hys,t.sensor]),taps.map(t=>[t.id,t.kind,t.tank,t.pipes]),pmU.map(u=>[u.id,lvRating(u,'pw'),lvRating(u,'sbp')])]);
   /* each circulator pump: its electric power, and which heat pumps' circuits it belongs to (it runs while any of them runs) */
   const pumpInfo=pmU.map(u=>({id:u.id,pw:Math.max(0,+lvRating(u,'pw')||0),sb:Math.max(0,+lvRating(u,'sbp')||0)/1000,ks:hps.map((h,k)=>h.pumpIds.includes(u.id)?k:-1).filter(k=>k>=0)}));
   return {hps,tanks,pumps:pmU,pumpInfo,taps,nets,power,hbus:S.units.some(u=>role(u)==='hbus'),ok:!why,why,sig};
@@ -129,6 +131,9 @@ function lvHpPerf(Tout,Tw,capRated){
   const cop=Math.min(5,Math.max(1.3,0.42*(Tc+273.15)/Math.max(8,Tc-Te)));
   return {cap,cop};
 }
+/* boiler efficiency (share of the fuel's heat that reaches the water) at return-water temperature Tr: the rated value holds up to 30 °C,
+   then it falls 0.3 points per K as less of the flue gas condenses */
+function lvBoilerEff(Tr,rated){return Math.max(.75,rated-0.003*Math.max(0,Tr-30));}
 function liveSim(M){
   const P=LIVE.params,C=LV_CLIMATES[P.climate],N=LIVE.N,Tm=C.tm,cp=4.186/3600,Tamb=18,nT=M.tanks.length,nH=M.hps.length,nP=M.taps.length;
   const totVol=M.tanks.reduce((a,t)=>a+t.vol,0)||1;
@@ -137,9 +142,9 @@ function liveSim(M){
   const ev=[]; M.taps.forEach((p,k)=>{const oi=Math.max(0,LV_OUTLETS.findIndex(o=>o.kind===p.kind));
     LV_DRAWS.forEach(e=>{if(e[2]===oi)ev.push({s:(e[0]+p.rank*11)%1440,d:Math.max(1,Math.round(e[1]*P.dem)),k});});});
   LIVE.extra.forEach(e=>{const k=M.taps.findIndex(t=>t.id===e.tap);if(k>=0)ev.push({s:e.s,d:e.d,k});});
-  const tr=[]; let limChg=0,limDis=0,Eel=0,EelPump=0,EelSb=0,Qc=0,Vt=0,Ed=0,Eloss=0,runMin=0,minDel=99,lukeMin=0,hsStarts=new Array(nH).fill(0);
+  const tr=[]; let limChg=0,limDis=0,Eel=0,EelPump=0,EelSb=0,Fuel=0,Qb=0,Qc=0,Vt=0,Ed=0,Eloss=0,runMin=0,minDel=99,lukeMin=0,hsStarts=new Array(nH).fill(0);
   for(let pass=0;pass<2;pass++){
-    limChg=0;limDis=0;Eel=0;EelPump=0;EelSb=0;Qc=0;Vt=0;Ed=0;Eloss=0;runMin=0;minDel=99;lukeMin=0;hsStarts=new Array(nH).fill(0);
+    limChg=0;limDis=0;Eel=0;EelPump=0;EelSb=0;Fuel=0;Qb=0;Qc=0;Vt=0;Ed=0;Eloss=0;runMin=0;minDel=99;lukeMin=0;hsStarts=new Array(nH).fill(0);
     for(let i=0;i<1440;i++){
       const h=i/60,Tout=lvOutdoor(h,C);
       const fl=new Array(nP).fill(0),td=new Array(nP).fill(0),tgt=new Array(nP).fill(0),qhT=new Array(nT).fill(0),top0=tk.map(t=>t.T[N-1]);
@@ -152,12 +157,13 @@ function liveSim(M){
         qhT[a.t]+=q*a.frac; td[a.k]=fl[a.k]>0?(td[a.k]*fl[a.k]+a.Td*q)/(fl[a.k]+q):a.Td; fl[a.k]+=q; tgt[a.k]=sp.T;
         if(pass){Vt+=q;Ed+=q*cp*(a.Td-Tm);minDel=Math.min(minDel,a.Td);if(a.Td<sp.T-3)lukeMin++;if(dlim[a.t]<1)limDis++;} });
       // control (once per minute): the lead heat pump of a cylinder starts first, lag pumps start at deeper dips and stop earlier
-      const qth=new Array(nH).fill(0),pel=new Array(nH).fill(0),cop=new Array(nH).fill(0),def=new Array(nH).fill(false);
+      const qth=new Array(nH).fill(0),pel=new Array(nH).fill(0),cop=new Array(nH).fill(0),def=new Array(nH).fill(false),eff=new Array(nH).fill(0),fuel=new Array(nH).fill(0);
       tk.forEach(t=>{ const ctrl=t.T[t.ci]; t.Tw=(t.T[0]+t.T[1]+t.T[2]+t.T[3])/4;
         t.hps.forEach((k,stage)=>{ const s=hs[k];
           if(s.on){s.onFor++; if(s.onFor>=8&&(ctrl>=P.sp-3*stage||t.T[0]>=P.sp+3||t.T[0]>=59)){s.on=false;s.offFor=0;s.defLeft=0;s.runAcc=0;}}
           else{s.offFor++; if(s.offFor>=3&&ctrl<P.sp-t.hys-4*stage){s.on=true;s.onFor=0;if(pass)hsStarts[k]++;}}
-          if(s.on){ const perf=lvHpPerf(Tout,t.Tw,M.hps[k].cap); let Q=perf.cap,Pe=Q/perf.cop; cop[k]=perf.cop;
+          if(s.on&&M.hps[k].boiler){ eff[k]=lvBoilerEff(t.Tw,M.hps[k].eff); qth[k]=M.hps[k].cap; pel[k]=0; if(pass)runMin++; }
+          else if(s.on){ const perf=lvHpPerf(Tout,t.Tw,M.hps[k].cap); let Q=perf.cap,Pe=Q/perf.cop; cop[k]=perf.cop;
             if(Tout<5){s.runAcc++; if(s.runAcc>=45){s.defLeft=4;s.runAcc=0;}}
             if(s.defLeft>0){s.defLeft--;def[k]=true;Q=0;Pe=0.22*M.hps[k].cap;}
             qth[k]=Q; pel[k]=Pe; if(pass)runMin++; } });
@@ -166,6 +172,7 @@ function liveSim(M){
       const chgLim=new Array(nH).fill(false);
       tk.forEach((t,ti)=>{ const T=M.tanks[ti]; if(!(T.chg>0)) return; const Qt=t.hps.reduce((a,k)=>a+qth[k],0);
         if(Qt>T.chg){ const f=T.chg/Qt; t.hps.forEach(k=>{qth[k]*=f;pel[k]*=f;chgLim[k]=true;}); if(pass)limChg++; } });
+      M.hps.forEach((h,k)=>{ if(h.boiler&&qth[k]>0) fuel[k]=qth[k]/eff[k]; });      // fuel burnt, after any charge limit
       // physics, 4 sub-steps per cylinder
       const dt=0.25, lossKW=new Array(nT).fill(0);
       tk.forEach((t,ti)=>{ const T=t.T,m=t.m,Qt=t.hps.reduce((a,k)=>a+qth[k],0);
@@ -181,17 +188,17 @@ function liveSim(M){
         const pp=M.pumpInfo.map(pi=>pi.ks.some(k=>hs[k].on)?pi.pw:0),sumPump=pp.reduce((a,b)=>a+b,0);   // circulator pumps run while their heat pump runs
         // standby: a heat pump that is not running, and a pump that is not turning, still draw their standby power
         const sumSb=M.hps.reduce((a,h,k)=>a+(hs[k].on?0:h.sb),0)+M.pumpInfo.reduce((a,pi)=>a+(pi.ks.some(k=>hs[k].on)?0:pi.sb),0);
-        const sumQ=qth.reduce((a,b)=>a+b,0),sumP=pel.reduce((a,b)=>a+b,0)+sumPump+sumSb; Eel+=sumP/60; EelPump+=sumPump/60; EelSb+=sumSb/60; Qc+=sumQ/60;
+        const sumQ=qth.reduce((a,b)=>a+b,0),sumF=fuel.reduce((a,b)=>a+b,0),sumB=qth.reduce((a,b,k)=>a+(M.hps[k].boiler?b:0),0),sumP=pel.reduce((a,b)=>a+b,0)+sumPump+sumSb; Eel+=sumP/60; Fuel+=sumF/60; Qb+=sumB/60; EelPump+=sumPump/60; EelSb+=sumSb/60; Qc+=sumQ/60;
         const store=new Float32Array(N); for(let k=0;k<N;k++){let a=0;tk.forEach((t,ti)=>a+=t.T[k]*M.tanks[ti].vol);store[k]=a/totVol;}
         const tq=tk.map((t,ti)=>({chg:t.hps.reduce((a,k)=>a+qth[k],0),dis:qhT[ti]*4.186/60*Math.max(0,top0[ti]-Tm),loss:lossKW[ti],chgLim:t.hps.some(k=>chgLim[k]),disLim:dlim[ti]<1}));
         tr.push({tout:Tout,store,tk:tk.map(t=>Float32Array.from(t.T)),qh:qhT,tq,
-          hp:M.hps.map((hh,k)=>({on:hs[k].on,def:def[k],q:qth[k],p:pel[k],cop:cop[k],starts:hsStarts[k],lim:chgLim[k],Tsup:hs[k].on&&hh.tank>=0?tk[hh.tank].Tw+8:(hh.tank>=0?tk[hh.tank].Tw:20)})),
+          hp:M.hps.map((hh,k)=>({on:hs[k].on,def:def[k],q:qth[k],p:pel[k],cop:cop[k],eff:eff[k],fuel:fuel[k],starts:hsStarts[k],lim:chgLim[k],Tsup:hs[k].on&&hh.tank>=0?tk[hh.tank].Tw+8:(hh.tank>=0?tk[hh.tank].Tw:20)})),
           tp:fl.map((f,j)=>({fl:f,td:td[j],tgt:tgt[j]})),
-          pp,pw:sumPump,sb:sumSb,q:sumQ,p:sumP,eel:Eel,qc:Qc,vt:Vt,ed:Ed,starts:hsStarts.reduce((a,b)=>a+b,0)}); }
+          pp,pw:sumPump,sb:sumSb,q:sumQ,p:sumP,fk:sumF,eel:Eel,fuel:Fuel,qb:Qb,qc:Qc,vt:Vt,ed:Ed,starts:hsStarts.reduce((a,b)=>a+b,0)}); }
     }
   }
   const tops=tr.map(r=>r.store[N-1]);
-  LIVE.sum={eel:Eel,eelPump:EelPump,eelSb:EelSb,qc:Qc,spf:Eel>0?Qc/Eel:0,vol:Vt,ed:Ed,starts:hsStarts.reduce((a,b)=>a+b,0),loss:Eloss,limChg,limDis,runH:runMin/60,minDel:minDel>90?null:minDel,luke:lukeMin,
+  LIVE.sum={eel:Eel,eelPump:EelPump,eelSb:EelSb,fuel:Fuel,qb:Qb,qc:Qc,spf:Eel>0?(Qc-Qb)/Eel:0,vol:Vt,ed:Ed,starts:hsStarts.reduce((a,b)=>a+b,0),loss:Eloss,limChg,limDis,runH:runMin/60,minDel:minDel>90?null:minDel,luke:lukeMin,
     toutMin:Math.min(...tr.map(r=>r.tout)),toutMax:Math.max(...tr.map(r=>r.tout)),topMin:Math.min(...tops),topMax:Math.max(...tops)};
   return tr;
 }
@@ -297,7 +304,7 @@ function livePv(M,tr){
 /* a day with no heat pump: only the electricity networks run, so the heat-pump trace is an empty stand-in */
 function lvStubDay(){
   const C=LV_CLIMATES[LIVE.params.climate],N=LIVE.N;
-  return Array.from({length:1440},(_,m)=>({tout:lvOutdoor(m/60,C),hp:[],pp:[],tp:[],tk:[],tq:[],store:new Array(N).fill(0),pw:0,sb:0,q:0,p:0,eel:0,qc:0,vt:0,starts:0}));
+  return Array.from({length:1440},(_,m)=>({tout:lvOutdoor(m/60,C),hp:[],pp:[],tp:[],tk:[],tq:[],store:new Array(N).fill(0),pw:0,sb:0,q:0,p:0,fk:0,eel:0,fuel:0,qb:0,qc:0,vt:0,starts:0}));
 }
 /* The day is calculated by the Python engine behind serve.py (hvacdesign/, POST /api/simulate) when the page is served by it.
    If that is not there, or fails, the page's own liveSim() above does the same calculation. A newer request always wins:
@@ -346,8 +353,8 @@ function lvClock(t){const m=Math.floor(t)%1440;return String(Math.floor(m/60)).p
 function lvAt(t){
   const tr=LIVE.tr,i=Math.min(1439,Math.max(0,Math.floor(t))),j=Math.min(1439,i+1),f=Math.min(1,Math.max(0,t-i)),A=tr[i],B=tr[j],L=(a,b)=>a+(b-a)*f;
   return {A,i,tout:L(A.tout,B.tout),store:Array.from(A.store,(v,k)=>L(v,B.store[k])),tk:A.tk.map((n,ti)=>Array.from(n,(v,k)=>L(v,B.tk[ti][k]))),
-    hp:A.hp.map((h,k)=>({...h,q:L(h.q,B.hp[k].q),p:L(h.p,B.hp[k].p),Tsup:L(h.Tsup,B.hp[k].Tsup)})),tp:A.tp,
-    tq:A.tq,pp:A.pp,pw:A.pw,sb:A.sb,q:L(A.q,B.q),p:L(A.p,B.p),eel:L(A.eel,B.eel),qc:L(A.qc,B.qc),vt:L(A.vt,B.vt),starts:A.starts};
+    hp:A.hp.map((h,k)=>({...h,q:L(h.q,B.hp[k].q),p:L(h.p,B.hp[k].p),fuel:L(h.fuel,B.hp[k].fuel),Tsup:L(h.Tsup,B.hp[k].Tsup)})),tp:A.tp,
+    tq:A.tq,pp:A.pp,pw:A.pw,sb:A.sb,q:L(A.q,B.q),p:L(A.p,B.p),fk:L(A.fk,B.fk),eel:L(A.eel,B.eel),fuel:L(A.fuel,B.fuel),qb:L(A.qb,B.qb),qc:L(A.qc,B.qc),vt:L(A.vt,B.vt),starts:A.starts};
 }
 /* Stored heat of a storage as a share of its rated capacity (kWh). 0 % = all water at mains temperature, 100 % = the rated capacity.
    Any storage part (the 'store' role) gets this gauge; the same formula works for any tank model that gives layer temperatures. */
@@ -449,10 +456,10 @@ function liveBuild(){
   M.hps.forEach((H,k)=>{
     const hb=bbox(H.u),hx=hb.x+hb.w/2,hcy=hb.y+hb.h*0.72;
     s+=`<g id="lvHP${k}"><rect id="lvHPglow${k}" x="${hb.x-3}" y="${hb.y-3}" width="${hb.w+6}" height="${hb.h+6}" rx="4" fill="none" stroke="#1a9a4a" stroke-width="2.2" opacity="0" class="lv-pulse"/>`+
-      lvRotor('lvFan'+k,hx,hcy,13,'fan')+`<rect id="lvHPpill${k}" x="${hb.x}" y="${hb.y-23}" width="${hb.w}" height="14" rx="7" fill="#8a96a6"/><text id="lvHPtxt${k}" x="${hx}" y="${hb.y-13.2}" font-size="7.6" font-weight="bold" text-anchor="middle" fill="#fff" style="font-family:Inter,Arial,sans-serif"></text>`+
+      (H.boiler?'':lvRotor('lvFan'+k,hx,hcy,13,'fan'))+`<rect id="lvHPpill${k}" x="${hb.x}" y="${hb.y-23}" width="${hb.w}" height="14" rx="7" fill="#8a96a6"/><text id="lvHPtxt${k}" x="${hx}" y="${hb.y-13.2}" font-size="7.6" font-weight="bold" text-anchor="middle" fill="#fff" style="font-family:Inter,Arial,sans-serif"></text>`+
       `<text id="lvHPsub${k}" x="${hx}" y="${hb.y+hb.h+30}" font-size="8" text-anchor="middle" class="lv-t"></text>`+
-      `<g id="lvAir${k}" opacity=".9">${[0,1,2].map(i=>`<path class="lv-air" style="animation-delay:${i*.35}s" d="M${hb.x-34},${hb.y+18+i*16} h20 m-5,-4 l5,4 l-5,4" fill="none" stroke="#7b8da6" stroke-width="1.4" stroke-linecap="round"/>`).join('')}<text id="lvAirT${k}" x="${hb.x-24}" y="${hb.y+8}" font-size="8.5" font-weight="bold" text-anchor="middle" class="lv-t"></text></g></g>`;
-    ref.hps.push(k); ref.rotors.push({id:'lvFan'+k,base:1.1,speed:st=>{const h=st.hp[k];return h.on&&!h.def?Math.min(1,h.q/Math.max(.1,H.cap*1.1)+.3):h.def?0:0;}});
+      (H.boiler?'':`<g id="lvAir${k}" opacity=".9">${[0,1,2].map(i=>`<path class="lv-air" style="animation-delay:${i*.35}s" d="M${hb.x-34},${hb.y+18+i*16} h20 m-5,-4 l5,4 l-5,4" fill="none" stroke="#7b8da6" stroke-width="1.4" stroke-linecap="round"/>`).join('')}<text id="lvAirT${k}" x="${hb.x-24}" y="${hb.y+8}" font-size="8.5" font-weight="bold" text-anchor="middle" class="lv-t"></text></g>`)+`</g>`;
+    ref.hps.push(k); if(!H.boiler) ref.rotors.push({id:'lvFan'+k,base:1.1,speed:st=>{const h=st.hp[k];return h.on&&!h.def?Math.min(1,h.q/Math.max(.1,H.cap*1.1)+.3):h.def?0:0;}});
   });
   // pumps: they turn while a heat pump whose circuit they sit in is running
   M.pumps.forEach((u,i)=>{const pb=bbox(u),px=pb.x+pb.w/2,py=pb.y+pb.h/2;
@@ -502,8 +509,8 @@ function liveRender(){
     const tt=E('lvTkTop'+ti); if(tt)tt.textContent=`${lvf(st.tk[ti][N-1])} / ${lvf(st.tk[ti][Math.floor(N/2)])} / ${lvf(st.tk[ti][0])} °C`;});
   // heat pumps
   ref.hps.forEach(k=>{const h=st.hp[k],H=M.hps[k],heat=h.on&&!h.def,pill=E('lvHPpill'+k),txt=E('lvHPtxt'+k),free=H.tank<0;
-    if(pill){pill.setAttribute('fill',free?'#b3bcc9':h.def?'#d98a00':heat?'#1a9a4a':'#8a96a6');txt.textContent=free?'NOT CONNECTED':h.def?'DEFROST':heat?(h.lim?`LIMITED ${lvf(h.q)} kW`:`HEATING ${lvf(h.q)} kW`):'STANDBY';}
-    const hs=E('lvHPsub'+k); if(hs)hs.textContent=h.on?`COP ${lvf(h.cop)} · ${lvf(h.p,2)} kW el`:(H.sb>0?`standby ${lvf(H.sb*1000,0)} W`:'');
+    if(pill){pill.setAttribute('fill',free?'#b3bcc9':h.def?'#d98a00':heat?'#1a9a4a':'#8a96a6');txt.textContent=free?'NOT CONNECTED':h.def?'DEFROST':heat?(h.lim?`LIMITED ${lvf(h.q)} kW`:`${H.boiler?'FIRING':'HEATING'} ${lvf(h.q)} kW`):'STANDBY';}
+    const hs=E('lvHPsub'+k); if(hs)hs.textContent=H.boiler?(h.on?`${lvf(h.eff*100,0)} % efficient · ${lvf(h.fuel,1)} kW fuel`:''):h.on?`COP ${lvf(h.cop)} · ${lvf(h.p,2)} kW el`:(H.sb>0?`standby ${lvf(H.sb*1000,0)} W`:'');
     const gl=E('lvHPglow'+k); if(gl){gl.setAttribute('opacity',heat?.9:h.def?.8:0);gl.setAttribute('stroke',h.def?'#d98a00':'#1a9a4a');}
     const at=E('lvAirT'+k); if(at){at.textContent=`${lvf(st.tout)} °C`; at.setAttribute('fill',lvTcol(Math.max(8,st.tout+8)));}
     const air=E('lvAir'+k); if(air)air.setAttribute('class',h.on?'lv-airon':'lv-airoff');});
@@ -563,7 +570,7 @@ function liveDock(){
   cv.addEventListener('pointerdown',e=>{drag=true;cv.setPointerCapture(e.pointerId);seek(e);}); cv.addEventListener('pointermove',e=>{if(drag)seek(e);}); cv.addEventListener('pointerup',()=>{drag=false;});
   new ResizeObserver(()=>{if(LIVE.on&&LIVE.tr){liveBuildCharts();liveChartFrame();}}).observe($('#lvChWrap'));
   // kpi tiles
-  const K=[['kOut','Outdoor air','°C'],['kHp','Heat pumps',''],['kQ','Heat output','kW'],['kP','Electric input','kW'],['kCop','COP now',''],['kTop','Tank top','°C'],['kMid','Stored heat',''],['kBot','Tank bottom','°C'],['kFl','Tap flow','L/min'],['kE','Electricity today','kWh'],['kSpf','Daily COP so far',''],['kV','Tap water used','L']];
+  const K=[['kOut','Outdoor air','°C'],['kHp','Heat sources',''],['kQ','Heat output','kW'],['kP','Electric input','kW'],['kF','Fuel input','kW'],['kCop','COP now',''],['kTop','Tank top','°C'],['kMid','Stored heat',''],['kBot','Tank bottom','°C'],['kFl','Tap flow','L/min'],['kE','Electricity today','kWh'],['kFu','Fuel today','kWh'],['kSpf','Daily COP so far',''],['kV','Tap water used','L']];
   LV_TILES.forEach(t=>K.push([t.id,t.label,t.unit]));   // electricity tiles come from the registry; each shows only when its part is in the drawing
   const elec=new Set(LV_TILES.map(t=>t.id)),grp=Object.fromEntries(LV_TILES.map(t=>[t.id,t.group]));
   $('#lvKpis').innerHTML=K.map(k=>`<div class="kpi${elec.has(k[0])?'':' hw'}" id="${k[0]}"${grp[k[0]]?` data-grp="${grp[k[0]]}" style="order:${LV_GROUPS.indexOf(grp[k[0]])+1}"`:''}><div class="kl">${k[1]}</div><div class="kv2"><b>–</b><small>${k[2]}</small></div><div class="ks"></div></div>`).join('');
@@ -578,10 +585,13 @@ function liveSystemLabel(){
 function lvSet(id,v,sub,col){const e=$('#'+id); if(!e)return; e.querySelector('b').textContent=v; e.querySelector('.ks').textContent=sub||''; e.querySelector('b').style.color=col||'';}
 function liveKpis(st){
   const M=LIVE.model,N=LIVE.N,Tm=LV_CLIMATES[LIVE.params.climate].tm,flow=st.tp.reduce((a,x)=>a+x.fl,0),nH=st.hp.length;
-  const on=st.hp.filter(h=>h.on).length,heating=st.hp.filter(h=>h.on&&!h.def),defr=st.hp.some(h=>h.def),sumQ=heating.reduce((a,h)=>a+h.q,0);
+  const on=st.hp.filter(h=>h.on).length,heating=st.hp.filter((h,k)=>h.on&&!h.def&&!M.hps[k].boiler),defr=st.hp.some(h=>h.def),sumQ=heating.reduce((a,h)=>a+h.q,0);
   lvSet('kOut',lvf(st.tout));
   lvSet('kHp',nH===1?(defr?'DEFROST':on?'HEATING':'STANDBY'):(on?`${on} of ${nH} ON`:'STANDBY'),`${st.starts} start${st.starts===1?'':'s'} today`,defr?'#d98a00':on?'#1a9a4a':'#6b7686');
-  lvSet('kQ',lvf(st.q),`rated ${lvf(M.hps.reduce((a,h)=>a+h.cap,0),1)} kW at 7 °C air`);
+  const hasB=M.hps.some(h=>h.boiler),hasH=M.hps.some(h=>!h.boiler); ['kF','kFu'].forEach(id=>{const e=$('#'+id); if(e) e.style.display=hasB?'':'none';}); ['kCop','kSpf'].forEach(id=>{const e=$('#'+id); if(e) e.style.display=hasH?'':'none';});
+  lvSet('kF',lvf(st.fk,1),st.fk>0?`${lvf(st.q-st.hp.reduce((a,h,k)=>a+(M.hps[k].boiler?0:h.q),0),1)} kW heat from the boiler`:'boiler off');
+  lvSet('kFu',lvf(st.fuel,1),'fuel burnt so far');
+  lvSet('kQ',lvf(st.q),`rated ${lvf(M.hps.reduce((a,h)=>a+h.cap,0),1)} kW${hasH&&!hasB?' at 7 °C air':''}`);
   lvSet('kP',lvf(st.p,2),[st.pw>0?`pumps ${lvf(st.pw*1000,0)} W`:'',st.sb>0?`standby ${lvf(st.sb*1000,0)} W`:''].filter(Boolean).join(' · '));
   lvSet('kCop',sumQ>0?lvf(heating.reduce((a,h)=>a+h.cop*h.q,0)/sumQ):'–',sumQ>0?'Carnot-based':'');
   const mid=Math.floor(N/2),sub=M.tanks.length>1?`avg of ${M.tanks.length} cylinders`:'';
@@ -589,7 +599,7 @@ function liveKpis(st){
     lvSet('kMid',lvf(pc,0)+' %',`${lvf(tot.kwh,1)} / ${lvf(tot.cap,1)} kWh`,lvSocCol(pc));} lvSet('kBot',lvf(st.store[0]),'',lvTcol(st.store[0]));
   const td=st.tp.reduce((a,x)=>a+x.fl*x.td,0)/(flow||1);
   lvSet('kFl',lvf(flow),flow>0?`delivered ${lvf(td)} °C`:'no draw-off',lvLuke(st)?'#c0281c':'');
-  lvSet('kE',lvf(st.eel,2),'since 00:00'); lvSet('kSpf',st.eel>0.01?lvf(st.qc/st.eel,2):'–',`${lvf(st.qc,1)} kWh heat`); lvSet('kV',lvf(st.vt,0),`mains ${lvf(Tm,0)} °C`);
+  lvSet('kE',lvf(st.eel,2),'since 00:00'); lvSet('kSpf',st.eel>0.01?lvf((st.qc-st.qb)/st.eel,2):'–',`${lvf(st.qc-st.qb,1)} kWh heat`); lvSet('kV',lvf(st.vt,0),`mains ${lvf(Tm,0)} °C`);
 }
 /* Tiles for the electricity side, one registry entry per part type: group = its role family (LV_GROUPS), show(M,P) = is the part in the drawing,
    update(M,P,i) = fill the tile for minute i through lvSet. A new part type adds an entry here, not code in the dock. */
@@ -647,7 +657,7 @@ const LV_CHARTS=[
      x.strokeStyle='#e3e8ef';x.lineWidth=1;x.beginPath();x.moveTo(c.ml,Y(50)+.5);x.lineTo(c.ml+c.pw,Y(50)+.5);x.stroke();
      const soc=q=>tr.map(r=>{const o=lvStore(M,r,q.k);return Math.min(100,o.kwh/o.cap*100);});
      if(tk.length===1) c.area(soc(tk[0]),Y,'rgba(26,154,74,.22)','#1a9a4a'); else {tk.forEach((q,j)=>c.line(soc(q),Y,lvCol(q.i),lvW(j))); c.leg(tk.map(q=>[q.name,lvCol(q.i)]));}}},
-  {id:'hHp',group:'sources',title:'Heat pumps  kW',label:'Heat pump output',show:(M)=>M.hps.length>0&&lvVis('hp').length>0,
+  {id:'hHp',group:'sources',title:'Heat sources  kW',label:'Heat source output',show:(M)=>M.hps.length>0&&lvVis('hp').length>0,
    draw:c=>{const {x,p,M,tr}=c,hs=lvVis('hp'),top=Math.max(6,Math.ceil(hs.reduce((a,q)=>a+M.hps[q.k].cap,0)*1.4)),Y=v=>p.y0+p.h*(1-v/top); c.axis(Y,top);
      if(hs.length===1){const k=hs[0].k; c.area(tr.map(r=>r.hp[k].q),Y,'rgba(240,147,43,.38)','#e07c10'); c.line(tr.map(r=>r.hp[k].p),Y,'#173b72'); c.leg([['thermal','#e07c10'],['electric','#173b72'],['defrost','#d98a00']],112);}
      else{hs.forEach((q,j)=>{c.line(tr.map(r=>r.hp[q.k].q),Y,lvCol(q.i),lvW(j)); c.line(tr.map(r=>r.hp[q.k].p),Y,lvCol(q.i),1.1,[3,2]);}); c.leg([...hs.map(q=>[q.name,lvCol(q.i)]),['dashed = electric','#556']],112);}
@@ -677,7 +687,7 @@ const LV_CHARTS=[
 ];
 const lvW=j=>Math.max(1.2,3.2-.9*j);      // the first of several lines is the thickest, so two identical lines both stay visible
 const lvCol=i=>['#e07c10','#2b6fd6','#1a9a4a','#8e44ad','#c0281c','#0e9aa7','#b8860b','#6b7385'][i%8];      // one colour per part of a kind, so two sources of the same type tell apart
-const LV_KINDS={hp:'heat pump',tank:'cylinder',pv:'solar array',bat:'battery'};
+const LV_KINDS={hp:'heat source',tank:'cylinder',pv:'solar array',bat:'battery'};
 /* the parts of one kind in the running system: {id,name,k = index in the model,i = number within its kind (its colour)} */
 function lvParts(kind){const M=LIVE.model; if(!M) return []; const nm=id=>{const u=unit(id);return u?u.name:id;};
   if(kind==='hp') return M.hps.map((h,k)=>({id:h.id,name:nm(h.id),k,i:k}));
@@ -750,7 +760,7 @@ function liveShowSummary(){
   if(!s&&LIVE.powerOnly&&LIVE.pv){ LIVE.summaryShown=true; e.innerHTML=`<h3>Day complete · 24 h summary</h3>`+lvPvSummary().replace(/^<h3[^>]*>.*?<\/h3>/,'')+`<div class="sb"><button class="lvb pri" id="lsRe">↻ Run again</button><button class="lvb" id="lsX">Close</button></div>`; e.style.display='block'; $('#lsRe').onclick=()=>{hideSum();liveStart();}; $('#lsX').onclick=hideSum; return; }
   if(!s) return; LIVE.summaryShown=true;
   e.innerHTML=`<h3>Day complete · 24 h summary</h3><div class="sg">
-   <div><b>${lvf(s.eel,1)} kWh</b><span>electricity · pumps ${lvf(s.eelPump,2)} · standby ${lvf(s.eelSb,2)}</span></div><div><b>${lvf(s.qc,1)} kWh</b><span>heat to tank</span></div><div><b>${lvf(s.spf,2)}</b><span>daily COP, whole system</span></div>
+   <div><b>${lvf(s.eel,1)} kWh</b><span>electricity · pumps ${lvf(s.eelPump,2)} · standby ${lvf(s.eelSb,2)}</span></div>${s.fuel>0?`<div><b>${lvf(s.fuel,1)} kWh</b><span>fuel (gas or oil) · boiler heat ${lvf(s.qb,1)} kWh · ${lvf(s.fuel>0?s.qb/s.fuel*100:0,0)} % efficient</span></div>`:''}<div><b>${lvf(s.qc,1)} kWh</b><span>heat to tank</span></div>${s.qc-s.qb>0?`<div><b>${lvf(s.spf,2)}</b><span>daily COP${s.qb>0?', heat pump heat':', whole system'}</span></div>`:''}
    <div><b>${lvf(s.vol,0)} L</b><span>tap water</span></div><div><b>${s.starts}</b><span>compressor starts</span></div><div><b>${lvf(s.runH,1)} h</b><span>heat-pump running time</span></div>
    <div><b>${lvf(s.loss,1)} kWh</b><span>tank losses</span></div><div><b>${s.minDel==null?'–':lvf(s.minDel,1)+' °C'}</b><span>coldest tap water</span></div><div><b>${lvf(s.toutMin,0)}…${lvf(s.toutMax,0)} °C</b><span>outdoor range</span></div></div>
    ${lvPvSummary()}

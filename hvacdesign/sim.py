@@ -26,6 +26,11 @@ def hp_perf(t_out: float, t_water: float, cap_rated: float):
     return cap, cop
 
 
+def boiler_eff(t_return: float, rated: float) -> float:
+    """Share of the fuel's heat that reaches the water: the rated value up to 30 C return, then 0.3 points per K less."""
+    return max(0.75, rated - 0.003 * max(0.0, t_return - 30))
+
+
 def _outlet(kind):
     return next((o for o in OUTLETS if o["kind"] == kind), OUTLETS[0])
 
@@ -39,8 +44,10 @@ class Summary:
     electricity_kwh: float = 0.0       # total: compressors, defrost, pumps and standby
     pumps_kwh: float = 0.0
     standby_kwh: float = 0.0
-    heat_kwh: float = 0.0              # heat delivered to the storages
-    spf: float = 0.0                   # heat / electricity
+    fuel_kwh: float = 0.0              # gas or oil burnt by boilers
+    boiler_heat_kwh: float = 0.0       # heat the boilers delivered to the storages
+    heat_kwh: float = 0.0              # heat delivered to the storages (heat pumps and boilers)
+    spf: float = 0.0                   # heat pump heat / electricity
     tap_water_l: float = 0.0
     tap_heat_kwh: float = 0.0
     starts: int = 0
@@ -117,7 +124,7 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
 
     tr = []
     lim_chg = lim_dis = 0
-    eel = eel_pump = eel_sb = qc = vt = ed = eloss = 0.0
+    eel = eel_pump = eel_sb = fuel = qb = qc = vt = ed = eloss = 0.0
     run_min = lukemin = 0
     min_del = 99.0
     hs_starts = [0] * nH
@@ -125,7 +132,7 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
     for pass_ in range(2):
         rec = pass_ == 1
         lim_chg = lim_dis = 0
-        eel = eel_pump = eel_sb = qc = vt = ed = eloss = 0.0
+        eel = eel_pump = eel_sb = fuel = qb = qc = vt = ed = eloss = 0.0
         run_min = lukemin = 0
         min_del = 99.0
         hs_starts = [0] * nH
@@ -167,6 +174,7 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
 
             # control, once a minute: the lead heat pump of a storage starts first, lag pumps start at deeper dips
             qth, pel, cop, dfr = [0.0] * nH, [0.0] * nH, [0.0] * nH, [False] * nH
+            eff, fuel_k = [0.0] * nH, [0.0] * nH
             for t in tk:
                 ctrl = t.T[t.ci]
                 t.Tw = (t.T[0] + t.T[1] + t.T[2] + t.T[3]) / 4
@@ -182,7 +190,12 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
                             s.on, s.on_for = True, 0
                             if rec:
                                 hs_starts[k] += 1
-                    if s.on:
+                    if s.on and model.hps[k].boiler:
+                        eff[k] = boiler_eff(t.Tw, model.hps[k].eff)
+                        qth[k] = model.hps[k].cap
+                        if rec:
+                            run_min += 1
+                    elif s.on:
                         cap_k, cop_k = hp_perf(t_out, t.Tw, model.hps[k].cap)
                         Q, Pe = cap_k, cap_k / cop_k
                         cop[k] = cop_k
@@ -213,6 +226,10 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
                         chg_lim[k] = True
                     if rec:
                         lim_chg += 1
+
+            for k, hh in enumerate(model.hps):          # fuel burnt, after any charge limit
+                if hh.boiler and qth[k] > 0:
+                    fuel_k[k] = qth[k] / eff[k]
 
             # physics, 4 sub-steps of a quarter minute per storage
             dt = 0.25
@@ -254,6 +271,10 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
                 sum_sb = (sum(0.0 if hs[k].on else hh.sb for k, hh in enumerate(model.hps))
                           + sum(0.0 if any(hs[k].on for k in pi.ks) else pi.sb for pi in model.pumps))
                 sum_q = sum(qth)
+                sum_f = sum(fuel_k)
+                sum_b = sum(q for q, hh in zip(qth, model.hps) if hh.boiler)
+                fuel += sum_f / 60
+                qb += sum_b / 60
                 sum_p = sum(pel) + sum_pump + sum_sb
                 eel += sum_p / 60
                 eel_pump += sum_pump / 60
@@ -269,18 +290,18 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
                 for k, hh in enumerate(model.hps):
                     w = tk[hh.tank].Tw if hh.tank >= 0 else None
                     hp_rec.append({"on": hs[k].on, "defrost": dfr[k], "q": qth[k], "p": pel[k], "cop": cop[k],
-                                   "starts": hs_starts[k], "limited": chg_lim[k],
+                                   "starts": hs_starts[k], "limited": chg_lim[k], "eff": eff[k], "fuel": fuel_k[k],
                                    "supply_c": (w + 8 if hs[k].on else w) if w is not None else 20.0})
                 tr.append({"minute": i, "outdoor": t_out, "store": store, "tk": [list(t.T) for t in tk],
                            "draw_lpm": qhT, "tq": tq, "hp": hp_rec,
                            "taps": [{"flow": fl[j], "temp": td[j], "target": tgt[j]} for j in range(nP)],
                            "pump_kw": sum_pump, "pump_kw_each": pp, "standby_kw": sum_sb, "heat_kw": sum_q, "elec_kw": sum_p,
-                           "elec_kwh": eel, "heat_kwh": qc, "tap_l": vt, "tap_kwh": ed,
+                           "fuel_kw": sum_f, "fuel_kwh": fuel, "boiler_heat_kwh": qb, "elec_kwh": eel, "heat_kwh": qc, "tap_l": vt, "tap_kwh": ed,
                            "starts": sum(hs_starts)})
     tops = [r["store"][N - 1] for r in tr]
     summary = Summary(
-        electricity_kwh=eel, pumps_kwh=eel_pump, standby_kwh=eel_sb, heat_kwh=qc,
-        spf=qc / eel if eel > 0 else 0.0, tap_water_l=vt, tap_heat_kwh=ed, starts=sum(hs_starts),
+        electricity_kwh=eel, pumps_kwh=eel_pump, standby_kwh=eel_sb, fuel_kwh=fuel, boiler_heat_kwh=qb, heat_kwh=qc,
+        spf=(qc - qb) / eel if eel > 0 else 0.0, tap_water_l=vt, tap_heat_kwh=ed, starts=sum(hs_starts),
         standing_loss_kwh=eloss, charge_limited_min=lim_chg, discharge_limited_tap_min=lim_dis,
         running_hours=run_min / 60, min_delivery_c=None if min_del > 90 else min_del, lukewarm_tap_min=lukemin,
         outdoor_min_c=min(r["outdoor"] for r in tr), outdoor_max_c=max(r["outdoor"] for r in tr),

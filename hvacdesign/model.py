@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 
 from .constants import CPW, DEFAULTS, LOSS_DT, NOM_DT, ROLES
 
+ROLE_GLYPH = {"gas-oil-boiler": "boiler", "boiler": "boiler"}
+
 
 def _blank(v):
     return v is None or v == ""
@@ -55,6 +57,8 @@ class HeatPump:
     ret: Route | None = None
     pump_ids: list = field(default_factory=list)
     stage: int = 0            # lead / lag order on a shared storage
+    boiler: bool = False      # burns fuel instead of drawing electricity
+    eff: float = 0.0          # boiler efficiency at 30 C return water, 0..1
 
 
 @dataclass
@@ -154,8 +158,12 @@ def build_model(drawing: dict) -> Model:
     hps = []
     for u in hp_u:
         r = route(u["id"])
-        h = HeatPump(u["id"], _num(rating(u, "cap"), DEFAULTS["cap"]),
-                     max(0.0, _num(rating(u, "sb"), 0)) / 1000, r.tank, r.pipes)
+        if ROLE_GLYPH.get(u.get("type")) == "boiler":
+            h = HeatPump(u["id"], max(1.0, _num(rating(u, "bcap"), DEFAULTS["bcap"])), 0.0, r.tank, r.pipes,
+                         boiler=True, eff=min(1.0, max(0.5, _num(rating(u, "beff"), DEFAULTS["beff"]) / 100)))
+        else:
+            h = HeatPump(u["id"], _num(rating(u, "cap"), DEFAULTS["cap"]),
+                         max(0.0, _num(rating(u, "sb"), 0)) / 1000, r.tank, r.pipes)
         if h.tank >= 0:
             r2 = route(u["id"], set(h.pipes))
             if r2.tank == h.tank:        # a second, separate path = the return leg
@@ -189,11 +197,11 @@ def build_model(drawing: dict) -> Model:
 
     why = ""
     if not hps:
-        why = "add an air-to-water heat pump"
+        why = "add an air-to-water heat pump or a boiler"
     elif not tanks:
         why = "add a hot-water cylinder"
     elif not any(h.tank >= 0 for h in hps):
-        why = "pipe a heat pump to a cylinder, directly or through a circulator pump"
+        why = "pipe a heat pump or boiler to a cylinder, directly or through a circulator pump"
 
     pump_info = [PumpInfo(u["id"], max(0.0, _num(rating(u, "pw"), 0)), max(0.0, _num(rating(u, "sbp"), 0)) / 1000,
                           [k for k, h in enumerate(hps) if u["id"] in h.pump_ids]) for u in pm_u]

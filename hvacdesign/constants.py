@@ -9,10 +9,12 @@ from __future__ import annotations
 #   hys   control hysteresis, K (heat pumps start this far below the set-point)
 #   sensor  control sensor height, % of the storage
 #   sb / sbp  standby power of a heat pump / a circulator pump, W
+#   bcap  boiler rated output, kW
+#   beff  boiler efficiency at 30 C return water, %
 #   pw    circulator pump electric power while running, kW
 #   kind  tap kind: 'basin' or 'shower'
 DEFAULTS = {"cap": 3.5, "kwh": 16.4, "loss": 1.6, "chg": 0, "dis": 0, "hys": 7, "sensor": 30,
-            "sb": 10, "sbp": 1, "kind": "basin", "pw": 0.05}
+            "sb": 10, "sbp": 1, "kind": "basin", "pw": 0.05, "bcap": 12, "beff": 98}
 
 CPW = 4.186 / 3600     # kWh per litre per K
 NOM_DT = 47            # nominal storage swing, K
@@ -39,7 +41,7 @@ DRAWS = [(400, 6, 1), (415, 6, 1), (435, 2, 0), (450, 3, 0), (730, 5, 0), (780, 
 
 # unit type (as saved by the editor) -> role in the simulation
 ROLES = {
-    "air-to-water-heat-pump": "src", "ashp": "src",
+    "air-to-water-heat-pump": "src", "ashp": "src", "gas-oil-boiler": "src", "boiler": "src",
     "hot-water-cylinder": "store", "tank": "store",
     "circulator-pump": "mover", "pump": "mover",
     "hot-water-tap": "sink", "dhw": "sink",

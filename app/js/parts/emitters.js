@@ -15,3 +15,9 @@ addParts([
 ['Computer-room air handler','T','ahu','CRAH',{p:'L50:a=in>in,R50:a=out>out,T25:c=w_in>in,B75:c=w_out>out',w:110,h:56,grp:'Loads and draw-off'}],
 ['Underwater data pod','T','subsea','',{p:'L50:w=in>in,R50:w=out>out',w:70,h:50,grp:'Loads and draw-off'}]
 ]);
+
+
+/* Starter: needs this family and the heat exchanger family */
+addStarter({name:'Pool heating by heat pump',desc:'Air-to-water heat pump, plate exchanger and circulators keeping a pool at temperature',
+ u:[['hp','Air-to-water heat pump',0,0],['p1','Circulator pump',1,0,'Primary pump'],['px','Brazed plate exchanger',2,0],['p2','Circulator pump',3,0,'Pool pump'],['pl','Swimming pool',4,0]],
+ p:[['hp','p1'],['p1','px'],['px','p2'],['p2','pl']]});

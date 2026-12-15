@@ -108,7 +108,7 @@ function lvBadges(M){
       if(r.r==='load') return v>.005?[`CHARGING ${f(v,1)} kW`,BL,'',true]:['IDLE',GR,'charges 18:00–23:00',false];
       return v>.005?[`${f(v,2)} kW`,G,r.k==='wind'?'wind':r.k==='chp'?'from the CHP':'on demand',true]:['OFF',GR,'',false];}});});
   if(cx){
-    (M.cool.comps||[]).forEach((c,ci)=>{const o=cx.comps[ci];
+    (M.cool.comps||[]).forEach((c,ci)=>{const o=cx.comps[ci]; if(!o) return;
       c.fans.forEach(u=>B.push({uid:u.id,at:i=>o.on[i]?[`${f(o.fan[i]/Math.max(1,c.fans.length),2)} kW`,G,`${f(specVal(u,'flow',psyOf().flow),0)} m³/h`,true]:['OFF',GR,'runs 06:00–22:00',false]}));
       c.recs.forEach(u=>B.push({uid:u.id,at:i=>o.on[i]?[o.rec[i]>=0?`RECOVERS ${f(o.rec[i],1)} kW`:`PRE-COOLS ${f(-o.rec[i],1)} kW`,G,`air ${f(o.Tin[i])} → ${f(o.Tin[i]+o.rec[i]/(LV_RHOCP*o.V))} °C`,true]:['OFF',GR,'',false]}));
       c.ducts.forEach(u=>B.push({uid:u.id,at:i=>o.on[i]?[`${f(o.Tin[i])} °C OUT`,G,`outdoor ${f(tr[i].tout)} °C`,true]:['OFF',GR,'',false]}));
@@ -116,7 +116,7 @@ function lvBadges(M){
       c.coils.forEach(u=>{const q=cx.coilQ[u.id]; B.push({uid:u.id,at:i=>q&&q[i]>.005?[`COOLS ${f(q[i],1)} kW`,BL,c.crah?'IT racks':'from the air',true]:['OFF',GR,'',false]});});
       c.racks.forEach(u=>B.push({uid:u.id,at:i=>[`${f(+lvRating(u,'cap')||0,1)} kW HEAT`,'#c0281c','runs 24 h',true]}));
       c.zones.forEach(u=>B.push({uid:u.id,at:i=>o.on[i]?[`SUPPLY ${f(o.Ts[i])} °C`,G,`${f(c.V,0)} m³/h`,true]:['NO AIR',GR,'',false]}));});
-    M.cool.loops.forEach((L,li)=>{const o=cx.loops[li];
+    M.cool.loops.forEach((L,li)=>{const o=cx.loops[li]; if(!o) return;
       o.ch.forEach(c=>B.push({uid:c.u.id,at:i=>c.run[i]?[`COOLING ${f(c.q[i],1)} kW`,BL,c.k==='abs'?`needs ${f(c.q[i]/c.cop,1)} kW of heat`:`EER ${f(c.eer[i],1)} · ${f(c.p[i],2)} kW el`,true]:['STANDBY',GR,`loop ${f(o.Tl[i])} °C`,false]}));
       L.loads.forEach(id=>{ if(cx.coilQ[id]) return; B.push({uid:id,at:i=>o.L[i]>.005?[`${f(o.L[i]/L.loads.length,1)} kW`,BL,`chilled water ${f(o.Tl[i])} °C`,true]:['OFF',GR,'',false]});});
       L.stores.forEach(id=>B.push({uid:id,at:i=>[`${f(o.Tl[i])} °C`,o.Tl[i]>12?'#c0281c':BL,'chilled store',true]}));

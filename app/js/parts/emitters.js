@@ -1,4 +1,4 @@
-/* Heat emitters and building loads: parts in the library. They can be placed, wired and rated; the live demo does not simulate them yet. */
+/* Heat emitters and building loads: parts in the library. They can be placed, wired and rated; the live demo runs the parts listed in simParts at the end. */
 addParts([
 ['Wall radiator','T','rad','',{p:'L22:w=in>in,L78:w=out>in',w:56,h:44,grp:'Loads and draw-off'}],
 ['Hydronic radiant panel','T','panelrad','',{p:'L50:w=in>in,R50:w=out>out',w:70,h:36,grp:'Loads and draw-off'}],
@@ -21,3 +21,17 @@ addParts([
 addStarter({name:'Pool heating by heat pump',desc:'Air-to-water heat pump, plate exchanger and circulators keeping a pool at temperature',
  u:[['hp','Air-to-water heat pump',0,0],['p1','Circulator pump',1,0,'Primary pump'],['px','Brazed plate exchanger',2,0],['p2','Circulator pump',3,0,'Pool pump'],['pl','Swimming pool',4,0]],
  p:[['hp','p1'],['p1','px'],['px','p2'],['p2','pl']]});
+
+/* How the live demo runs these parts: role, kind and default ratings */
+simParts({
+  'Wall radiator':{r:'emit',k:'rad',d:{cap:1.5}},
+  'Hydronic radiant panel':{r:'emit',k:'panel',d:{cap:1.2}},
+  'Fan-coil terminal':{r:'emit',k:'fcu',cool:1,d:{cap:3}},
+  'Active chilled beam':{r:'cload',k:'beam',d:{cap:2}},
+  'IT rack':{r:'cload',k:'it',d:{cap:8}},
+  'Swimming pool':{r:'store',k:'pool',d:{kwh:2700,loss:130,sp:28,hys:1}},
+  'Occupied space':{r:'zone'},
+  'Zone (mixed ventilation)':{r:'zone'},
+  'Zone (displacement ventilation)':{r:'zone'},
+  'Glasshouse':{r:'zone'},
+  'Computer-room air handler':{r:'coil',k:'crah',d:{cap:10}}});

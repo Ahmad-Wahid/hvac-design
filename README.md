@@ -25,10 +25,20 @@ adds gas cost and CO2. When one cylinder has both a heat pump and a boiler, its 
 source leads and the other helps (default), the cheapest heat wins (electricity price ÷ COP against gas price ÷ efficiency), or an
 outdoor temperature decides which one runs.
 
+Beyond heat pumps, boilers, cylinders, taps and the PV side, the demo runs the part families too. Each family file says how
+its parts run (`simParts`): heat sources (boilers, water and ground-source heat pumps, heat-network supply, CHP, solar
+collectors), stores, radiators and other emitters, pumps, valves and exchangers on the water side; wind, generators, fuel
+cells, electrolysers and EV posts on the electricity side. Chillers, their cooling loads and their dry coolers or towers,
+and air systems (fans, recovery units, earth ducts, coils, duct heaters) run in their own day (`app/js/live-cool.js`).
+Each of these parts gets a pill on the drawing with what it does that minute. Drawings with family parts always use the
+browser engine.
+
 ## The editor
 
 - Click two nozzles to connect; right-angle routing, crossing hops, undo/redo, autosave.
 - Save and open: the Save and Open buttons in the top bar (or <kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>O</kbd>, or drop a file on the page) write and read a `.json` drawing with readable names (`storage_capacity_kwh`, `standing_loss_kwh_per_24h`, `medium: "water"`). Files from before this format (short keys such as `kwh`) still open. On a phone they sit in the **Starter system** menu. Opening is one undo step, and anything the app does not know is skipped and counted. `examples/` has files to try.
+- Ratings in Inspect: rated capacity, COP, pump head and efficiency, fan air state, coil leaving air and water ΔT. Leave a field empty for its default.
+- Results (rail button): a steady-state calculation from the ratings and the outdoor air. It gives coil loads, water flow, pump shaft power and plant power (load ÷ COP), shows them under Computed in Inspect, and downloads as CSV.
 - Parts and Inspect panels can be hidden (top bar / rail buttons, or `\`) to see the whole schematic.
 - Responsive: desktop, tablet and phone (portrait and landscape). Below 900 px the Parts and Inspect panels become drawers over the canvas; on phones the tools move to a bottom bar, popups become sheets and the live dock stacks its charts above the tiles (fold it with the arrow). Touch: pinch to zoom, drag to pan, tap two nozzles to connect, long-press a part for its menu.
 

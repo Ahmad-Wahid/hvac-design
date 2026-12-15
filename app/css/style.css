@@ -388,3 +388,7 @@ body.calm #cv .lv-flow{stroke-dasharray:none}
 .tplFile .btn{flex:1}
 body.dropping::after{content:'Drop a drawing (.json) to open it';position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(15,61,56,.6);color:#fff;font-size:20px;font-weight:600;z-index:100;pointer-events:none;border:3px dashed #b8f3ea}
 @media (max-width:520px){ .fileBtn{display:none} }
+/* Inspect: Ratings and Computed; Unit results table */
+hr.sp{border:0;border-top:1px dashed var(--line3,var(--line));margin:9px 0}
+table.tb tr.sepr td{border-top:1px solid var(--line)}
+.mono{font-family:var(--mono,ui-monospace,Menlo,monospace)}

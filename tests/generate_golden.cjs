@@ -31,7 +31,7 @@ const golden = vm.runInContext(`
       },
       summary: {
         electricity_kwh: s.eel, pumps_kwh: s.eelPump, standby_kwh: s.eelSb,
-        fuel_kwh: s.fuel, boiler_heat_kwh: s.qb, heat_kwh: s.qc, spf: s.spf, tap_water_l: s.vol, tap_heat_kwh: s.ed,
+        fuel_kwh: s.fuel, boiler_heat_kwh: s.qb, gas_kwh: s.gasKwh, gas_cost: s.gasCost, gas_co2_kg: s.gasCo2, heat_kwh: s.qc, spf: s.spf, tap_water_l: s.vol, tap_heat_kwh: s.ed,
         starts: s.starts, standing_loss_kwh: s.loss, charge_limited_min: s.limChg,
         discharge_limited_tap_min: s.limDis, running_hours: s.runH,
         min_delivery_c: s.minDel, lukewarm_tap_min: s.luke,

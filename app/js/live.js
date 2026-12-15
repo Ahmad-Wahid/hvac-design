@@ -889,7 +889,7 @@ function liveStart(){
   if(isCompact()){ setPanel('left',false); setPanel('right',false); }
   LIVE.on=true; LIVE.model=M; LIVE.sig=M.sig; liveDock(); $('#center').classList.add('live'); document.body.classList.add('live-on'); $('#btnLive').classList.add('on');
   const P=LIVE.params; $('#lvClim').value=P.climate;$('#lvSp').value=P.sp;$('#lvDem').value=P.dem;$('#lvDemV').textContent='×'+(+P.dem).toFixed(2).replace(/0$/,''); $('#lvSpd').value=LIVE.spd;
-  LIVE.t=0;LIVE.extra=[];hideSum();
+  LIVE.t=0;LIVE.extra=[];LIVE.pv=null;LIVE.cx=null;hideSum();      // results of an earlier drawing must not label this one
   if(innerHeight<520) liveFold(true);
   if(CFG.calmMotion) toast('Calm mode is on, so fans, pumps and pipes stay still. Turn it off in Options to see them move.');
   render2D();
@@ -902,7 +902,7 @@ function liveStop(keepSummary){
   lvReq++; LIVE.pending=false; LIVE.starting=false;
   LIVE.on=false;LIVE.playing=false; cancelAnimationFrame(LIVE.raf);LIVE.raf=0; const g=$('#gLive'); if(g)g.innerHTML='';
   (keepSummary===true?['#liveDock','#liveClock']:['#liveDock','#liveClock','#liveSum']).forEach(s=>{const e=$(s);if(e)e.remove();}); $('#center').classList.remove('live','fold'); document.body.classList.remove('live-on','lv-paused'); $('#btnLive').classList.remove('on','run'); $('#btnLive').title='Run a live 24-hour simulation of the system you drew';
-  LIVE.am=null;LIVE.amSig='';LIVE.tr=null;LIVE.base=null;LIVE.model=null;LIVE.sig=''; render2D();setTimeout(fitView2D,30);
+  LIVE.am=null;LIVE.amSig='';LIVE.tr=null;LIVE.pv=null;LIVE.cx=null;LIVE.base=null;LIVE.model=null;LIVE.sig=''; render2D();setTimeout(fitView2D,30);
 }
 /* fold the dock down to its control row so the schematic gets the room (handy on phones) */
 function liveFold(force){

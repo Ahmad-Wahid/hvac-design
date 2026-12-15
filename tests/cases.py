@@ -59,5 +59,8 @@ CASES = {
     "boiler_charge_limited": {"drawing": with_units(BOILER_ONLY, {"tank": {"chg": 4}}), "params": {}},
     "heat_pump_and_boiler": {"drawing": BOTH, "params": {"climate": "cold"}},
     "boiler_loose": {"drawing": with_units(S, None, [_u("boilerX", BOILER)]), "params": {}},
+    "rated_cop": {"drawing": with_units(S, {"hp": {"cop": 3.2}}), "params": {"climate": "cold"}},
+    "pump_head": {"drawing": with_units(S, {"pump": {"head": 20, "eff": 60}}), "params": {}},
+    "pump_head_boiler": {"drawing": with_units(BOILER_ONLY, {"pump": {"head": 12, "eff": 45}}), "params": {}},
     "two_taps_same_kind": {"drawing": with_units(S, None, [_u("t3", TAP, kind="shower")], [("tank", "t3")]), "params": {}},
 }

@@ -32,9 +32,10 @@ function ratingRows(u){
 }
 function ratingRows0(u){
   const g=defOf(u).glyph,v=k=>lvRating(u,k),n=(k,lab,unit,min,max,step)=>`<div class="fieldrow">${lab} <input type="number" data-r="${k}" min="${min}" max="${max}" step="${step}" value="${v(k)}" style="width:70px"> ${unit}</div>`;
-  if(g==='ashp') return `<div class="small muted" style="margin-top:6px">Live demo rating</div>`+n('cap','Heating output at 7 °C','kW',1.5,20,0.5)+n('sb','Standby power','W',0,500,1);
+  const nb=(k,lab,unit,min,max,step,ph)=>`<div class="fieldrow">${lab} <input type="number" data-r="${k}" min="${min}" max="${max}" step="${step}" value="${v(k)===undefined?'':v(k)}" placeholder="${ph}" style="width:70px"> ${unit}</div>`;   // a rating that may stay blank
+  if(g==='ashp') return `<div class="small muted" style="margin-top:6px">Live demo rating</div>`+n('cap','Heating output at 7 °C','kW',1.5,20,0.5)+nb('cop','COP at 7 °C air, 35 °C water','',1.5,6,0.1,'model')+n('sb','Standby power','W',0,500,1);
   if(g==='boiler') return `<div class="small muted" style="margin-top:6px">Live demo rating</div>`+n('bcap','Rated output','kW',3,60,0.5)+n('beff','Efficiency, return water 30 °C or colder','%',80,100,0.5)+`<div class="small muted" style="margin:-2px 0 4px">Efficiency falls about 0.3 points per K as the return water gets hotter (condensing is lost above ~55 °C).</div>`;
-  if(g==='pump') return `<div class="small muted" style="margin-top:6px">Live demo rating</div>`+n('pw','Electric power','kW',0,1,0.01)+n('sbp','Standby power','W',0,100,0.5);
+  if(g==='pump') return `<div class="small muted" style="margin-top:6px">Live demo rating</div>`+n('pw','Electric power','kW',0,1,0.01)+nb('head','Head (replaces the power above)','m',1,60,0.5,'off')+nb('eff','Efficiency, used with the head','%',20,90,1,'60')+n('sbp','Standby power','W',0,100,0.5);
   if(g==='tank'){ const kwh=+v('kwh'),l=Math.round(kwh/(LV_CPW*LV_NOM_DT));
     return `<div class="small muted" style="margin-top:6px">Live demo rating · storage</div>`+n('kwh','Capacity','kWh',1,500,0.5)+`<div class="small muted" style="margin:-2px 0 4px">≈ ${l} L of water (55 °C store, 8 °C mains)</div>`+
       `<label class="c"><input type="checkbox" data-r="gauge" ${u.s&&u.s.gauge?'checked':''}> Show stored-heat gauge (bar and %) in the live demo</label>`+
@@ -72,7 +73,7 @@ function initSelection(){
   b.addEventListener('change',e=>{
     const t=e.target,u=SEL.kind==='unit'?unit(SEL.id):null,f=t.dataset.f,r=t.dataset.r; if(!u||(!f&&!r)) return;
     if(f==='name') u.name=t.value;
-    if(r){ u.s=u.s||{}; if(t.type==='checkbox') u.s[r]=t.checked; else if(t.tagName==='SELECT') u.s[r]=t.value; else{const lo=+t.min,hi=+t.max,x=+t.value; u.s[r]=Math.max(lo,Math.min(hi,isFinite(x)&&t.value!==''?x:LV_DEF[r]));} }
+    if(r){ u.s=u.s||{}; if(t.type==='checkbox') u.s[r]=t.checked; else if(t.tagName==='SELECT') u.s[r]=t.value; else if(t.value===''&&LV_DEF[r]===undefined) delete u.s[r]; else{const lo=+t.min,hi=+t.max,x=+t.value; u.s[r]=Math.max(lo,Math.min(hi,isFinite(x)&&t.value!==''?x:LV_DEF[r]));} }
     changed();
   });
   b.addEventListener('click',e=>{

@@ -112,17 +112,20 @@ function addUnit(defId,x,y,opt={}){
 }
 function removeUnit(id){S.pipes=S.pipes.filter(p=>p.a.u!==id&&p.b.u!==id);S.units=S.units.filter(u=>u.id!==id);}
 function newPipeId(){let i=S.pid||1,id;do{id='e'+(i++);}while(pipeById(id));S.pid=i;return id;}
+/* Liquid loops (hot water, chilled water, glycol) share pumps, valves and fittings, so their nozzles join; other fluids join only their own kind. */
+const LIQUIDS=['w','c','y'];
+const fluidsJoin=(x,y)=>x===y||(LIQUIDS.includes(x)&&LIQUIDS.includes(y));
 function addPipe(a,b,f){
   if(a.u===b.u&&a.p===b.p) return null;
   const ua=unit(a.u),ub=unit(b.u); const pa=findPort(ua,a.p),pb=findPort(ub,b.p); if(!pa||!pb) return null;
   ADDERR='';
-  if(pa.fluid!==pb.fluid){ ADDERR=`Nozzles of different kinds cannot be joined (${FLUIDS[pa.fluid].name.toLowerCase()} to ${FLUIDS[pb.fluid].name.toLowerCase()}).`; return null; }
-  if(!f) f=pa.fluid;
+  if(!fluidsJoin(pa.fluid,pb.fluid)){ ADDERR=`Nozzles of different kinds cannot be joined (${FLUIDS[pa.fluid].name.toLowerCase()} to ${FLUIDS[pb.fluid].name.toLowerCase()}).`; return null; }
+  if(!f) f=pa.fluid==='w'?pb.fluid:pa.fluid;   // hot water meeting chilled water or glycol: the pipe takes the loop's own liquid
   const p={id:newPipeId(),a:{u:a.u,p:pa.id},b:{u:b.u,p:pb.id},f}; S.pipes.push(p); return p;
 }
 function portUsed(uid,pid){return S.pipes.filter(p=>(p.a.u===uid&&p.a.p===pid)||(p.b.u===uid&&p.b.p===pid)).length;}
 function pickPort(u,other,asSource,fl){
-  const all=defOf(u).ports, same=all.filter(p=>p.fluid===(fl||'w')), ps=same.length?same:all; let best=null,bs=-1e9;   // a pipe without a named nozzle never lands on an electric one
+  const all=defOf(u).ports, same=all.filter(p=>p.fluid===(fl||'w')), liq=all.filter(p=>fluidsJoin(p.fluid,fl||'w')), ps=same.length?same:liq.length?liq:all; let best=null,bs=-1e9;   // a pipe without a named nozzle never lands on an electric one
   const v={x:other.x-u.x,y:other.y-u.y}; const vl=Math.hypot(v.x,v.y)||1;
   ps.forEach(p=>{const w=portWorld(u,p);let s=(w.dx*v.x+w.dy*v.y)/vl*3;
     if(fl&&p.fluid===fl) s+=6; else if(fl&&p.fluid!==fl) s-=3;

@@ -98,9 +98,15 @@ function applyView(){
 function svgPoint(e){const r=$('#cv').getBoundingClientRect();return {x:(e.clientX-r.left-V.x)/V.k,y:(e.clientY-r.top-V.y)/V.k,sx:e.clientX-r.left,sy:e.clientY-r.top};}
 function fitView2D(){
   const r=$('#cv').getBoundingClientRect(); const b=worldBounds(); const pad=r.width<720?14:50;
-  const live=typeof LIVE!=='undefined'&&LIVE.on, exL=live?(r.width<720?44:64):0, exR=live?(r.width<720?50:130):0, avail=r.width-exL-exR;
+  const live=typeof LIVE!=='undefined'&&LIVE.on, ph=innerWidth<720, exL=live?(ph?24:r.width<720?44:64):0, exR=live?(ph?14:r.width<720?50:130):0, avail=r.width-exL-exR;
   const lg=b.h; V.k=Math.max(.2,Math.min(1.4,(avail-pad*2)/Math.max(b.w,1),(r.height-pad*2-60)/Math.max(lg+90,1)));
   V.x=exL+(avail-b.w*V.k)/2-b.x*V.k; V.y=(r.height-(b.h+90)*V.k)/2-b.y*V.k+70*V.k; applyView();
+}
+function revealSel(){   // phones/tablets: slide the view so the selected part stays in the strip the Inspect drawer leaves free
+  if(SEL.kind!=='unit'||typeof isCompact!=='function'||!isCompact()||!panelShown('right')) return; const u=unit(SEL.id); if(!u) return;
+  const r=$('#cv').getBoundingClientRect(), d=$('#right').getBoundingClientRect(), b=bbox(u), m=12, sheet=d.width>r.width*.8;
+  const a0=sheet?V.y+(b.y-6)*V.k:V.x+b.x*V.k, a1=sheet?V.y+(b.y+b.h+22)*V.k:V.x+(b.x+b.w)*V.k, free=sheet?d.top-r.top:d.left-r.left;
+  if(a0>=m&&a1<=free-m) return; const dv=a1-a0>free-2*m?m-a0:free/2-(a0+a1)/2; if(sheet)V.y+=dv; else V.x+=dv; applyView();
 }
 function zoomAt(sx,sy,f){const k=Math.max(.15,Math.min(6,V.k*f));V.x=sx-(sx-V.x)*(k/V.k);V.y=sy-(sy-V.y)*(k/V.k);V.k=k;applyView();}
 
@@ -119,16 +125,21 @@ function initView2D(){
     const t=e.target.closest('[data-unit]'); if(!t){hideCtx();return;}
     openUnitCtx(t.dataset.unit,e.clientX,e.clientY);
   });
+  const nearPorts=(pt,R)=>{const c=[]; S.units.forEach(u=>defOf(u).ports.forEach(p=>{const w=portWorld(u,p),sx=V.x+w.x*V.k,sy=V.y+w.y*V.k,d=Math.hypot(sx-pt.sx,sy-pt.sy); if(d<=R)c.push({u:u.id,p:p.id,d,sx,sy});})); return c.sort((a,b)=>a.d-b.d);};   // nozzles within R screen px of the touch, nearest first
   const endPtr=e=>{PTR.delete(e.pointerId); if(lp){clearTimeout(lp);lp=null;} if(pinch){ if(PTR.size<2)pinch=null; drag=null; return true;} return false;};
   document.addEventListener('pointerdown',e=>{ if(!e.target.closest('#ctxMenu')) hideCtx(); },true);
   cv.addEventListener('pointerdown',e=>{
     if(e.button===2) return;
-    const pt=svgPoint(e); const tp=e.target.closest('[data-port]'); const th=e.target.closest('[data-handle]'); const tu=e.target.closest('[data-unit]'); const tpp=e.target.closest('[data-pipe]');
+    const pt=svgPoint(e); let tp=e.target.closest('[data-port]'); const th=e.target.closest('[data-handle]'); const tu=e.target.closest('[data-unit]'); const tpp=e.target.closest('[data-pipe]');
     try{cv.setPointerCapture(e.pointerId);}catch(_){}
     PTR.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(PTR.size===2){ if(lp){clearTimeout(lp);lp=null;} drag=null; const [a,b]=[...PTR.values()],r=cv.getBoundingClientRect();
       pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,mx:(a.x+b.x)/2-r.left,my:(a.y+b.y)/2-r.top,V:{x:V.x,y:V.y,k:V.k}}; return; }
     if(PTR.size>2) return;
+    if(!tp&&e.pointerType==='touch'&&(PEND||!tu)){ const c=nearPorts(pt,PEND?30:14);   // a finger is wider than a nozzle: take the nearest one, or zoom in when it cannot tell
+      if(c.length){ const gap=Math.min(1e9,...c.slice(1).map(o=>Math.hypot(o.sx-c[0].sx,o.sy-c[0].sy)));
+        if(c.length>1&&gap<30&&c[1].d-c[0].d<12){ zoomAt(pt.sx,pt.sy,Math.min(3,44/gap)); toast('Zoomed in. Tap the nozzle again'); drag={kind:'none'}; return; }
+        tp=cv.querySelector(`[data-port="${c[0].u}|${c[0].p}"]`); } }
     if(tp){ const [uid,pid]=tp.dataset.port.split('|');
       if(!PEND){PEND={u:uid,p:pid};MOUSE=pt;renderOverlayOnly();toast('Click another nozzle to connect (Esc cancels)');}
       else if(PEND.u===uid&&PEND.p===pid){PEND=null;renderOverlayOnly();}
@@ -175,6 +186,7 @@ function initView2D(){
   cv.addEventListener('pointercancel',e=>{endPtr(e);drag=null;});
   cv.addEventListener('pointerup',e=>{ if(endPtr(e)) return; if(!drag) return;
     if(drag.kind==='pan'&&!drag.moved){clearSel();renderAll();}
+    if(drag.kind==='move'&&!drag.moved) revealSel();
     if((drag.kind==='move'&&drag.moved)||drag.kind==='resize'){GUIDES=[];changed();}
     drag=null; });
   cv.addEventListener('wheel',e=>{e.preventDefault();const p=svgPoint(e);zoomAt(p.sx,p.sy,e.deltaY<0?1.12:1/1.12);},{passive:false});

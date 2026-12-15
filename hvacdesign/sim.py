@@ -8,7 +8,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from .constants import (CLIMATES, CPW, DRAWS, LAYERS, OUTLETS, T_AMB)
+from .constants import (CLIMATES, CPW, DEFAULTS, DRAWS, LAYERS, OUTLETS, T_AMB)
 from .model import Model
 
 
@@ -34,6 +34,32 @@ def boiler_eff(t_return: float, rated: float) -> float:
     return max(0.75, rated - 0.003 * max(0.0, t_return - 30))
 
 
+def _cheap(ep, hour):
+    f, t = ep[2], ep[3]
+    return (f <= hour < t) if f < t else (hour >= f or hour < t) if f > t else False
+
+
+def eligible(model, ti, ks, t_out, t_water, hour):
+    """Which sources of a storage may run this minute (see lvEligible in app/js/live.js)."""
+    T = model.tanks[ti]
+    has_b = any(model.hps[k].boiler for k in ks)
+    has_h = any(not model.hps[k].boiler for k in ks)
+    if T.ctl == "backup" or not (has_b and has_h):
+        return [True] * len(ks)
+    if T.ctl == "temp":
+        return [(t_out < T.swt) if model.hps[k].boiler else (t_out >= T.swt) for k in ks]
+    c = []
+    for k in ks:
+        h = model.hps[k]
+        if h.boiler:
+            price = model.gas[h.gas].price if h.gas >= 0 else DEFAULTS["gasp"]
+            c.append(price / boiler_eff(t_water, h.eff))
+        else:
+            c.append((h.ep[1] if _cheap(h.ep, hour) else h.ep[0]) / hp_perf(t_out, t_water, h.cap)[1])
+    lo = min(c)
+    return [x <= lo * (1 + 1e-9) for x in c]
+
+
 def _outlet(kind):
     return next((o for o in OUTLETS if o["kind"] == kind), OUTLETS[0])
 
@@ -49,6 +75,9 @@ class Summary:
     standby_kwh: float = 0.0
     fuel_kwh: float = 0.0              # gas or oil burnt by boilers
     boiler_heat_kwh: float = 0.0       # heat the boilers delivered to the storages
+    gas_kwh: float = 0.0               # fuel metered by gas grids
+    gas_cost: float = 0.0              # that fuel times each grid's price
+    gas_co2_kg: float = 0.0
     heat_kwh: float = 0.0              # heat delivered to the storages (heat pumps and boilers)
     spf: float = 0.0                   # heat pump heat / electricity
     tap_water_l: float = 0.0
@@ -127,7 +156,7 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
 
     tr = []
     lim_chg = lim_dis = 0
-    eel = eel_pump = eel_sb = fuel = qb = qc = vt = ed = eloss = 0.0
+    eel = eel_pump = eel_sb = fuel = qb = gas_k = gas_c = gas_co = qc = vt = ed = eloss = 0.0
     run_min = lukemin = 0
     min_del = 99.0
     hs_starts = [0] * nH
@@ -135,7 +164,7 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
     for pass_ in range(2):
         rec = pass_ == 1
         lim_chg = lim_dis = 0
-        eel = eel_pump = eel_sb = fuel = qb = qc = vt = ed = eloss = 0.0
+        eel = eel_pump = eel_sb = fuel = qb = gas_k = gas_c = gas_co = qc = vt = ed = eloss = 0.0
         run_min = lukemin = 0
         min_del = 99.0
         hs_starts = [0] * nH
@@ -178,18 +207,23 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
             # control, once a minute: the lead heat pump of a storage starts first, lag pumps start at deeper dips
             qth, pel, cop, dfr = [0.0] * nH, [0.0] * nH, [0.0] * nH, [False] * nH
             eff, fuel_k = [0.0] * nH, [0.0] * nH
-            for t in tk:
+            for ti, t in enumerate(tk):
                 ctrl = t.T[t.ci]
                 t.Tw = (t.T[0] + t.T[1] + t.T[2] + t.T[3]) / 4
-                for stage, k in enumerate(t.hps):
+                ok_u = eligible(model, ti, t.hps, t_out, t.Tw, h)
+                stg = 0
+                for j, k in enumerate(t.hps):
                     s = hs[k]
+                    ok, stage = ok_u[j], stg
+                    if ok:
+                        stg += 1
                     if s.on:
                         s.on_for += 1
-                        if s.on_for >= 8 and (ctrl >= setpoint - 3 * stage or t.T[0] >= setpoint + 3 or t.T[0] >= 59):
+                        if s.on_for >= 8 and (not ok or ctrl >= setpoint - 3 * stage or t.T[0] >= setpoint + 3 or t.T[0] >= 59):
                             s.on, s.off_for, s.def_left, s.run_acc = False, 0, 0, 0
                     else:
                         s.off_for += 1
-                        if s.off_for >= 3 and ctrl < setpoint - t.hys - 4 * stage:
+                        if ok and s.off_for >= 3 and ctrl < setpoint - t.hys - 4 * stage:
                             s.on, s.on_for = True, 0
                             if rec:
                                 hs_starts[k] += 1
@@ -278,6 +312,12 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
                 sum_b = sum(q for q, hh in zip(qth, model.hps) if hh.boiler)
                 fuel += sum_f / 60
                 qb += sum_b / 60
+                for k, hh in enumerate(model.hps):
+                    if hh.gas >= 0 and fuel_k[k] > 0:
+                        g, e = model.gas[hh.gas], fuel_k[k] / 60
+                        gas_k += e
+                        gas_c += e * g.price
+                        gas_co += e * g.co2
                 sum_p = sum(pel) + sum_pump + sum_sb
                 eel += sum_p / 60
                 eel_pump += sum_pump / 60
@@ -303,7 +343,7 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
                            "starts": sum(hs_starts)})
     tops = [r["store"][N - 1] for r in tr]
     summary = Summary(
-        electricity_kwh=eel, pumps_kwh=eel_pump, standby_kwh=eel_sb, fuel_kwh=fuel, boiler_heat_kwh=qb, heat_kwh=qc,
+        electricity_kwh=eel, pumps_kwh=eel_pump, standby_kwh=eel_sb, fuel_kwh=fuel, boiler_heat_kwh=qb, gas_kwh=gas_k, gas_cost=gas_c, gas_co2_kg=gas_co, heat_kwh=qc,
         spf=(qc - qb) / eel if eel > 0 else 0.0, tap_water_l=vt, tap_heat_kwh=ed, starts=sum(hs_starts),
         standing_loss_kwh=eloss, charge_limited_min=lim_chg, discharge_limited_tap_min=lim_dis,
         running_hours=run_min / 60, min_delivery_c=None if min_del > 90 else min_del, lukewarm_tap_min=lukemin,

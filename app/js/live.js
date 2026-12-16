@@ -642,7 +642,7 @@ function liveDock(){
       <label class="lvl">Set <input type="number" id="lvSp" min="45" max="65" step="1"> °C</label>
       <label class="lvl">Use <input type="range" id="lvDem" min=".5" max="2" step=".25" style="width:70px" title="Hot-water demand multiplier"> <output id="lvDemV"></output></label>
       <span id="lvChSel" style="display:none"></span>
-      <span class="lvsys" id="lvSys" title="Read from the drawing. Select a part and edit its rating in the Inspect panel."></span></div>
+      <span class="lvsys" id="lvSys" title="Read from the drawing. Select a part and edit its rating in the Inspect panel."></span><select id="lvExp" title="Save the day as a CSV table or a PNG of the schematic and charts, or print the 24 h summary" style="width:84px"><option value="">Export…</option><option value="csv" class="hw">CSV table</option><option value="png">PNG image</option><option value="print">Print summary</option></select></div>
     <div class="ld-body"><div class="ld-charts" id="lvChWrap"><canvas id="lvChart"></canvas></div><div class="ld-kpis" id="lvKpis"></div></div>`;
   $('#center').appendChild(d);
   const clock=document.createElement('div'); clock.id='liveClock'; clock.innerHTML=`<div class="lc-top"><span id="lcIcon">☀</span><span id="lcTime">00:00</span></div><div class="lc-sub" id="lcSub"></div><div class="lc-bar"><i id="lcMark"></i></div><div class="lc-warn" id="lcWarn"></div>`; $('#center').appendChild(clock);
@@ -651,6 +651,7 @@ function liveDock(){
   $('#lvBack').onclick=()=>{LIVE.t=Math.max(0,LIVE.t-60);liveRender();}; $('#lvFwd').onclick=()=>{LIVE.t=Math.min(1439.99,LIVE.t+60);liveRender();};
   $('#lvSpd').onchange=e=>{LIVE.spd=+e.target.value;}; $('#lvSkip').onchange=e=>{LIVE.skip=e.target.checked;};
   $('#lvShower').onclick=()=>liveExtra('shower',8); $('#lvTap').onclick=()=>liveExtra('basin',5); $('#lvClear').onclick=()=>{LIVE.extra=[];liveRecompute();toast('Extra draw-offs cleared',true);};
+  $('#lvExp').onchange=e=>{const v=e.target.value; e.target.value=''; ({csv:liveCsv,png:livePng,print:livePrint})[v]();};
   $('#lvClose').onclick=()=>liveStop();
   $('#lvFold').onclick=()=>liveFold();
   // drag the top edge to make the dock taller or shorter (double-click: back to the default height)
@@ -665,8 +666,8 @@ function liveDock(){
   bind('#lvClim','climate',v=>v); bind('#lvSp','sp',v=>Math.max(45,Math.min(65,+v||55)));
   $('#lvDem').addEventListener('input',e=>{LIVE.params.dem=+e.target.value;$('#lvDemV').textContent='×'+(+e.target.value).toFixed(2).replace(/0$/,'');});
   $('#lvDem').addEventListener('change',()=>liveRecompute());
-  const cv=$('#lvChart'); let drag=false; const seek=e=>{const r=cv.getBoundingClientRect(),W=r.width,ml=44,mr=8;LIVE.t=Math.max(0,Math.min(1439.99,(e.clientX-r.left-ml)/(W-ml-mr)*1440));hideSum();liveRender();};
-  cv.addEventListener('pointerdown',e=>{drag=true;cv.setPointerCapture(e.pointerId);seek(e);}); cv.addEventListener('pointermove',e=>{if(drag)seek(e);}); cv.addEventListener('pointerup',()=>{drag=false;});
+  const cv=$('#lvChart'); let drag=false,sx=0; const seek=e=>{const r=cv.getBoundingClientRect(),W=r.width,ml=44,mr=8;LIVE.t=Math.max(0,Math.min(1439.99,(e.clientX-r.left-ml)/(W-ml-mr)*1440));hideSum();liveRender();};
+  cv.addEventListener('pointerdown',e=>{drag=true;sx=e.clientX;cv.setPointerCapture(e.pointerId);if(e.pointerType!=='touch')seek(e);}); cv.addEventListener('pointermove',e=>{if(drag&&(e.pointerType!=='touch'||Math.abs(e.clientX-sx)>8))seek(e);}); cv.addEventListener('pointerup',e=>{if(drag&&e.pointerType==='touch')seek(e); drag=false;}); cv.addEventListener('pointercancel',()=>{drag=false;});   // touch: vertical swipes scroll the charts (pan-y), a tap or horizontal drag scrubs
   new ResizeObserver(()=>{if(LIVE.on&&LIVE.tr){liveBuildCharts();liveChartFrame();}}).observe($('#lvChWrap'));
   // kpi tiles
   const K=[['kOut','Outdoor air','°C'],['kHp','Heat sources',''],['kQ','Heat output','kW'],['kP','Electric input','kW'],['kF','Fuel input','kW'],['kCop','COP now',''],['kTop','Tank top','°C'],['kMid','Stored heat',''],['kBot','Tank bottom','°C'],['kFl','Tap flow','L/min'],['kE','Electricity today','kWh'],['kFu','Fuel today','kWh'],['kSpf','Daily COP so far',''],['kV','Tap water used','L']];
@@ -898,6 +899,36 @@ function liveStart(){
 }
 /* the day is over: end the run by itself, leave the summary on screen */
 function liveFinish(){ LIVE.t=1439.99; liveRender(); liveShowSummary(); liveStop(true); }   // the summary reads the day's results, and liveStop clears them
+/* export: the minute-by-minute day as CSV (same columns as `python3 -m hvacdesign --csv`), a PNG of the schematic and charts, a one-page print of the summary */
+function lvSave(a,name){ a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); toast('Saved '+name,true); }
+function liveCsv(){
+  const M=LIVE.model,tr=LIVE.tr; if(!tr||!M||M.power||tr[0].tk.length!==M.tanks.length||tr[0].hp.length!==M.hps.length){toast('Wait for the day to be calculated');return;}
+  const R=(v,d)=>Math.round(v*10**d)/10**d,q=s=>/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
+  const L=[['minute','outdoor_c','heat_kw','electric_kw','draw_lpm'].concat(...M.tanks.map(t=>[t.id+'_top_c',t.id+'_bottom_c',t.id+'_stored_pct'])).map(q).join(',')];
+  tr.forEach((r,i)=>L.push([i,R(r.tout,3),R(r.q,4),R(r.p,4),R(r.qh.reduce((a,b)=>a+b,0),3)].concat(...M.tanks.map((t,ti)=>{const k=r.tk[ti]; return [R(k[k.length-1],2),R(k[0],2),R(lvStore(M,r,ti).pct,2)];})).join(',')));
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([L.join('\r\n')+'\r\n'],{type:'text/csv'})); lvSave(a,fileSlug()+'-day.csv');
+}
+function livePng(){
+  const sv=$('#cv'),dk=$('#liveDock'),r=sv.getBoundingClientRect(),h=Math.max(1,Math.min(r.height,dk?dk.getBoundingClientRect().top-r.top:r.height)),dpr=window.devicePixelRatio||1,cl=sv.cloneNode(true),o=sv.querySelectorAll('*'),c=cl.querySelectorAll('*');
+  const P=['fill','stroke','stroke-width','stroke-dasharray','stroke-linecap','stroke-linejoin','opacity','fill-opacity','stroke-opacity','font-family','font-size','font-weight','text-anchor','paint-order','display','visibility'];
+  o.forEach((e,i)=>{const cs=getComputedStyle(e); P.forEach(p=>c[i].style.setProperty(p,cs.getPropertyValue(p)));});      // the page's CSS does not travel with the SVG, so each element carries its own look
+  const g=cl.querySelector('#gridRect'); if(g) g.remove(); cl.setAttribute('width',r.width); cl.setAttribute('height',r.height);
+  const ch=LIVE.base?LIVE.ch:0,cv=document.createElement('canvas'),x=cv.getContext('2d'); cv.width=Math.round(r.width*dpr); cv.height=Math.round((h+ch)*dpr);
+  x.fillStyle='#fff'; x.fillRect(0,0,cv.width,cv.height);
+  const img=new Image(),u=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(cl)],{type:'image/svg+xml;charset=utf-8'}));
+  img.onload=()=>{ x.fillStyle=getComputedStyle(sv).backgroundColor; x.fillRect(0,0,r.width*dpr,h*dpr); x.drawImage(img,0,0,r.width,h,0,0,r.width*dpr,h*dpr); URL.revokeObjectURL(u); if(LIVE.base){ const b=document.createElement('canvas'),bx=b.getContext('2d'); b.width=cv.width; b.height=Math.round(ch*dpr); bx.scale(dpr,dpr); lvDrawCharts(bx,r.width,ch); x.drawImage(b,0,Math.round(h*dpr)); }      // the charts are drawn again at the schematic's width
+    cv.toBlob(b=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(b); lvSave(a,fileSlug()+'-live.png'); }); };
+  img.onerror=()=>{ URL.revokeObjectURL(u); toast('Could not make the PNG'); };
+  img.src=u;
+}
+function livePrint(){
+  if(!LIVE.tr||!(LIVE.sum||LIVE.pv||LIVE.cx)){toast('Wait for the day to be calculated');return;}
+  const P=LIVE.params; LIVE.summaryShown=false; liveShowSummary(); if(!LIVE.summaryShown) return;
+  const e=$('#liveSum'); e.querySelector('h3').textContent='24 h summary';
+  e.insertAdjacentHTML('afterbegin',`<p class="lpr">${esc(S.name||'HVAC design')} · ${LV_CLIMATES[P.climate].n} · set-point ${P.sp} °C · demand ×${P.dem}</p>`);
+  document.body.classList.add('lv-print'); addEventListener('afterprint',()=>{document.body.classList.remove('lv-print'); hideSum();},{once:true});
+  window.print();
+}
 function liveStop(keepSummary){
   lvReq++; LIVE.pending=false; LIVE.starting=false;
   LIVE.on=false;LIVE.playing=false; cancelAnimationFrame(LIVE.raf);LIVE.raf=0; const g=$('#gLive'); if(g)g.innerHTML='';

@@ -897,7 +897,7 @@ function liveStart(){
   setTimeout(async()=>{ fitView2D(); const tr=await lvRun(M); if(tr&&LIVE.on) liveApply(tr); },60);
 }
 /* the day is over: end the run by itself, leave the summary on screen */
-function liveFinish(){ LIVE.t=1439.99; liveRender(); liveStop(true); liveShowSummary(); }
+function liveFinish(){ LIVE.t=1439.99; liveRender(); liveShowSummary(); liveStop(true); }   // the summary reads the day's results, and liveStop clears them
 function liveStop(keepSummary){
   lvReq++; LIVE.pending=false; LIVE.starting=false;
   LIVE.on=false;LIVE.playing=false; cancelAnimationFrame(LIVE.raf);LIVE.raf=0; const g=$('#gLive'); if(g)g.innerHTML='';

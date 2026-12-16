@@ -138,7 +138,7 @@ function initView2D(){
     if(PTR.size>2) return;
     if(!tp&&e.pointerType==='touch'&&(PEND||!tu)){ const c=nearPorts(pt,PEND?30:14);   // a finger is wider than a nozzle: take the nearest one, or zoom in when it cannot tell
       if(c.length){ const gap=Math.min(1e9,...c.slice(1).map(o=>Math.hypot(o.sx-c[0].sx,o.sy-c[0].sy)));
-        if(c.length>1&&gap<30&&c[1].d-c[0].d<12){ zoomAt(pt.sx,pt.sy,Math.min(3,44/gap)); toast('Zoomed in. Tap the nozzle again'); drag={kind:'none'}; return; }
+        if(c.length>1&&gap<30&&c[1].d-c[0].d<12&&V.k<6){ zoomAt(pt.sx,pt.sy,Math.min(3,44/gap)); toast('Zoomed in. Tap the nozzle again'); drag={kind:'none'}; return; }
         tp=cv.querySelector(`[data-port="${c[0].u}|${c[0].p}"]`); } }
     if(tp){ const [uid,pid]=tp.dataset.port.split('|');
       if(!PEND){PEND={u:uid,p:pid};MOUSE=pt;renderOverlayOnly();toast('Click another nozzle to connect (Esc cancels)');}

@@ -331,7 +331,6 @@ body.calm #cv .lv-flow{stroke-dasharray:none}
   .ld-r1,.ld-r2{overflow-x:auto;scrollbar-width:none}
   .ld-r1::-webkit-scrollbar,.ld-r2::-webkit-scrollbar{display:none}
   .ld-r2 .lvsys{display:none}
-  .ld-r1,.ld-r2{flex-wrap:wrap}
   .ld-body{flex-direction:column;overflow-y:auto;padding:4px 6px;gap:6px}
   .ld-charts{flex:none;width:100%;height:200px}
   .ld-kpis{width:100%;grid-template-columns:repeat(3,1fr);grid-template-rows:none;grid-auto-rows:minmax(52px,auto);padding-bottom:6px}
@@ -372,7 +371,6 @@ body.calm #cv .lv-flow{stroke-dasharray:none}
 #center.live.fold{--dock-h:38px}
 @media (pointer:coarse){
   #center.live.fold{--dock-h:54px}
-  .ld-r1,.ld-r2{flex-wrap:wrap}
   .ibtn{width:40px;height:40px}
   .btn{min-height:40px}
   .lvb{height:40px;min-width:40px;padding:0 12px}
@@ -394,7 +392,9 @@ body.calm #cv .lv-flow{stroke-dasharray:none}
   .brand{min-height:40px}
   .tbtn{height:40px}
 }
-@media (pointer:coarse) and (min-width:721px){ :root{--dock-h:340px} }
+@media (pointer:coarse) and (min-width:721px) and (min-height:521px){ :root{--dock-h:340px} }
+@media (max-width:720px),(pointer:coarse){ .ld-r1,.ld-r2{flex-wrap:wrap} }
+@media (max-height:520px) and (orientation:landscape){ .ld-r1,.ld-r2{flex-wrap:nowrap} }
 @media (max-width:779px){ .tbtn.live.on span::after,.tbtn.live.on.run span::after{content:none} }
 
 /* narrow top bar: the name is text only, so give it the room */

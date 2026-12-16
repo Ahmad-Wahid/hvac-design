@@ -134,6 +134,7 @@ function pickPort(u,other,asSource,fl){
 }
 function loadTemplate(t){
   S=blank(); S.name=t.name; if(t.psy) S.psy.on=true;   // a starter about the air side turns the Results calculation on
+  if(typeof LIVE!=='undefined'){ LIVE.params.climate=t.climate||'winter'; const c=document.getElementById('lvClim'); if(c) c.value=LIVE.params.climate; }   // each starter opens its live demo in its own season: cooling in summer, the rest in winter
   t.u.forEach(r=>{
     const [id,type,gx,gy,name,o]=r; const d=EQ_BY_NAME[type]; if(!d) return;
     const op=o||{}; const x=t.xy?gx:80+gx*150, y=t.xy?gy:90+gy*115;

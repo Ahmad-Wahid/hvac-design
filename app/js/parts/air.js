@@ -23,7 +23,7 @@ addParts([
 
 
 /* Starter: needs the air handling, chiller, storage and emitter families. It turns the Results calculation on. */
-addStarter({name:'Dehumidifying air handler',desc:'Fresh air, chilled coil, electric reheat, fan and occupied space, with the coil load in Results',psy:true,
+addStarter({name:'Dehumidifying air handler',hidden:true,climate:'summer',desc:'Fresh air, chilled coil, electric reheat, fan and occupied space, with the coil load in Results',psy:true,
  u:[['fa','Fresh-air intake',0,0],['cc','Chilled-water coil',1,0],['rh','Electric duct heater',2,0,'Reheater',{s:{cap:6}}],['fan','Air fan',3,0],['sp','Occupied space',4,0],['ch','Water chiller',1,1.5,'Water chiller',{s:{cap:45}}],['bf','Buffer vessel',2.3,1.5,'Chilled buffer']],
  p:[['fa','cc','a'],['cc','rh','a'],['rh','fan','a'],['fan','sp','a'],['ch.chw_out','bf','c'],['bf','cc.w_in','c'],['cc.w_out','ch.chw_in','c']]});
 

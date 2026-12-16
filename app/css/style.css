@@ -412,3 +412,13 @@ body.dropping::after{content:'Drop a drawing (.json) to open it';position:fixed;
 hr.sp{border:0;border-top:1px dashed var(--line3,var(--line));margin:9px 0}
 table.tb tr.sepr td{border-top:1px solid var(--line)}
 .mono{font-family:var(--mono,ui-monospace,Menlo,monospace)}
+#liveSum .lpr{display:none;margin:0 0 8px;color:var(--mut);font-size:12.5px}
+@media print{
+  @page{margin:14mm}
+  body.lv-print{height:1px!important;min-height:0!important}
+  body.lv-print *{visibility:hidden!important}
+  body.lv-print #liveSum,body.lv-print #liveSum *{visibility:visible!important}
+  body.lv-print #liveSum{position:fixed;left:0;top:0;transform:none;width:100%;max-width:100%;max-height:none;overflow:visible;border:0;box-shadow:none;padding:0}
+  body.lv-print #liveSum .lpr{display:block}
+  body.lv-print #liveSum .sb{display:none}
+}

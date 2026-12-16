@@ -26,7 +26,7 @@ function miniSVG(){
 }
 function buildWelcome(){
   const left=$('#wLeft');
-  left.innerHTML=`<div class="wk">HVAC Design</div>
+  left.innerHTML=`<div class="wk"><img class="wlogo" src="img/gridtherm_logo_light.svg" alt="GridTherm"><span>HVAC Design</span></div>
    <h1>Draw the system.<br><em>Then watch it run.</em></h1>
    <p>Draw heat pumps, storage, solar panels, batteries, converters and the grid as a clean schematic and play whatever you drew through a whole day: compressor cycles, tank layers, draw-offs, solar output, battery charge and grid flow — every part is simulated.</p>
    <div class="wact">
@@ -68,7 +68,7 @@ function init(){
   $('#btnTpl').onclick=e=>togglePop('tplPanel',e.currentTarget,fillTemplates);
   $('#btnSet').onclick=e=>togglePop('setPanel',e.currentTarget,fillOptions);
   $('#btnFit').onclick=fitView2D;
-  $('#btnAir').onclick=openAirChart;$('#btnCalc').onclick=openCalc;$('#btnHelp').onclick=openHelp;$('#btnAbout').onclick=openAbout;
+  $('#btnAir').onclick=openAirChart;$('#btnCalc').onclick=openCalc;$('#btnHelp').onclick=openHelp;
   document.addEventListener('pointerdown',e=>{if(!e.target.closest('.pop')&&!e.target.closest('#btnTpl,#btnSet'))closePops();});
   // parts drawer, project name
   $('#btnParts').onclick=()=>setPanel('left',!panelShown('left'));

@@ -105,7 +105,7 @@ the Python engine" turns the server call off. The two engines give the same resu
 
 ## License
 
-[MIT](LICENSE). Use it, learn from it, change it, share it.
+[FSL-1.1-MIT](LICENSE). Use it, learn from it, change it, share it, for any purpose except running a competing product or service. Each version turns into plain MIT two years after its release.
 
 ## Contributing
 

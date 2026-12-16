@@ -72,7 +72,7 @@ function init(){
   document.addEventListener('pointerdown',e=>{if(!e.target.closest('.pop')&&!e.target.closest('#btnTpl,#btnSet'))closePops();});
   // parts drawer, project name
   $('#btnParts').onclick=()=>setPanel('left',!panelShown('left'));
-  $('#btnInspect').onclick=()=>setPanel('right',!panelShown('right'));
+  $('#btnInspect').onclick=()=>{setPanel('right',!panelShown('right'));revealSel();};
   $('#projName').addEventListener('change',e=>{S.name=e.target.value.trim();commit();renderStatus();});
   $('#projName').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur();e.stopPropagation();});
   document.addEventListener('keydown',onKey);

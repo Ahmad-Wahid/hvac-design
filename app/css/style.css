@@ -21,11 +21,11 @@ button{cursor:pointer}
 .grow{flex:1}
 
 /* ===== top bar ===== */
-#top{height:52px;flex:none;background:var(--ink);color:#fff;display:flex;align-items:center;gap:10px;padding:0 14px 0 10px;border-bottom:1px solid #000;position:relative;z-index:30}
-.brand{display:flex;align-items:center;gap:9px;background:none;border:0;color:#fff;padding:4px 8px 4px 4px;border-radius:9px}
+#top{height:80px;flex:none;background:var(--ink);color:#fff;display:flex;align-items:center;gap:10px;padding:0 14px 0 10px;border-bottom:1px solid #000;position:relative;z-index:30}
+.brand{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;background:none;border:0;color:#fff;padding:4px 8px 4px 4px;border-radius:9px}
 .brand:hover{background:var(--ink3)}
-.brand .wm{font-size:17px;font-weight:500;letter-spacing:-.01em;white-space:nowrap}
-.brand .wm b{font-weight:700;color:#5eead4}
+.brand .logo{height:64px;width:auto;display:block}
+.brand .wm{font-size:10px;font-weight:400;letter-spacing:.04em;white-space:nowrap;color:#94a3b8;margin-top:-12px}
 .grp{display:flex;gap:2px;padding:0 6px;border-left:1px solid var(--edge)}
 .ibtn{width:32px;height:32px;display:grid;place-items:center;background:none;border:0;border-radius:8px;color:var(--ink-t)}
 .ibtn:hover{background:var(--ink3);color:#fff}
@@ -307,7 +307,8 @@ body.calm #cv .lv-flow{stroke-dasharray:none}
 }
 @media (max-width:720px){
   :root{--dock-h:clamp(250px,44dvh,420px)}
-  #top{height:48px;padding:0 8px 0 6px;gap:4px}
+  #top{height:60px;padding:0 8px 0 6px;gap:4px}
+  .brand .logo{height:36px}
   .brand{padding:4px}
   .grp{padding:0 3px}
   #projName{display:none}
@@ -343,7 +344,7 @@ body.calm #cv .lv-flow{stroke-dasharray:none}
   #welcome .wr{padding:16px}
 }
 @media (max-width:520px){
-  .brand .wm{font-size:15px}
+  .brand .wm{font-size:9px}
   #btnNew{display:none}
   .tbtn .long{display:none} .tbtn .short{display:inline}
   .tbtn small{display:none}
@@ -351,7 +352,7 @@ body.calm #cv .lv-flow{stroke-dasharray:none}
 @media (max-height:520px) and (orientation:landscape){
   /* short windows (phone on its side): keep the rail at the side and give the drawing the height */
   :root{--dock-h:min(62dvh,250px)}
-  #top{height:42px}
+  #top{height:52px}
   #status{display:none}
   #shell{flex-direction:row}
   main{order:0}
@@ -380,8 +381,7 @@ body.calm #cv .lv-flow{stroke-dasharray:none}
 }
 
 /* narrow top bar: the name is text only, so give it the room */
-@media (max-width:520px){ #top .ibtn{width:34px} #top .grp{padding:0 2px} .brand .wm{font-size:14px} }
-@media (max-width:340px){ .brand .wm b{display:none} }
+@media (max-width:520px){ #top .ibtn{width:34px} #top .grp{padding:0 2px} .brand .wm{font-size:9px} }
 
 /* save / open */
 .tplFile{display:flex;gap:8px;margin:0 0 10px;padding-bottom:10px;border-bottom:1px solid var(--line)}

@@ -14,7 +14,7 @@ addParts([
 addStarter({name:'Chilled-water plant with dry cooler',climate:'summer',desc:'Water chiller rejecting heat to a dry air cooler and serving an air handler coil, fan and zone',
  u:[['coil','Chilled-water coil',1,0],['fan','Air fan',2,0],['z','Zone (mixed ventilation)',3,0],['pe','Circulator pump',0.2,1.3,'Chilled pump'],['ch','Water chiller',1.3,1.3,'Water chiller',{s:{cap:45}}],['pc','Circulator pump',2.5,1.3,'Condenser pump'],['dc','Dry air cooler',3.4,1.3]],
  p:[['coil','fan','a'],['fan','z','a'],['ch.chw_out','pe','c'],['pe','coil.w_in','c'],['coil.w_out','ch.chw_in','c'],['ch.cw_out','pc','w'],['pc','dc.in','w'],['dc.out','ch.cw_in','w']]});
-addStarter({name:'Server-hall cooling loop',desc:'IT racks cooled by a computer-room air handler on a chilled loop with chiller and dry cooler',
+addStarter({name:'Server-hall cooling loop',hidden:true,desc:'IT racks cooled by a computer-room air handler on a chilled loop with chiller and dry cooler',
  u:[['rk','IT rack',0,0],['cr','Computer-room air handler',1,0],['pe','Circulator pump',1.2,1.2,'Chilled pump'],['ch','Water chiller',2.3,1.2],['pc','Circulator pump',3.4,1.2,'Reject pump'],['dc','Dry air cooler',3.4,0]],
  p:[['rk','cr','a'],['cr.w_out','pe','c'],['pe','ch.chw_in','c'],['ch.chw_out','cr.w_in','c'],['ch.cw_out','pc','w'],['pc','dc.in','w'],['dc.out','ch.cw_in','w']]});
 

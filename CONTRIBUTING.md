@@ -7,6 +7,11 @@ repository owner to review. Use the bug or
 feature form to explain the problem and link the issue in your pull request.
 See the [Code of Conduct](CODE_OF_CONDUCT.md) for community expectations.
 
+## License
+
+By submitting a contribution you agree that it is licensed under the project's
+[FSL-1.1-MIT license](LICENSE).
+
 ## Run and test the project
 
 The Python engine and local server use the standard library. From the repository root:

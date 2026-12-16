@@ -1,6 +1,6 @@
 # HVAC Design
 
-An open-source **HVAC** schematic editor and 24-hour simulator. Draw a system, wire its parts, and run it through a day
+A source-available **HVAC** schematic editor and 24-hour simulator. Draw a system, wire its parts, and run it through a day
 in the **Live demo**, with heat and power animated on the schematic and charted underneath.
 The run ends by itself at 24:00 with a summary.
 
@@ -105,7 +105,11 @@ the Python engine" turns the server call off. The two engines give the same resu
 
 ## License
 
-[MIT](LICENSE). Use it, learn from it, change it, share it.
+HVAC Design is source-available under the [Functional Source License, Version 1.1, MIT Future License](LICENSE) (FSL-1.1-MIT).
+
+- **You can** use it, study it, modify it and share it, including inside your own company, for teaching and for research.
+- **You can't** use it to offer a competing commercial product or service.
+- **After two years**, each version becomes plain MIT, with no restrictions.
 
 ## Contributing
 

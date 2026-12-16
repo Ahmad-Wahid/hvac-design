@@ -1,12 +1,17 @@
 /* Parts catalog + schematic symbol drawing.
-   Scope: the air-source heat pump hot-water system (heat pump, pump, cylinder, tap). */
+   Scope: the hot-water system (heat pump or boiler, pump, cylinder, tap). */
 const FLUIDS = {
   w:{name:'Hot water',color:'#e8452c',dash:'',bw:''},
   p:{name:'AC electricity',color:'#2563eb',dash:'5 3',bw:''},
-  d:{name:'DC electricity',color:'#d9480f',dash:'2 3',bw:''}
+  d:{name:'DC electricity',color:'#d9480f',dash:'2 3',bw:''},
+  c:{name:'Chilled water',color:'#119fd6',dash:'',bw:''},
+  y:{name:'Glycol / brine',color:'#7d52d8',dash:'7 2.5 1.5 2.5',bw:'7 2.5 1.5 2.5'},
+  a:{name:'Air',color:'#6f7f94',dash:'',bw:''},
+  r:{name:'Refrigerant',color:'#d1349a',dash:'4.5 2.5',bw:'4.5 2.5'},
+  g:{name:'Natural gas',color:'#0f9d58',dash:'7 3',bw:''}
 };
-const CATS = {G:'Heat source',W:'Circulation',S:'Storage',T:'Draw-off',P:'Electricity'};
-const CAT_FLUID = {G:'w',W:'w',S:'w',T:'w',P:'p'};
+const CATS = {G:'Heat source',W:'Circulation',S:'Storage',T:'Draw-off',P:'Electricity',A:'Air handling',C:'Sensing and control',F:'Fuel'};
+const CAT_FLUID = {G:'w',W:'w',S:'w',T:'w',P:'p',A:'a',C:'w',F:'g'};
 const K = '#1b2635';
 const sw = 1.35;
 const _P=(d,x='')=>`<path d="${d}" fill="none" stroke="${K}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
@@ -27,17 +32,20 @@ const GL = {
   pump:{w:40,h:40,ports:'L50=in,R50=out,T50:p=pwr>in,B50:p=pwr2>in',draw:(r)=>{const rad=mn(r.w,r.h)/2-1;return _C(r.cx,r.cy,rad)+`<polygon points="${r.cx-rad*.45},${r.cy-rad*.55} ${r.cx+rad*.62},${r.cy} ${r.cx-rad*.45},${r.cy+rad*.55}" fill="#fff" stroke="${K}" stroke-width="${sw}"/>`;}},
   tank:{w:62,h:112,ports:'L12=top_in,L50=mid_in,L90=bot_in,R12=top_out,R36=mid_out,R60=hot_out,R90=bot_in2',draw:(r,c)=>{let s=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${mn(r.w/2.4,16)}" fill="#fff" stroke="${K}" stroke-width="${sw}"/>`;for(let i=0;i<3;i++){const y=r.y+r.h*(.28+.27*i);s+=_C(r.x+r.w*.34,y,3.2)+_L(r.x+r.w*.34-3,y,r.x+r.w*.34+3,y);s+=_T(r.x+r.w*.62,y,'T'+(i+1),5.5);}return s;}},
   hp:{w:92,h:96,ports:'L20=cond_in,L52=cond_out,R20=evap_out,R52=evap_in',draw:(r)=>_R(r.x,r.y,r.w,r.h)+_R(r.x+6,r.y+14,r.w*.3,r.h*.5)+_R(r.x+r.w-6-r.w*.3,r.y+14,r.w*.3,r.h*.5)+_P(zig(r.x+6+r.w*.15,r.y+18,r.x+6+r.w*.15,r.y+r.h*.5+10,4,4))+_P(zig(r.x+r.w-6-r.w*.15,r.y+18,r.x+r.w-6-r.w*.15,r.y+r.h*.5+10,4,4))+_C(r.cx,r.y+r.h*.72,6)+_P(`M${r.x+6+r.w*.3},${r.y+r.h*.35} H${r.x+r.w-6-r.w*.3}`)+`<polygon points="${r.cx-5},${r.y+r.h*.35-4} ${r.cx+5},${r.y+r.h*.35+4} ${r.cx+5},${r.y+r.h*.35-4} ${r.cx-5},${r.y+r.h*.35+4}" fill="#fff" stroke="${K}" stroke-width="${sw}"/>`+_P(`M${r.x+6+r.w*.15},${r.y+r.h*.5+10} V${r.y+r.h*.72} H${r.cx-6} M${r.cx+6},${r.y+r.h*.72} H${r.x+r.w-6-r.w*.15} V${r.y+r.h*.5+10}`)},
+  boiler:{w:70,h:96,ports:'R20=flow>out,R52=return>in,T50:g=gas>in',draw:(r)=>_R(r.x,r.y,r.w,r.h)+_R(r.x+8,r.y+10,r.w-16,r.h*.28,'','#eef2f7')+_C(r.x+r.w*.3,r.y+10+r.h*.14,3.5)+_C(r.x+r.w*.7,r.y+10+r.h*.14,3.5)+
+    `<path d="M${r.cx},${r.y+r.h*.46} C${r.cx+11},${r.y+r.h*.58} ${r.cx+9},${r.y+r.h*.7} ${r.cx},${r.y+r.h*.84} C${r.cx-9},${r.y+r.h*.7} ${r.cx-11},${r.y+r.h*.58} ${r.cx},${r.y+r.h*.46} Z" fill="#f59e0b" stroke="${K}" stroke-width="${sw}" stroke-linejoin="round"/>`+_P(`M${r.cx},${r.y+r.h*.62} C${r.cx+4},${r.y+r.h*.68} ${r.cx+3},${r.y+r.h*.75} ${r.cx},${r.y+r.h*.8}`)},
+  gasgrid:{w:56,h:56,ports:'R50:g=gas>out',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#e3f4ea')+`<path d="M${r.cx},${r.y+r.h*.16} C${r.cx+9},${r.y+r.h*.3} ${r.cx+8},${r.y+r.h*.46} ${r.cx},${r.y+r.h*.6} C${r.cx-8},${r.y+r.h*.46} ${r.cx-9},${r.y+r.h*.3} ${r.cx},${r.y+r.h*.16} Z" fill="#0f9d58" stroke="${K}" stroke-width="${sw}" stroke-linejoin="round"/>`+_T(r.cx,r.y+r.h*.8,'GAS',fs(r,.2),'font-weight="bold"')},
   ashp:{w:92,h:96,ports:'R20=cond_out>out,R52=cond_in>in,T50:p=pwr>in',draw:(r)=>`<g transform="translate(${2*r.cx},0) scale(-1,1)">${GL.hp.draw(r)}</g>`+_C(r.x+r.w*.82,r.y+8,7)+_T(r.x+r.w*.82,r.y+8,'+',8)},   // mirrored: air comes in on the left, the water nozzles are on the right
   /* Electrical parts. Their nozzles carry electricity (fluid 'p'): a wire joins them to each other and to the power inlet of a heat pump or circulator pump.
      Every nozzle of one part is the same busbar, so use whichever is closest. */
   pv:{w:64,h:48,ports:'R50:d=out>out',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#e9f1fb')+_L(r.x+r.w/3,r.y,r.x+r.w/3,r.y+r.h)+_L(r.x+2*r.w/3,r.y,r.x+2*r.w/3,r.y+r.h)+_L(r.x,r.cy,r.x+r.w,r.cy)},
   bat:{w:60,h:40,ports:'L50:d=bus,R50:d=bus2,T50:d=bus3,B50:d=bus4',draw:(r)=>_R(r.x,r.y+3,r.w-4,r.h-3,'','#eaf6ec')+_R(r.x+r.w-4,r.y+r.h/2-4,3,8,'',K)+_T(r.cx-2,r.cy+2,'+ −',9,'font-weight="bold"')},
   /* DC bus: one busbar that PV, battery and the DC nozzles of converters all land on, so none of them has to sit in series with another. */
-  dcbus:{w:96,h:28,ports:'L50:d=b1,R50:d=b2,T20:d=b7,T50:d=b3,T80:d=b8,B20:d=b4,B50:d=b5,B80:d=b6',draw:(r)=>_R(r.x,r.y+4,r.w,r.h-8,'','#fde6d3')+_T(r.cx,r.cy,'DC BUS',8,'font-weight="bold"')},
+  dcbus:{w:96,h:28,ports:'L50:d=b1,R50:d=b2,T20:d=b7,T50:d=b3,T80:d=b8,B20:d=b4,B50:d=b5,B80:d=b6',draw:(r)=>_R(r.x,r.y+4,r.w,r.h-8,'','#fde6d3')},
   /* AC bus: the same busbar for AC wires, to join several AC parts (house, grid, converters) without chaining them. */
-  acbus:{w:96,h:28,ports:'L50:p=b1,R50:p=b2,T20:p=b7,T50:p=b3,T80:p=b8,B20:p=b4,B50:p=b5,B80:p=b6',draw:(r)=>_R(r.x,r.y+4,r.w,r.h-8,'','#e3edfb')+_T(r.cx,r.cy,'AC BUS',8,'font-weight="bold"')},
+  acbus:{w:96,h:28,ports:'L50:p=b1,R50:p=b2,T20:p=b7,T50:p=b3,T80:p=b8,B20:p=b4,B50:p=b5,B80:p=b6',draw:(r)=>_R(r.x,r.y+4,r.w,r.h-8,'','#e3edfb')},
   /* Heat bus: a header for hot-water pipes, so several heat pumps, pumps, cylinders and taps can meet at one point. */
-  hbus:{w:96,h:28,ports:'L50=b1>bi,R50=b2>bi,T20=b7>bi,T50=b3>bi,T80=b8>bi,B20=b4>bi,B50=b5>bi,B80=b6>bi',draw:(r)=>_R(r.x,r.y+4,r.w,r.h-8,'','#fde0d6')+_T(r.cx,r.cy,'HEAT BUS',8,'font-weight="bold"')},
+  hbus:{w:96,h:28,ports:'L50=b1>bi,R50=b2>bi,T20=b7>bi,T50=b3>bi,T80=b8>bi,B20=b4>bi,B50=b5>bi,B80=b6>bi',draw:(r)=>_R(r.x,r.y+4,r.w,r.h-8,'','#fde0d6')},
   /* Converters. DC side (PV, battery) and AC side (house, grid, heat pump) are different wires; only a converter joins them.
      The inverter takes DC in on the left and gives AC on the right; the rectifier takes AC in on the right and gives DC on the left. */
   inv:{w:64,h:44,ports:'L50:d=in>in,R50:p=out>out',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#fdf0e3')+_L(r.x,r.y+r.h,r.x+r.w,r.y)+_T(r.x+r.w*.27,r.y+r.h*.3,'=',11,'font-weight="bold"')+_T(r.x+r.w*.73,r.y+r.h*.72,'~',12,'font-weight="bold"')},
@@ -51,6 +59,8 @@ const GL = {
    Port spec: side+position[:fluid][=id][>in|>out]; the arrow on a nozzle follows its direction (left/top default to in, right/bottom to out). */
 const EQ_RAW = [
 ['Air-to-water heat pump','G','ashp'],
+['Gas / oil boiler','G','boiler'],
+['Gas grid connection','F','gasgrid'],
 ['Circulator pump','W','pump'],
 ['Hot-water cylinder','S','tank'],
 ['Hot-water tap','T','dhw','DHW'],
@@ -74,13 +84,22 @@ function parsePorts(spec,defFluid){
     const side=m[1]; cnt[side]++; const fl=m[3]||defFluid; return {id:m[4]||(side+cnt[side]),side,pos:+m[2]/100,fluid:fl,dir:m[5]||(fl==='p'||fl==='d'?'bi':(side==='L'||side==='T')?'in':'out')};   // an electric nozzle with no stated direction can carry power either way
   }).filter(Boolean);
 }
-EQ_RAW.forEach(r=>{
+function eqDef(r){
   const [name,cat,gl,code,o]=[r[0],r[1],r[2],r[3]||'',r[4]||{}]; const g=GL[gl]||GL.box;
   const f=o.f||g.f||CAT_FLUID[cat];
   const ports=parsePorts(o.p||g.ports||'L50,R50',f);
   const def={id:slug(name),name,cat,glyph:gl,code,w:o.w||g.w,h:o.h||g.h,d:o.d||g.d,ports,fluid:f};
-  EQ.push(def); EQ_BY_ID[def.id]=def; EQ_BY_NAME[name]=def;
-});
+  if(o.grp) def.grp=o.grp;
+  EQ.push(def); EQ_BY_ID[def.id]=def; EQ_BY_NAME[name]=def; return def;
+}
+EQ_RAW.forEach(eqDef);
+/* A part family (js/parts/*.js) adds its parts here. They are placed, wired and rated like any part, but the live demo leaves them out (nosim). */
+/* A part family may also add starter systems. They are listed once every part they use is in the library. */
+/* How the live demo runs a family part: SIM[name] = {r: role, k: kind, d: default ratings, ...}. A family file fills it with simParts(). */
+const SIM={}; function simParts(o){ Object.assign(SIM,o); }
+const simOf=d=>SIM[d.name]||{};
+const MORE_TPL=[]; function addStarter(t){ MORE_TPL.push(t); }
+function addParts(rows){ rows.forEach(r=>{ if(!EQ_BY_NAME[r[0]]) eqDef(r).nosim=true; }); }
 
 const PAD=9;
 function innerRect(def,w,h){

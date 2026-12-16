@@ -5,7 +5,7 @@ let PEND=null;              // pending connection {u,p}
 let ADDERR='';              // why the last addPipe() refused
 /* v2: the heat pump's two nozzles got their directions right (top = hot water out, bottom = return in).
    v1 drawings had them named the other way round, so swap the names to keep each pipe on the same physical nozzle. */
-function blank(){return {v:2,name:'',units:[],pipes:[],uid:1,pid:1};}
+function blank(){return {v:2,name:'',units:[],pipes:[],uid:1,pid:1,psy:{on:false,T:32,RH:60,flow:3000,P:101.325}};}
 function migrate(d){
   if(!d||d.v>=2) return d;
   const hp=new Set((d.units||[]).filter(u=>{const e=EQ_BY_ID[u.type];return e&&e.glyph==='ashp';}).map(u=>u.id));
@@ -112,17 +112,20 @@ function addUnit(defId,x,y,opt={}){
 }
 function removeUnit(id){S.pipes=S.pipes.filter(p=>p.a.u!==id&&p.b.u!==id);S.units=S.units.filter(u=>u.id!==id);}
 function newPipeId(){let i=S.pid||1,id;do{id='e'+(i++);}while(pipeById(id));S.pid=i;return id;}
+/* Liquid loops (hot water, chilled water, glycol) share pumps, valves and fittings, so their nozzles join; other fluids join only their own kind. */
+const LIQUIDS=['w','c','y'];
+const fluidsJoin=(x,y)=>x===y||(LIQUIDS.includes(x)&&LIQUIDS.includes(y));
 function addPipe(a,b,f){
   if(a.u===b.u&&a.p===b.p) return null;
   const ua=unit(a.u),ub=unit(b.u); const pa=findPort(ua,a.p),pb=findPort(ub,b.p); if(!pa||!pb) return null;
   ADDERR='';
-  if(pa.fluid!==pb.fluid){ ADDERR=`Nozzles of different kinds cannot be joined (${FLUIDS[pa.fluid].name.toLowerCase()} to ${FLUIDS[pb.fluid].name.toLowerCase()}).`; return null; }
-  if(!f) f=pa.fluid;
+  if(!fluidsJoin(pa.fluid,pb.fluid)){ ADDERR=`Nozzles of different kinds cannot be joined (${FLUIDS[pa.fluid].name.toLowerCase()} to ${FLUIDS[pb.fluid].name.toLowerCase()}).`; return null; }
+  if(!f) f=pa.fluid==='w'?pb.fluid:pa.fluid;   // hot water meeting chilled water or glycol: the pipe takes the loop's own liquid
   const p={id:newPipeId(),a:{u:a.u,p:pa.id},b:{u:b.u,p:pb.id},f}; S.pipes.push(p); return p;
 }
 function portUsed(uid,pid){return S.pipes.filter(p=>(p.a.u===uid&&p.a.p===pid)||(p.b.u===uid&&p.b.p===pid)).length;}
 function pickPort(u,other,asSource,fl){
-  const all=defOf(u).ports, same=all.filter(p=>p.fluid===(fl||'w')), ps=same.length?same:all; let best=null,bs=-1e9;   // a pipe without a named nozzle never lands on an electric one
+  const all=defOf(u).ports, same=all.filter(p=>p.fluid===(fl||'w')), liq=all.filter(p=>fluidsJoin(p.fluid,fl||'w')), ps=same.length?same:liq.length?liq:all; let best=null,bs=-1e9;   // a pipe without a named nozzle never lands on an electric one
   const v={x:other.x-u.x,y:other.y-u.y}; const vl=Math.hypot(v.x,v.y)||1;
   ps.forEach(p=>{const w=portWorld(u,p);let s=(w.dx*v.x+w.dy*v.y)/vl*3;
     if(fl&&p.fluid===fl) s+=6; else if(fl&&p.fluid!==fl) s-=3;
@@ -130,7 +133,8 @@ function pickPort(u,other,asSource,fl){
   return best;
 }
 function loadTemplate(t){
-  S=blank(); S.name=t.name;
+  S=blank(); S.name=t.name; if(t.psy) S.psy.on=true;   // a starter about the air side turns the Results calculation on
+  if(typeof LIVE!=='undefined'){ LIVE.params.climate=t.climate||'winter'; const c=document.getElementById('lvClim'); if(c) c.value=LIVE.params.climate; }   // each starter opens its live demo in its own season: cooling in summer, the rest in winter
   t.u.forEach(r=>{
     const [id,type,gx,gy,name,o]=r; const d=EQ_BY_NAME[type]; if(!d) return;
     const op=o||{}; const x=t.xy?gx:80+gx*150, y=t.xy?gy:90+gy*115;
@@ -145,3 +149,59 @@ function loadTemplate(t){
   });
   resetHistory(); clearSel(); PEND=null;
 }
+
+/* ---------- design calculation (steady state) ----------
+   Air conditions and per-unit ratings give the coil loads, the water flow they need, the pump shaft power and the plant power (load ÷ COP).
+   S.psy holds the outdoor air and airflow; on = the calculation runs and Inspect shows each unit's Computed values. */
+const PSY0={on:false,T:32,RH:60,flow:3000,P:101.325};
+function psyOf(){ if(!S.psy) S.psy={...PSY0}; return S.psy; }
+/* Psychrometrics (ASHRAE, SI) */
+const Psy = {
+  P:101.325,
+  pws(T){ return 0.61094*Math.exp(17.625*T/(T+243.04)); },   // kPa (Magnus)
+  W(T,RH,P){ P=P||this.P; const pw=RH/100*this.pws(T); return 0.622*pw/(P-pw)*1000; },      // g/kg
+  RH(T,W,P){ P=P||this.P; const w=W/1000; const pw=P*w/(0.622+w); return Math.min(100,100*pw/this.pws(T)); },
+  h(T,W){ const w=W/1000; return 1.006*T+w*(2501+1.86*T); },                                       // kJ/kg
+  v(T,W,P){ P=P||this.P; const w=W/1000; return 0.287042*(T+273.15)*(1+1.607858*w)/P; },        // m3/kg
+  Wsat(T,P){ return this.W(T,100,P); }
+};
+function specVal(u,k,d){const v=u.s&&u.s[k];return (v===undefined||v===''||v===null)?d:+v;}
+const isPump=u=>['pump','vpump','subpump'].includes(defOf(u).glyph);
+const isHP=u=>['hp','ashp'].includes(defOf(u).glyph)&&!/chiller/i.test(defOf(u).name);
+const isChiller=u=>defOf(u).glyph==='chiller'||defOf(u).glyph==='abs';
+const isFan=u=>defOf(u).glyph==='fan';
+const isCoil=u=>defOf(u).glyph==='coil';
+function runCalc(){
+  const R={rows:[],totals:{}};
+  const ps=psyOf(); const dens=1.2;
+  let totalLoad=0,flow=0; const coilRes={};
+  const airFlow=(u)=>specVal(u,'flow',ps.flow);
+  S.units.forEach(u=>{ if(isCoil(u)&&ps.on){
+    const Tin=specVal(u,'Tin',ps.T), RHin=specVal(u,'RHin',ps.RH); const Win=Psy.W(Tin,RHin,ps.P);
+    const Tl=specVal(u,'Tl',13), RHl=specVal(u,'RHl',95); const Wl=Math.min(Win,Psy.W(Tl,RHl,ps.P));
+    const af=airFlow(u); const m=af/3600*dens; const h1=Psy.h(Tin,Win),h2=Psy.h(Tl,Wl);
+    const q=Math.max(0,m*(h1-h2)); const sens=Math.max(0,m*(1.006+1.86*Win/1000)*(Tin-Tl)); const lat=Math.max(0,q-sens); const cond=Math.max(0,m*(Win-Wl)/1000*3600);
+    const dT=specVal(u,'dT',5); const wf=q/(4.186*dT)*3600/1000;
+    coilRes[u.id]={q,sens,lat,cond,af,wf,Tin,RHin,Win,Tl,RHl,Wl,dT}; totalLoad+=q; flow=Math.max(flow,wf);
+  }});
+  R.coilRes=coilRes; R.totalLoad=totalLoad; R.flow=flow;
+  S.units.forEach(u=>{
+    const row={u,id:u.id,name:u.name,specs:[],res:[]};
+    if(isPump(u)){ const H=specVal(u,'head',20),eta=specVal(u,'eff',60);
+      row.specs.push(['Head',H,'m'],['Efficiency',eta,'%']);
+      row.res.push(['Flow',flow,'m³/h',1],['Shaft power',flow/3600*1000*9.81*H/1000/(eta/100),'kW',1]);
+    } else if(isHP(u)||isChiller(u)){ const cop=specVal(u,'cop',isChiller(u)?5:4);
+      row.specs.push(['COP / efficiency',cop,'']);
+      const H=20,eta=60; row.res.push(['Flow',flow,'m³/h',1],['Shaft power',flow/3600*1000*9.81*H/1000/(eta/100),'kW',1]);
+      const load=u.s&&u.s.cap?+u.s.cap:totalLoad; row.res.push(['Cooling load',load,'kW',1],['Power',load/cop,'kW',1]);
+    } else if(isFan(u)){ row.specs.push(['Dry-bulb',specVal(u,'T',ps.T),'°C'],['Relative humidity',specVal(u,'RH',ps.RH),'%'],['Airflow',specVal(u,'flow',ps.flow),'m³/h']);
+    } else if(isCoil(u)){ const c=coilRes[u.id];
+      row.specs.push(['Leaving temperature',specVal(u,'Tl',13),'°C'],['Leaving RH',specVal(u,'RHl',95),'%'],['Water ΔT',specVal(u,'dT',5),'K']);
+      if(c) row.res.push(['Cooling capacity',c.q,'kW',1],['Sensible',c.sens,'kW',1],['Latent',c.lat,'kW',1],['Condensate',c.cond,'kg/h',1],['Airflow',c.af,'m³/h',0],['Water flow',c.wf,'m³/h',1]);
+    } else if(u.s&&u.s.cap){ row.specs.push(['Rated capacity',+u.s.cap,'kW']); }
+    if(row.specs.length||row.res.length) R.rows.push(row);
+  });
+  return R;
+}
+function runCalcSafe(){try{return runCalc();}catch(e){return null;}}
+function fmtRes(v,dec){return (+v).toFixed(dec).replace(/\.0$/,dec?'.0':'');}

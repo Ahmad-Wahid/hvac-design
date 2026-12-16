@@ -36,6 +36,7 @@ class MatchesBrowser(unittest.TestCase):
                 # model: who feeds what
                 self.assertEqual([(h.id, h.tank, h.stage, h.pump_ids, h.ret is not None) for h in m.hps],
                                  [(h["id"], h["tank"], h["stage"], h["pumpIds"], h["ret"]) for h in g["model"]["hps"]])
+                self.assertEqual([h.boiler for h in m.hps], [h["boiler"] for h in g["model"]["hps"]])
                 self.assertEqual([(t.id, t.tank, t.rank) for t in m.taps],
                                  [(t["id"], t["tank"], t["rank"]) for t in g["model"]["taps"]])
                 for t, gt in zip(m.tanks, g["model"]["tanks"]):
@@ -51,6 +52,7 @@ class MatchesBrowser(unittest.TestCase):
                     self.assertTrue(close(rec["outdoor"], s["outdoor"]), f"{name} outdoor @{s['minute']}")
                     self.assertTrue(close(rec["elec_kw"], s["elec_kw"]), f"{name} elec @{s['minute']}")
                     self.assertTrue(close(rec["heat_kw"], s["heat_kw"]), f"{name} heat @{s['minute']}")
+                    self.assertTrue(close(rec["fuel_kw"], s["fuel_kw"]), f"{name} fuel @{s['minute']}")
                     for a, b in zip(rec["tk"], s["tk"]):
                         for x, y in zip(a, b):
                             self.assertTrue(close(x, y), f"{name} layer temp @{s['minute']}: {x} vs {y}")

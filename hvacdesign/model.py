@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 
 from .constants import CPW, DEFAULTS, LOSS_DT, NOM_DT, ROLES
 
+ROLE_GLYPH = {"gas-oil-boiler": "boiler", "boiler": "boiler"}
+
 
 def _blank(v):
     return v is None or v == ""
@@ -24,6 +26,20 @@ def _num(v, default):
     return n if n == n and n != 0 else default
 
 
+def _finite(v, default):
+    """A finite number, or the default (JavaScript: Number.isFinite(+v) ? +v : default)."""
+    try:
+        n = float(v)
+    except (TypeError, ValueError):
+        return default
+    return n if n == n and abs(n) != float("inf") else default
+
+
+def _num0(v, default):
+    """JavaScript num2(): a finite number, not below 0, else the default."""
+    return max(0.0, _finite(v, default))
+
+
 def rating(unit: dict, key: str):
     """The rating `key` of a unit, or its default."""
     s = unit.get("s") or {}
@@ -35,7 +51,7 @@ def rating(unit: dict, key: str):
             vol = 0
         if vol > 0:                      # drawings from before kWh ratings stored litres
             return round(vol * CPW * NOM_DT * 10) / 10
-    return DEFAULTS[key] if _blank(v) else v
+    return DEFAULTS.get(key) if _blank(v) else v   # cop, head and eff have no default: blank means off
 
 
 @dataclass
@@ -55,6 +71,11 @@ class HeatPump:
     ret: Route | None = None
     pump_ids: list = field(default_factory=list)
     stage: int = 0            # lead / lag order on a shared storage
+    boiler: bool = False      # burns fuel instead of drawing electricity
+    eff: float = 0.0          # boiler efficiency at 30 C return water, 0..1
+    cop: float = 0.0          # rated COP at 7 C air, 35 C water; 0 keeps the model's own
+    ep: tuple = (0.30, 0.30, 0.0, 0.0)   # electricity price: buy, cheaper, from hour, to hour
+    gas: int = -1             # index of the gas grid that supplies a boiler, -1 = none (the boiler runs unmetered)
 
 
 @dataclass
@@ -68,6 +89,8 @@ class Storage:
     dis: float
     hys: float
     sensor: float
+    ctl: str = "backup"      # heating control: backup, cost or temp
+    swt: float = 0.0          # outdoor changeover temperature of 'temp', C
 
 
 @dataclass
@@ -88,6 +111,13 @@ class PumpInfo:
 
 
 @dataclass
+class GasGrid:
+    id: str
+    price: float              # per kWh
+    co2: float                # kg per kWh
+
+
+@dataclass
 class Model:
     hps: list
     tanks: list
@@ -95,6 +125,7 @@ class Model:
     taps: list
     ok: bool
     why: str
+    gas: list = field(default_factory=list)
 
 
 def build_model(drawing: dict) -> Model:
@@ -105,12 +136,16 @@ def build_model(drawing: dict) -> Model:
     hp_u, tk_u, pm_u, tp_u = pick("src"), pick("store"), pick("mover"), pick("sink")
 
     adj = {u["id"]: [] for u in units}
-    pipes = []
+    pipes, gpipes, wires = [], [], []
     for n, p in enumerate(drawing.get("pipes", [])):
         pid = p.get("id", f"p{n + 1}")
         a, b = p["a"]["u"], p["b"]["u"]
         pipes.append(pid)
-        if a in adj and b in adj:
+        if p.get("f") == "g":          # a gas pipe is not part of the water circuits
+            gpipes.append((a, b))
+        elif p.get("f") in ("p", "d"):  # nor is a wire
+            wires.append((a, b))
+        elif a in adj and b in adj:
             adj[a].append((b, pid))
             adj[b].append((a, pid))
 
@@ -154,8 +189,13 @@ def build_model(drawing: dict) -> Model:
     hps = []
     for u in hp_u:
         r = route(u["id"])
-        h = HeatPump(u["id"], _num(rating(u, "cap"), DEFAULTS["cap"]),
-                     max(0.0, _num(rating(u, "sb"), 0)) / 1000, r.tank, r.pipes)
+        if ROLE_GLYPH.get(u.get("type")) == "boiler":
+            h = HeatPump(u["id"], max(1.0, _num(rating(u, "bcap"), DEFAULTS["bcap"])), 0.0, r.tank, r.pipes,
+                         boiler=True, eff=min(1.0, max(0.5, _num(rating(u, "beff"), DEFAULTS["beff"]) / 100)))
+        else:
+            h = HeatPump(u["id"], _num(rating(u, "cap"), DEFAULTS["cap"]),
+                         max(0.0, _num(rating(u, "sb"), 0)) / 1000, r.tank, r.pipes)
+            h.cop = max(0.0, _num(rating(u, "cop"), 0))
         if h.tank >= 0:
             r2 = route(u["id"], set(h.pipes))
             if r2.tank == h.tank:        # a second, separate path = the return leg
@@ -172,7 +212,8 @@ def build_model(drawing: dict) -> Model:
             u["id"], kwh, kwh / (CPW * NOM_DT), loss, loss / 24 / LOSS_DT,
             max(0.0, _num(rating(u, "chg"), 0)), max(0.0, _num(rating(u, "dis"), 0)),
             max(0.5, _num(rating(u, "hys"), DEFAULTS["hys"])),
-            min(95.0, max(5.0, _num(rating(u, "sensor"), DEFAULTS["sensor"])))))
+            min(95.0, max(5.0, _num(rating(u, "sensor"), DEFAULTS["sensor"]))),
+            str(rating(u, "ctl")) if str(rating(u, "ctl")) in ("cost", "temp") else "backup", _finite(rating(u, "swt"), 0.0)))
 
     taps, kc = [], {}
     for u in tp_u:
@@ -182,6 +223,58 @@ def build_model(drawing: dict) -> Model:
         r = route(u["id"])
         taps.append(Tap(u["id"], kind, rank, r.tank, r.pipes))
 
+    gas = [GasGrid(u["id"], max(0.0, _num(rating(u, "gasp"), 0)), max(0.0, _num(rating(u, "gasco2"), 0)))
+           for u in pick("gasgrid")]
+    gadj = {}
+    for a, b in gpipes:
+        if a in adj and b in adj:
+            gadj.setdefault(a, []).append(b)
+            gadj.setdefault(b, []).append(a)
+    for h in hps:                        # a boiler's fuel comes from the first gas grid reachable through gas pipes
+        if not h.boiler:
+            continue
+        seen_g, q = {h.id}, deque([h.id])
+        while q and h.gas < 0:
+            i = q.popleft()
+            for to in gadj.get(i, []):
+                if to in seen_g:
+                    continue
+                seen_g.add(to)
+                gi = next((k for k, g in enumerate(gas) if g.id == to), -1)
+                if gi >= 0 and h.gas < 0:
+                    h.gas = gi
+                else:
+                    q.append(to)
+
+    # electricity price of a heat pump: the first grid connection on its wired network (in the browser's search order)
+    eadj = {}
+    for a, b in wires:
+        if a in adj and b in adj:
+            eadj.setdefault(a, []).append(b)
+            eadj.setdefault(b, []).append(a)
+    grid_ids = {u["id"] for u in units if role[u["id"]] == "grid"}
+    done = set()
+    for u0 in units:
+        i0 = u0["id"]
+        if i0 in done or (i0 not in eadj and i0 not in grid_ids):
+            continue
+        comp = [i0]
+        done.add(i0)
+        for c in comp:
+            for to in eadj.get(c, []):
+                if to not in done:
+                    done.add(to)
+                    comp.append(to)
+        g0 = next((c for c in comp if c in grid_ids), None)
+        if g0 is None:
+            continue
+        gu = by_id[g0]
+        ep = (_num0(rating(gu, "pbuy"), DEFAULTS["pbuy"]), _num0(rating(gu, "pcheap"), DEFAULTS["pcheap"]),
+              _num0(rating(gu, "chfrom"), DEFAULTS["chfrom"]), _num0(rating(gu, "chto"), DEFAULTS["chto"]))
+        for h in hps:
+            if h.id in comp:
+                h.ep = ep
+
     seen = {}
     for h in hps:
         h.stage = seen.get(h.tank, 0)
@@ -189,12 +282,20 @@ def build_model(drawing: dict) -> Model:
 
     why = ""
     if not hps:
-        why = "add an air-to-water heat pump"
+        why = "add an air-to-water heat pump or a boiler"
     elif not tanks:
         why = "add a hot-water cylinder"
     elif not any(h.tank >= 0 for h in hps):
-        why = "pipe a heat pump to a cylinder, directly or through a circulator pump"
+        why = "pipe a heat pump or boiler to a cylinder, directly or through a circulator pump"
 
-    pump_info = [PumpInfo(u["id"], max(0.0, _num(rating(u, "pw"), 0)), max(0.0, _num(rating(u, "sbp"), 0)) / 1000,
-                          [k for k, h in enumerate(hps) if u["id"] in h.pump_ids]) for u in pm_u]
-    return Model(hps, tanks, pump_info, taps, not why, why)
+    pump_info = []
+    for u in pm_u:
+        ks = [k for k, h in enumerate(hps) if u["id"] in h.pump_ids]
+        head = max(0.0, _num(rating(u, "head"), 0))
+        if head > 0:     # head turns the pump's power into hydraulic power: flow from its sources' rated output at 5 K, over the efficiency
+            eff = min(1.0, max(0.1, _num(rating(u, "eff"), 60) / 100))
+            pw = 9.81 * head * sum(hps[k].cap for k in ks) / (4186 * 5) / eff
+        else:
+            pw = max(0.0, _num(rating(u, "pw"), 0))
+        pump_info.append(PumpInfo(u["id"], pw, max(0.0, _num(rating(u, "sbp"), 0)) / 1000, ks))
+    return Model(hps, tanks, pump_info, taps, not why, why, gas)

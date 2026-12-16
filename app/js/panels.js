@@ -3,12 +3,16 @@ const CAT_BLURB={G:'Heat source',W:'Circulation',S:'Storage',T:'Draw-off',P:'Ele
 
 /* The library groups parts by what they do in a system, thermal and electrical together: sources, storage, converters, distribution, loads.
    A new part goes into one of these groups by its glyph; it is listed under "Other" until it is added here. */
-const PALETTE_GROUPS=[['Sources',['ashp','pv','grid']],['Storage',['tank','bat']],['Converters',['inv','rect']],['Distribution',['pump','hbus','acbus','dcbus']],['Loads and draw-off',['dhw','load']]];
+const PALETTE_GROUPS=[['Sources',['ashp','boiler','pv','grid','gasgrid']],['Storage',['tank','bat']],['Converters',['inv','rect']],['Distribution',['pump','hbus','acbus','dcbus']],['Loads and draw-off',['dhw','load']]];
 function renderPalette(){
   const item=d=>`<div class="eqItem" draggable="true" data-eq="${d.id}" title="Click to place, or drag onto the canvas">${iconSVG(d)}<span class="nm">${esc(d.name)}</span></div>`;
-  const listed=new Set(PALETTE_GROUPS.flatMap(g=>g[1])); let h='';
-  PALETTE_GROUPS.forEach(([name,gl])=>{const items=gl.map(g=>EQ.find(d=>d.glyph===g)).filter(Boolean); if(items.length) h+=`<div class="catHead">${name}</div>`+items.map(item).join('');});
-  const rest=EQ.filter(d=>!listed.has(d.glyph)); if(rest.length) h+=`<div class="catHead">Other</div>`+rest.map(item).join('');
+  /* a part with its own group (grp, from a part family) goes there; the others go by glyph */
+  const groupOf=d=>d.grp||(PALETTE_GROUPS.find(g=>g[1].includes(d.glyph))||[])[0]||'Other';
+  const names=[...PALETTE_GROUPS.map(g=>g[0]),'Sensing and control'];
+  EQ.forEach(d=>{const g=groupOf(d); if(!names.includes(g)) names.push(g);});
+  let h='';
+  const rank=d=>{const g=PALETTE_GROUPS.find(g=>g[0]===groupOf(d));const i=g&&!d.grp?g[1].indexOf(d.glyph):-1;return i<0?999:i;};   // listed glyphs keep their order, family parts follow
+  names.forEach(name=>{const items=EQ.filter(d=>groupOf(d)===name).map((d,i)=>[d,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]); if(items.length) h+=`<div class="catHead">${name}</div>`+items.map(item).join('');});
   $('#eqList').innerHTML=h;
 }
 function initPalette(){
@@ -24,20 +28,38 @@ function initPalette(){
 }
 
 /* ---------- inspector ---------- */
+/* design ratings of a part: [label, key, default shown as placeholder, unit]; the design calculation (runCalc) reads them */
+function specFields(u){
+  const ps=psyOf(); let f=[];
+  if(isPump(u)) f=[['Head','head',20,'m'],['Efficiency','eff',60,'%']];
+  else if(isHP(u)||isChiller(u)) f=[['Rated capacity','cap','','kW'],['COP / efficiency','cop',isChiller(u)?5:4,'']];
+  else if(isFan(u)) f=[['Dry-bulb','T',ps.T,'°C'],['Relative humidity','RH',ps.RH,'%'],['Airflow','flow',ps.flow,'m³/h']];
+  else if(isCoil(u)) f=[['Leaving temperature','Tl',13,'°C'],['Leaving RH','RHl',95,'%'],['Water ΔT','dT',5,'K']];
+  else f=[['Rated capacity','cap','','kW']];
+  return f;
+}
 const EMPTY_SEL='Select a unit or a pipe to edit it. Click a part in the library to drop it on the canvas.';
 /* ratings that the Live demo reads from a part */
 function ratingRows(u){
-  const g0=defOf(u).glyph,tick=['ashp','tank','pv','bat'].includes(g0)?`<label class="c" style="margin-top:6px"><input type="checkbox" data-r="plot" ${u.s&&u.s.plot===false?'':'checked'}> Show in the live charts</label>`:'';   // off = this part's line is left out of the live demo's plots
+  if(defOf(u).nosim) return '';   // a part the live demo does not simulate has no live rating
+  const g0=defOf(u).glyph,tick=['ashp','boiler','tank','pv','bat'].includes(g0)?`<label class="c" style="margin-top:6px"><input type="checkbox" data-r="plot" ${u.s&&u.s.plot===false?'':'checked'}> Show in the live charts</label>`:'';   // off = this part's line is left out of the live demo's plots
   return tick+ratingRows0(u);
 }
 function ratingRows0(u){
   const g=defOf(u).glyph,v=k=>lvRating(u,k),n=(k,lab,unit,min,max,step)=>`<div class="fieldrow">${lab} <input type="number" data-r="${k}" min="${min}" max="${max}" step="${step}" value="${v(k)}" style="width:70px"> ${unit}</div>`;
-  if(g==='ashp') return `<div class="small muted" style="margin-top:6px">Live demo rating</div>`+n('cap','Heating output at 7 °C','kW',1.5,20,0.5)+n('sb','Standby power','W',0,500,1);
+  const nb=(k,lab,unit,min,max,step,ph)=>`<div class="fieldrow">${lab} <input type="number" data-r="${k}" min="${min}" max="${max}" step="${step}" value="${v(k)===undefined?'':v(k)}" placeholder="${ph}" style="width:70px"> ${unit}</div>`;   // a rating that may stay blank
+  if(g==='ashp') return `<div class="small muted" style="margin-top:6px">Live demo rating</div>`+n('sb','Standby power','W',0,500,1);
+  if(g==='boiler') return `<div class="small muted" style="margin-top:6px">Live demo rating</div>`+n('bcap','Rated output','kW',3,60,0.5)+n('beff','Efficiency, return water 30 °C or colder','%',80,100,0.5)+`<div class="small muted" style="margin:-2px 0 4px">Efficiency falls about 0.3 points per K as the return water gets hotter (condensing is lost above ~55 °C).</div>`;
+  if(g==='gasgrid') return `<div class="small muted" style="margin-top:6px">Live demo rating · gas grid</div>`+n('gasp','Gas price','/ kWh',0,10,0.01)+n('gasco2','CO₂ emission','kg / kWh',0,1,0.01)+`<div class="small muted" style="margin:-2px 0 4px">Wire its gas nozzle to the gas inlet of one or more boilers. Natural gas is about 0.2 kg CO₂ per kWh.</div>`;
   if(g==='pump') return `<div class="small muted" style="margin-top:6px">Live demo rating</div>`+n('pw','Electric power','kW',0,1,0.01)+n('sbp','Standby power','W',0,100,0.5);
   if(g==='tank'){ const kwh=+v('kwh'),l=Math.round(kwh/(LV_CPW*LV_NOM_DT));
     return `<div class="small muted" style="margin-top:6px">Live demo rating · storage</div>`+n('kwh','Capacity','kWh',1,500,0.5)+`<div class="small muted" style="margin:-2px 0 4px">≈ ${l} L of water (55 °C store, 8 °C mains)</div>`+
       `<label class="c"><input type="checkbox" data-r="gauge" ${u.s&&u.s.gauge?'checked':''}> Show stored-heat gauge (bar and %) in the live demo</label>`+
       n('loss','Standing loss','kWh / 24 h',0,20,0.1)+n('chg','Max charge power','kW',0,100,0.5)+n('dis','Max discharge power','kW',0,100,0.5)+`<div class="small muted">0 = no limit. A shower draws about 20 kW of heat, a kitchen tap about 13 kW.</div>`+
+      `<div class="small muted" style="margin-top:6px">Heating control · when a heat pump and a boiler share this cylinder</div>`+
+      `<div class="fieldrow">Strategy <select data-r="ctl" style="max-width:190px">${[['backup','Back-up: first source leads, the other helps'],['cost','Cheapest heat wins'],['temp','Outdoor changeover']].map(([k,t])=>`<option value="${k}"${String(v('ctl'))===k?' selected':''}>${t}</option>`).join('')}</select></div>`+
+      (String(v('ctl'))==='temp'?n('swt','Heat pump at or above, boiler below','°C outdoor',-25,25,0.5):'')+
+      (String(v('ctl'))==='cost'?`<div class="small muted">Per kWh of heat: heat pump = electricity price ÷ COP, boiler = gas price ÷ efficiency. Electricity price comes from the grid connection wired to the heat pump, gas price from the gas grid wired to the boiler.</div>`:'')+
       `<div class="small muted" style="margin-top:6px">Control</div>`+n('hys','Hysteresis (start below set-point)','K',0.5,20,0.5)+n('sensor','Control sensor height','%',5,95,5)+`<div class="small muted">Lower sensor and smaller hysteresis keep the cylinder fuller, with more starts. The cylinder always loses its standing loss, running or not.</div>`; }
   if(g==='pv') return `<div class="small muted" style="margin-top:6px">Live demo rating · solar PV (DC)</div>`+n('kwp','Peak power','kWp',0.5,50,0.5)+`<div class="small muted">PV makes DC. Wire it to a battery on the DC side and to an inverter, which gives AC to the house. PV serves the house first.</div>`;
   if(g==='bat') return `<div class="small muted" style="margin-top:6px">Live demo rating · battery (DC)</div>`+n('bkwh','Capacity','kWh',0.5,200,0.5)+
@@ -56,9 +78,13 @@ function renderSelection(){
   const b=$('#selBody');
   if(SEL.kind==='unit'&&unit(SEL.id)){
     const u=unit(SEL.id),d=defOf(u); b.className='';
+    const calc=runCalcSafe(); const row=calc&&calc.rows.find(r=>r.id===u.id);
     b.innerHTML=`<div style="margin-bottom:8px"><b>${esc(u.id)}</b> · ${esc(d.name)} · rotation ${u.rot||0}°${u.mir?' · mirrored':''}</div>
     <div class="fieldrow">Name <input type="text" data-f="name" value="${esc(u.name)}" style="width:150px"></div>${ratingRows(u)}
-    <div class="fieldrow"><button class="btn" data-act="rotL">↺ 90°</button><button class="btn" data-act="rotR">↻ 90°</button><button class="btn" data-act="mirror">Mirror</button><button class="btn" data-act="delete">Delete</button></div>`;
+    <div class="fieldrow"><button class="btn" data-act="rotL">↺ 90°</button><button class="btn" data-act="rotR">↻ 90°</button><button class="btn" data-act="mirror">Mirror</button><button class="btn" data-act="delete">Delete</button></div>
+    <hr class="sp"><div><b>Ratings</b> <span class="small muted">leave empty for the default</span></div>
+    ${specFields(u).map(([l,k,ph,un])=>`<div class="fieldrow" style="margin:7px 0">${l} <input type="number" data-s="${k}" value="${(u.s&&u.s[k]!==undefined)?u.s[k]:''}" placeholder="${ph}" style="width:62px"> ${un}</div>`).join('')}
+    ${row&&row.res.length&&psyOf().on?`<div class="small" style="margin-top:6px"><b>Computed</b><br>${row.res.map(([l,v,un,dp])=>`${l} ${fmtRes(v,dp)} ${un}`).join('<br>')}</div>`:''}`;
   } else if(SEL.kind==='pipe'&&pipeById(SEL.id)){
     const p=pipeById(SEL.id); b.className='';
     b.innerHTML=`<div style="margin-bottom:8px"><b>${p.id}</b> · ${p.f==='p'||p.f==='d'?FLUIDS[p.f].name+' wire':FLUIDS[p.f].name+' pipe'}</div>
@@ -69,9 +95,11 @@ function renderSelection(){
 function initSelection(){
   const b=$('#selBody');
   b.addEventListener('change',e=>{
-    const t=e.target,u=SEL.kind==='unit'?unit(SEL.id):null,f=t.dataset.f,r=t.dataset.r; if(!u||(!f&&!r)) return;
+    const t=e.target,u=SEL.kind==='unit'?unit(SEL.id):null,f=t.dataset.f,r=t.dataset.r;
+    if(t.dataset.s&&u){ u.s=u.s||{}; if(t.value==='') delete u.s[t.dataset.s]; else u.s[t.dataset.s]=+t.value; changed(); return; }
+    if(!u||(!f&&!r)) return;
     if(f==='name') u.name=t.value;
-    if(r){ u.s=u.s||{}; if(t.type==='checkbox') u.s[r]=t.checked; else if(t.tagName==='SELECT') u.s[r]=t.value; else{const lo=+t.min,hi=+t.max,x=+t.value; u.s[r]=Math.max(lo,Math.min(hi,isFinite(x)&&t.value!==''?x:LV_DEF[r]));} }
+    if(r){ u.s=u.s||{}; if(t.type==='checkbox') u.s[r]=t.checked; else if(t.tagName==='SELECT') u.s[r]=t.value; else if(t.value===''&&LV_DEF[r]===undefined) delete u.s[r]; else{const lo=+t.min,hi=+t.max,x=+t.value; u.s[r]=Math.max(lo,Math.min(hi,isFinite(x)&&t.value!==''?x:LV_DEF[r]));} }
     changed();
   });
   b.addEventListener('click',e=>{

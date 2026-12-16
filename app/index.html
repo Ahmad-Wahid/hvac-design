@@ -5,17 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0e1520">
 <title>HVAC Design — draw HVAC and energy systems and watch a day run</title>
-<meta name="description" content="Open-source editor and day simulator for HVAC and building energy systems: draw heat pumps, hot-water storage, solar PV, batteries, converters and the grid as a schematic, then run a live 24-hour simulation.">
+<meta name="description" content="Source-available editor and day simulator for HVAC and building energy systems: draw heat pumps, hot-water storage, solar PV, batteries, converters and the grid as a schematic, then run a live 24-hour simulation.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="icon" type="image/svg+xml" href="img/favicon.svg">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <!-- ============ top bar ============ -->
 <header id="top">
-  <button class="brand" id="btnAbout" title="About HVAC Design">
-    <span class="wm">HVAC <b>Design</b></span>
-  </button>
+  <div class="brand">
+    <img class="logo" src="img/gridtherm_logo_dark.svg" alt="GridTherm">
+    <span class="wm">HVAC Design</span>
+  </div>
   <div class="grp">
     <button class="ibtn" id="btnNew" title="New empty drawing"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M14 3v4h4"/></svg></button>
     <button class="ibtn fileBtn" id="btnOpen" title="Open a drawing from a .json file (Ctrl+O)"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
@@ -42,6 +44,7 @@
     <button class="rbtn" id="btnFit" title="Fit everything in view"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg><span>Fit</span></button>
     <span class="rsp"></span>
     <button class="rbtn" id="btnAir" title="Heat-pump output and COP against outdoor air temperature"><svg viewBox="0 0 24 24"><path d="M4 20V5 M4 20h16 M5 17c4 0 7-3 9-9"/><circle cx="14" cy="8" r="1.3"/><circle cx="8" cy="15" r="1.3"/></svg><span>Air chart</span></button>
+    <button class="rbtn" id="btnCalc" title="Unit results: loads, flows and power from the ratings"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg><span>Results</span></button>
     <span class="rsp grow"></span>
     <button class="rbtn" id="btnSet" title="Grid, units and display options"><svg viewBox="0 0 24 24"><path d="M5 7h9M18 7h1M5 17h3M12 17h7"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Options</span></button>
     <button class="rbtn" id="btnHelp" title="Guide and shortcuts (F1)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.7 9.6a2.4 2.4 0 1 1 3.4 2.2c-.8.4-1.1.9-1.1 1.7 M12 16.8v.2"/></svg><span>Guide</span></button>
@@ -88,6 +91,7 @@
 <div class="pop" id="tplPanel"></div>
 <div class="pop" id="setPanel"></div>
 <div class="modalbg" id="airPanel"><div class="modal" style="width:720px"></div></div>
+<div class="modalbg" id="calcPanel"><div class="modal" style="width:820px"></div></div>
 <div class="modalbg" id="aboutPanel"><div class="modal" style="width:480px"></div></div>
 <div class="modalbg" id="helpOverlay"><div class="modal"></div></div>
 <div class="ctx" id="ctxMenu"></div>
@@ -99,12 +103,29 @@
 </div></div>
 
 <script src="js/catalog.js"></script>
+<script src="js/symbols.js"></script>
+<script src="js/parts/valves.js"></script>
+<script src="js/parts/pumps.js"></script>
+<script src="js/parts/exchangers.js"></script>
+<script src="js/parts/boilers.js"></script>
+<script src="js/parts/heatpumps.js"></script>
+<script src="js/parts/ground.js"></script>
+<script src="js/parts/solarthermal.js"></script>
+<script src="js/parts/chillers.js"></script>
+<script src="js/parts/generation.js"></script>
+<script src="js/parts/electrical.js"></script>
+<script src="js/parts/storage.js"></script>
+<script src="js/parts/emitters.js"></script>
+<script src="js/parts/air.js"></script>
+<script src="js/parts/recovery.js"></script>
+<script src="js/parts/sensors.js"></script>
 <script src="js/templates.js"></script>
 <script src="js/core.js"></script>
 <script src="js/view2d.js"></script>
 <script src="js/panels.js"></script>
 <script src="js/dialogs.js"></script>
 <script src="js/live.js"></script>
+<script src="js/live-cool.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

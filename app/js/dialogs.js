@@ -82,7 +82,7 @@ function openAirChart(){
 
 /* ---------- guide / about ---------- */
 function openAbout(){const m=$('#aboutPanel');m.style.display='flex';m.querySelector('.modal').innerHTML=`<button class="x" id="abX">×</button><h3>About HVAC Design</h3>
- <p class="small">HVAC Design is an open-source editor and day simulator for HVAC and building energy systems. Draw sources, storage, converters, distribution and loads as a schematic, wire them, and run the whole system through a day in the <b>Live demo</b>.</p>
+ <p class="small">HVAC Design is a source-available editor and day simulator for HVAC and building energy systems. Draw sources, storage, converters, distribution and loads as a schematic, wire them, and run the whole system through a day in the <b>Live demo</b>.</p>
  <ul class="small" style="line-height:1.75"><li>${EQ.length} parts in five groups: sources, storage, converters, distribution and loads</li><li>Connect nozzles with automatic right-angle routing</li><li>A 24-hour simulation of hot water (tank layers, compressor cycles, defrost, draw-offs) and electricity (PV, battery, grid, house), with the flow animated on every pipe and wire</li></ul>
  <p class="small muted">Everything stays in your browser — nothing is uploaded. Your drawing is backed up automatically.</p>`;
  m.querySelector('#abX').onclick=()=>m.style.display='none';m.onclick=e=>{if(e.target===m)m.style.display='none';};}
@@ -184,4 +184,24 @@ function initFileIO(){
   addEventListener('dragover',e=>{if(!has(e))return;e.preventDefault();e.dataTransfer.dropEffect='copy';});
   addEventListener('dragleave',e=>{if(!has(e))return;if(--depth<=0){depth=0;document.body.classList.remove('dropping');}});
   addEventListener('drop',e=>{if(!has(e))return;e.preventDefault();depth=0;document.body.classList.remove('dropping');fileOpenFrom(e.dataTransfer.files[0]);});
+}
+
+/* ---------- unit results: the design calculation as a table ---------- */
+function openCalc(){
+  const m=$('#calcPanel'); m.style.display='flex'; const box=m.querySelector('.modal');
+  const draw=()=>{const ps=psyOf(),R=runCalc();
+    let rows='';R.rows.forEach(r=>{rows+=`<tr class="sepr"><td style="width:300px"><b>${esc(r.name)}</b><br><span class="small muted mono">${esc(r.id)}</span></td><td style="width:270px">${r.specs.map(([l,v,u])=>`${l} <span class="mono">${fmtRes(v,v%1?1:0)}</span> ${u}`).join('<br>')}</td><td class="res">${r.res.map(([l,v,u,d])=>`${l} <b>${fmtRes(v,d)}</b> ${u}`).join('<br>')}</td></tr>`;});
+    box.innerHTML=`<button class="x" id="calcX">×</button><h3>Unit results · steady state</h3>
+    <div class="row"><label class="c" style="margin:0"><input type="checkbox" id="calcOn" ${ps.on?'checked':''}> Solve the air path and unit loads</label><button class="btn" id="calcCsv">Download CSV</button></div>
+    <div class="row">Outdoor air <input type="number" id="psT" value="${ps.T}" style="width:56px"> °C <input type="number" id="psRH" value="${ps.RH}" style="width:56px"> %RH · Airflow <input type="number" id="psQ" value="${ps.flow}" style="width:70px"> m³/h · Atmospheric pressure <input type="number" id="psP" value="${ps.P}" step="any" style="width:76px"> kPa</div>
+    ${ps.on?`<table class="tb" style="margin-top:6px"><tr><th>Equipment</th><th>Specs &amp; design values</th><th>Results</th></tr>${rows}</table>`:'<p class="small muted" style="margin-top:12px">Solving is off. Tick the first box above to compute loads and power from the schematic.</p>'}
+    <p class="small muted" style="margin-top:12px">Set per-unit ratings in the Inspect tab. Coil water flow follows from its water ΔT, a plant’s load is the sum of the coils on its loop, and its power is load ÷ COP.</p>`;
+    const g=id=>box.querySelector('#'+id);
+    g('calcX').onclick=()=>m.style.display='none';
+    g('calcOn').onchange=e=>{ps.on=e.target.checked;changed();draw();};
+    g('psT').onchange=e=>{ps.T=num(e.target.value,32);changed();draw();};g('psRH').onchange=e=>{ps.RH=num(e.target.value,60);changed();draw();};
+    g('psQ').onchange=e=>{ps.flow=num(e.target.value,3000);changed();draw();};g('psP').onchange=e=>{ps.P=num(e.target.value,101.325);changed();draw();};
+    g('calcCsv').onclick=()=>{const R2=runCalc();let csv='Equipment,ID,Specs,Results\n';R2.rows.forEach(r=>{csv+=`"${r.name}",${r.id},"${r.specs.map(s=>s[0]+' '+s[1]+' '+s[2]).join('; ')}","${r.res.map(s=>s[0]+' '+fmtRes(s[1],s[3])+' '+s[2]).join('; ')}"\n`;});
+      const a=document.createElement('a'); a.download='unit-results.csv'; a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);};};
+  draw(); m.onclick=e=>{if(e.target===m)m.style.display='none';};
 }

@@ -23,15 +23,15 @@ const golden = vm.runInContext(`
     return [name, {
       ok: true,
       model: {
-        hps: model.hps.map(({ id, tank, stage, pumpIds, ret, cap }) =>
-          ({ id, tank, stage, pumpIds, ret: ret !== null, cap })),
+        hps: model.hps.map(({ id, tank, stage, pumpIds, ret, cap, boiler }) =>
+          ({ id, tank, stage, pumpIds, ret: ret !== null, cap, boiler })),
         tanks: model.tanks.map(({ id, vol, UA, hys, sensor, kwh }) =>
           ({ id, vol, UA, hys, sensor, kwh })),
         taps: model.taps.map(({ id, tank, rank }) => ({ id, tank, rank }))
       },
       summary: {
         electricity_kwh: s.eel, pumps_kwh: s.eelPump, standby_kwh: s.eelSb,
-        heat_kwh: s.qc, spf: s.spf, tap_water_l: s.vol, tap_heat_kwh: s.ed,
+        fuel_kwh: s.fuel, boiler_heat_kwh: s.qb, gas_kwh: s.gasKwh, gas_cost: s.gasCost, gas_co2_kg: s.gasCo2, heat_kwh: s.qc, spf: s.spf, tap_water_l: s.vol, tap_heat_kwh: s.ed,
         starts: s.starts, standing_loss_kwh: s.loss, charge_limited_min: s.limChg,
         discharge_limited_tap_min: s.limDis, running_hours: s.runH,
         min_delivery_c: s.minDel, lukewarm_tap_min: s.luke,
@@ -41,7 +41,7 @@ const golden = vm.runInContext(`
       samples: [0, 300, 430, 700, 1000, 1439].map(minute => {
         const row = trace[minute];
         return {
-          minute, outdoor: row.tout, elec_kw: row.p, heat_kw: row.q,
+          minute, outdoor: row.tout, elec_kw: row.p, heat_kw: row.q, fuel_kw: row.fk,
           tk: row.tk.map(layer => Array.from(layer)),
           hp_q: row.hp.map(hp => hp.q), hp_on: row.hp.map(hp => hp.on),
           tap_flow: row.tp.map(tap => tap.fl), tap_temp: row.tp.map(tap => tap.td)

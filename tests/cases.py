@@ -8,11 +8,15 @@ def _u(i, t, **s):
     return {"id": i, "type": t, "name": i, "s": s}
 
 
-def _p(a, b, n):
-    return {"id": f"p{n}", "a": {"u": a}, "b": {"u": b}}
+def _p(a, b, n, f=None):
+    p = {"id": f"p{n}", "a": {"u": a}, "b": {"u": b}}
+    if f:
+        p["f"] = f
+    return p
 
 
 HP, PUMP, TANK, TAP = "air-to-water-heat-pump", "circulator-pump", "hot-water-cylinder", "hot-water-tap"
+BOILER, GASGRID, GRID = "gas-oil-boiler", "gas-grid-connection", "grid-connection"
 
 
 def with_units(base, set_=None, add_units=(), add_pipes=()):
@@ -20,11 +24,17 @@ def with_units(base, set_=None, add_units=(), add_pipes=()):
     for uid, s in (set_ or {}).items():
         next(u for u in d["units"] if u["id"] == uid)["s"].update(s)
     d["units"] += [copy.deepcopy(u) for u in add_units]
-    d["pipes"] += [_p(a, b, len(d["pipes"]) + 1 + i) for i, (a, b) in enumerate(add_pipes)]
+    d["pipes"] += [_p(a, b, len(d["pipes"]) + 1 + i, *f) for i, (a, b, *f) in enumerate(add_pipes)]
     return d
 
 
 S = starter()
+BOILER_ONLY = {
+    "name": "Boiler hot-water loop",
+    "units": [_u("boiler", BOILER, bcap=12, beff=98)] + [copy.deepcopy(u) for u in S["units"][1:]],
+    "pipes": [_p("boiler", "pump", 1)] + copy.deepcopy(S["pipes"][1:]),
+}
+BOTH = with_units(S, None, [_u("boiler", BOILER, bcap=12, beff=98), _u("pump2", PUMP)], [("boiler", "pump2"), ("pump2", "tank")])
 CASES = {
     "starter": {"drawing": S, "params": {}},
     "cold_sp50_dem15": {"drawing": S, "params": {"climate": "cold", "sp": 50, "dem": 1.5}},
@@ -47,5 +57,23 @@ CASES = {
                       "params": {"climate": "cold"}},
     "loose_hp": {"drawing": with_units(S, None, [_u("hpX", HP)]), "params": {}},
     "extra_draws": {"drawing": S, "params": {"extra": [{"tap": "t1", "s": 100, "d": 30}, {"tap": "t2", "s": 1430, "d": 25}]}},
+    "boiler_only": {"drawing": BOILER_ONLY, "params": {}},
+    "boiler_cold_sp60": {"drawing": with_units(BOILER_ONLY, {"boiler": {"bcap": 6, "beff": 92}}), "params": {"climate": "cold", "sp": 60}},
+    "boiler_charge_limited": {"drawing": with_units(BOILER_ONLY, {"tank": {"chg": 4}}), "params": {}},
+    "heat_pump_and_boiler": {"drawing": BOTH, "params": {"climate": "cold"}},
+    "boiler_gas_grid": {"drawing": with_units(BOILER_ONLY, None, [_u("gas", GASGRID, gasp=0.12, gasco2=0.25)],
+                                              [("gas", "boiler", "g")]), "params": {}},
+    "ctl_cost_default_prices": {"drawing": with_units(BOTH, {"tank": {"ctl": "cost"}}), "params": {"climate": "cold"}},
+    "ctl_cost_dear_electricity": {"drawing": with_units(BOTH, {"tank": {"ctl": "cost"}}, [_u("grid", GRID, pbuy=0.5)], [("grid", "hp", "p")]),
+                                  "params": {"climate": "winter"}},
+    "ctl_cost_cheap_night": {"drawing": with_units(BOTH, {"tank": {"ctl": "cost"}}, [_u("grid", GRID, pbuy=0.4, pcheap=0.03, chfrom=22, chto=6)],
+                                                   [("grid", "hp", "p")]), "params": {"climate": "mild"}},
+    "ctl_temp_changeover_0": {"drawing": with_units(BOTH, {"tank": {"ctl": "temp", "swt": 0}}), "params": {"climate": "cold"}},
+    "ctl_temp_changeover_5": {"drawing": with_units(BOTH, {"tank": {"ctl": "temp", "swt": 5}}), "params": {"climate": "winter"}},
+    "ctl_ignored_without_boiler": {"drawing": with_units(S, {"tank": {"ctl": "cost"}}), "params": {}},
+    "boiler_loose": {"drawing": with_units(S, None, [_u("boilerX", BOILER)]), "params": {}},
+    "rated_cop": {"drawing": with_units(S, {"hp": {"cop": 3.2}}), "params": {"climate": "cold"}},
+    "pump_head": {"drawing": with_units(S, {"pump": {"head": 20, "eff": 60}}), "params": {}},
+    "pump_head_boiler": {"drawing": with_units(BOILER_ONLY, {"pump": {"head": 12, "eff": 45}}), "params": {}},
     "two_taps_same_kind": {"drawing": with_units(S, None, [_u("t3", TAP, kind="shower")], [("tank", "t3")]), "params": {}},
 }

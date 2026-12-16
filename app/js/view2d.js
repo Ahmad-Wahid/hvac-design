@@ -1,6 +1,6 @@
 /* 2D schematic view: render + interaction */
 const V={x:40,y:20,k:1};
-const CATFILL={G:'#ffe1d6',S:'#fff0c9',T:'#dcf3e6',W:'#e9e2fa',P:'#e3edfb'};
+const CATFILL={G:'#ffe1d6',S:'#fff0c9',T:'#dcf3e6',W:'#e9e2fa',P:'#e3edfb',A:'#dcecfb',C:'#e8edf3'};
 let GUIDES=[]; let MOUSE={x:0,y:0};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');

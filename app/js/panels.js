@@ -11,8 +11,12 @@ function renderPalette(){
   const names=[...PALETTE_GROUPS.map(g=>g[0]),'Sensing and control'];
   EQ.forEach(d=>{const g=groupOf(d); if(!names.includes(g)) names.push(g);});
   let h='';
+  const q=($('#eqSearch').value||'').trim().toLowerCase();   // the search box: every word must appear in the part's name, symbol or group
+  const words=q.split(/\s+/).filter(Boolean);
+  const match=d=>{const t=(d.name+' '+(d.code||'')+' '+d.glyph+' '+groupOf(d)).toLowerCase();return words.every(w=>t.includes(w));};
   const rank=d=>{const g=PALETTE_GROUPS.find(g=>g[0]===groupOf(d));const i=g&&!d.grp?g[1].indexOf(d.glyph):-1;return i<0?999:i;};   // listed glyphs keep their order, family parts follow
-  names.forEach(name=>{const items=EQ.filter(d=>groupOf(d)===name).map((d,i)=>[d,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]); if(items.length) h+=`<div class="catHead">${name}</div>`+items.map(item).join('');});
+  names.forEach(name=>{const items=EQ.filter(d=>groupOf(d)===name&&match(d)).map((d,i)=>[d,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]); if(items.length) h+=`<div class="catHead">${name}</div>`+items.map(item).join('');});
+  if(!h) h='<div class="muted small" style="padding:8px">No part matches that search.</div>';
   $('#eqList').innerHTML=h;
 }
 function initPalette(){
@@ -25,6 +29,7 @@ function initPalette(){
     if(u){selectUnit(u.id);changed();toast('Placed '+u.name,true); if(isCompact())setPanel('left',false);}
   });
   list.addEventListener('dragstart',e=>{const it=e.target.closest('[data-eq]');if(it)e.dataTransfer.setData('text/eq',it.dataset.eq);});
+  $('#eqSearch').addEventListener('input',renderPalette);
 }
 
 /* ---------- inspector ---------- */

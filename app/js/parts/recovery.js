@@ -1,1 +1,40 @@
-/* Heat recovery and humidity control: filled in by its own change. */
+/* Heat recovery and humidity control: parts in the library. They can be placed, wired and rated; the live demo runs the parts listed in simParts at the end. */
+addParts([
+['Rotary recovery wheel','A','wheelhx','RHW',{p:'L25:a=oa_in>in,L75:a=ra_out>in,R25:a=sa_out>out,R75:a=ra_in>out',w:60,h:60,grp:'Converters'}],
+['Counter-flow plate recuperator','A','wheelhx','CF',{p:'L25:a=oa_in>in,L75:a=ra_out>in,R25:a=sa_out>out,R75:a=ra_in>out',w:60,h:60,grp:'Converters'}],
+['Enthalpy recovery ventilator','A','wheelhx','ERV',{p:'L25:a=oa_in>in,L75:a=ra_out>in,R25:a=sa_out>out,R75:a=ra_in>out',w:60,h:60,grp:'Converters'}],
+['Heat-pipe recovery unit','A','wheelhx','HP',{p:'L25:a=oa_in>in,L75:a=ra_out>in,R25:a=sa_out>out,R75:a=ra_in>out',w:60,h:60,grp:'Converters'}],
+['Sensible recovery core','A','wheelhx','SHX',{p:'L25:a=oa_in>in,L75:a=ra_out>in,R25:a=sa_out>out,R75:a=ra_in>out',w:60,h:60,grp:'Converters'}],
+['Single-core recovery HX','A','wheelhx','SHX',{p:'L25:a=oa_in>in,L75:a=ra_out>in,R25:a=sa_out>out,R75:a=ra_in>out',w:60,h:60,grp:'Converters'}],
+['Coil-loop recovery pair','A','wheelhx','RAC',{p:'L25:a=oa_in>in,L75:a=ra_out>in,R25:a=sa_out>out,R75:a=ra_in>out',w:60,h:60,grp:'Converters'}],
+['Indirect evaporative exchanger','A','wheelhx','IEC',{p:'L25:a=oa_in>in,L75:a=ra_out>in,R25:a=sa_out>out,R75:a=ra_in>out',w:60,h:60,grp:'Converters'}],
+['Desiccant wheel','A','wheel','',{p:'L25:a=pa_in>in,L75:a=ra_in>in,R25:a=pa_out>out,R75:a=ra_out>out',w:34,h:64,grp:'Converters'}],
+['Adiabatic humidifier','A','humid','',{p:'L50:a=in>in,R50:a=out>out,B100:w=water>out',w:52,h:48,grp:'Converters'}],
+['Steam-injection humidifier','A','humid','STM',{p:'L50:a=in>in,R50:a=out>out,B100:w=water>out',w:52,h:48,grp:'Converters'}],
+['Direct evaporative pad','A','humid','DEC',{p:'L50:a=in>in,R50:a=out>out,B100:w=water>out',w:52,h:48,grp:'Converters'}],
+['Dehumidifier unit','A','humid','',{p:'L50:a=in>in,R50:a=out>out,B100:w=water>out',w:52,h:48,grp:'Converters'}],
+['Liquid-desiccant absorber','A','humid','LDD',{p:'L50:a=in>in,R50:a=out>out,T25:w=sol_in>in,B75:w=sol_out>out',w:52,h:48,grp:'Converters'}],
+['Desiccant solution regenerator','A','humid','REG',{p:'L50:a=in>in,R50:a=out>out,T25:w=sol_in>in,B75:w=sol_out>out',w:52,h:48,grp:'Converters'}]
+]);
+
+
+/* Starter: needs the recovery, ground, air handling and emitter families */
+addStarter({name:'Recovery ventilation with earth duct',desc:'Earth-to-air pre-conditioning, rotary recovery wheel, supply and extract fans for one zone',
+ u:[['ed','Earth-to-air duct',0,0],['rw','Rotary recovery wheel',1,0],['sf','Air fan',2,0,'Supply fan'],['z','Zone (displacement ventilation)',3,0],['ef','Air fan',2,1.2,'Extract fan']],
+ p:[['ed','rw','a'],['rw','sf','a'],['sf','z','a'],['z','ef','a'],['ef','rw','a']]});
+
+/* How the live demo runs these parts: role, kind and default ratings */
+simParts({
+  'Adiabatic humidifier':{r:'apass'},
+  'Steam-injection humidifier':{r:'apass'},
+  'Direct evaporative pad':{r:'apass'},
+  'Dehumidifier unit':{r:'apass'},
+  'Rotary recovery wheel':{r:'arec',d:{eff:75}},
+  'Counter-flow plate recuperator':{r:'arec',d:{eff:85}},
+  'Enthalpy recovery ventilator':{r:'arec',d:{eff:70}},
+  'Heat-pipe recovery unit':{r:'arec',d:{eff:55}},
+  'Sensible recovery core':{r:'arec',d:{eff:70}},
+  'Single-core recovery HX':{r:'arec',d:{eff:65}},
+  'Coil-loop recovery pair':{r:'arec',d:{eff:50}},
+  'Indirect evaporative exchanger':{r:'arec',d:{eff:60}},
+  'Desiccant wheel':{r:'arec',d:{eff:60}}});

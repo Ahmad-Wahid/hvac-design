@@ -82,7 +82,7 @@ function openAirChart(){
 
 /* ---------- guide / about ---------- */
 function openAbout(){const m=$('#aboutPanel');m.style.display='flex';m.querySelector('.modal').innerHTML=`<button class="x" id="abX">×</button><h3>About HVAC Design</h3>
- <p class="small">HVAC Design is an open-source editor and day simulator for HVAC and building energy systems. Draw sources, storage, converters, distribution and loads as a schematic, wire them, and run the whole system through a day in the <b>Live demo</b>.</p>
+ <p class="small">HVAC Design is a source-available editor and day simulator for HVAC and building energy systems. Draw sources, storage, converters, distribution and loads as a schematic, wire them, and run the whole system through a day in the <b>Live demo</b>.</p>
  <ul class="small" style="line-height:1.75"><li>${EQ.length} parts in five groups: sources, storage, converters, distribution and loads</li><li>Connect nozzles with automatic right-angle routing</li><li>A 24-hour simulation of hot water (tank layers, compressor cycles, defrost, draw-offs) and electricity (PV, battery, grid, house), with the flow animated on every pipe and wire</li></ul>
  <p class="small muted">Everything stays in your browser — nothing is uploaded. Your drawing is backed up automatically.</p>`;
  m.querySelector('#abX').onclick=()=>m.style.display='none';m.onclick=e=>{if(e.target===m)m.style.display='none';};}

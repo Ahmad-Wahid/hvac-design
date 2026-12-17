@@ -16,4 +16,4 @@ const TPL = [
  p:[['pv.out','dc.b1','d'],['dc.b2','inv.in','d'],['inv.out','home.in1','p'],['bat.bus3','dc.b5','d'],['rect.out','dc.b6','d'],['home.in3','rect.in','p'],['home.out2','grid.bus','p']]}
 ];
 /* starters from the part families: only those whose parts are all in the library */
-TPL.push(...MORE_TPL.filter(t=>t.u.every(r=>EQ_BY_NAME[r[1]])));
+TPL.push(...MORE_TPL.filter(t=>!t.hidden&&t.u.every(r=>EQ_BY_NAME[r[1]])));   // a starter marked hidden stays out of the menu; its parts stay in the library

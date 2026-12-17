@@ -5,17 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0e1520">
 <title>HVAC Design — draw HVAC and energy systems and watch a day run</title>
-<meta name="description" content="Open-source editor and day simulator for HVAC and building energy systems: draw heat pumps, hot-water storage, solar PV, batteries, converters and the grid as a schematic, then run a live 24-hour simulation.">
+<meta name="description" content="Source-available editor and day simulator for HVAC and building energy systems: draw heat pumps, hot-water storage, solar PV, batteries, converters and the grid as a schematic, then run a live 24-hour simulation.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="icon" type="image/svg+xml" href="img/favicon.svg">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <!-- ============ top bar ============ -->
 <header id="top">
-  <button class="brand" id="btnAbout" title="About HVAC Design">
-    <span class="wm">HVAC <b>Design</b></span>
-  </button>
+  <div class="brand">
+    <img class="logo" src="img/gridtherm_logo_dark.svg" alt="GridTherm">
+    <span class="wm">HVAC Design</span>
+  </div>
   <div class="grp">
     <button class="ibtn" id="btnNew" title="New empty drawing"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M14 3v4h4"/></svg></button>
     <button class="ibtn fileBtn" id="btnOpen" title="Open a drawing from a .json file (Ctrl+O)"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>

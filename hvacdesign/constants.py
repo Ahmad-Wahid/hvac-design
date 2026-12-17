@@ -1,4 +1,4 @@
-"""Fixed data of the live demo: ratings defaults, climates, tap outlets and the daily draw-off schedule."""
+"""Fixed data of the simulation: ratings defaults, climates, tap outlets and the daily draw-off schedule."""
 from __future__ import annotations
 
 # Ratings a part can carry. A part that has none of its own uses these.

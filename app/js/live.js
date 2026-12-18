@@ -88,8 +88,9 @@ function liveModel(){
   /* gas: a gas grid joined by gas pipes (f 'g') to a boiler's gas inlet meters that boiler's fuel; a boiler with no gas pipe still runs, unmetered */
   const gasU=pick('gasgrid'),gadj={}; S.pipes.forEach(p=>{if(p.f!=='g'||!adj[p.a.u]||!adj[p.b.u])return;(gadj[p.a.u]=gadj[p.a.u]||[]).push(p.b.u);(gadj[p.b.u]=gadj[p.b.u]||[]).push(p.a.u);});
   const gas=gasU.map(u=>({u,id:u.id,price:Math.max(0,+lvRating(u,'gasp')||0),co2:Math.max(0,+lvRating(u,'gasco2')||0)}));
-  hps.forEach(h=>{h.gas=-1; if(!h.boiler) return; const seenG=new Set([h.id]),q=[h.id];
-    while(q.length&&h.gas<0){const id=q.shift(); (gadj[id]||[]).forEach(to=>{if(seenG.has(to))return; seenG.add(to); const gi=gas.findIndex(g=>g.id===to); if(gi>=0&&h.gas<0) h.gas=gi; else q.push(to);});}});
+  const gasOf=uid=>{let gi=-1; const seenG=new Set([uid]),q=[uid];      // the gas grid a part's gas pipes lead to (-1 = none: its fuel is not metered)
+    while(q.length&&gi<0){const id=q.shift(); (gadj[id]||[]).forEach(to=>{if(seenG.has(to))return; seenG.add(to); const k=gas.findIndex(g=>g.id===to); if(k>=0&&gi<0) gi=k; else q.push(to);});} return gi;};
+  hps.forEach(h=>{h.gas=h.boiler?gasOf(h.id):-1;});
   const seen={}; hps.forEach(h=>{if(h.kind==='sol'){h.stage=0;return;} h.stage=seen[h.tank]||0;seen[h.tank]=h.stage+1;});
   /* space-heating loads (radiators, panels, hot-water coils): each draws from the store it is piped to; pumps between them run while it draws */
   const ems=pick('emit').filter(u=>!cold.has(u.id)).map(u=>{const sm=simOf(defOf(u));const e={u,id:u.id,kind:sm.k||'rad',cap:Math.max(.1,+lvRating(u,'cap')||1),...route(u)};
@@ -146,7 +147,7 @@ function liveModel(){
       else if(r==='dcbus')n.k=where[u.id];
       else if(r==='acbus'){}
       else if(r==='grid'){n.gi=num2(u,'gimp');n.ge=num2(u,'gexp');} else if(r==='load'){n.w=num2(u,'use');n.ev=simOf(defOf(u)).prof==='ev';}
-      else if(r==='acgen'){const sm=simOf(defOf(u));n.w=num2(u,'cap');n.kind=sm.k;n.eff=Math.max(.05,num2(u,'eff')/100);n.h2=/fuel-cell/i.test(defOf(u).name);}      // wind, or a generator that runs on demand
+      else if(r==='acgen'){const sm=simOf(defOf(u));n.w=num2(u,'cap');n.kind=sm.k;n.eff=Math.max(.05,num2(u,'eff')/100);n.h2=/fuel-cell/i.test(defOf(u).name);n.gas=n.kind==='disp'&&!n.h2?gasOf(u.id):-1;}      // wind, or a generator that runs on demand
       else if(r==='elz'){n.w=num2(u,'cap');n.k=where[u.id];}
       else if(r==='src'&&simOf(defOf(u)).k==='chp'){n.r='acgen';n.kind='chp';n.k=hpU.indexOf(u);}      // a CHP's electricity follows its heat day
       else if(r==='src')n.k=hpU.indexOf(u); else if(r==='mover')n.k=pmU.indexOf(u); else return null; return n;}).filter(Boolean);
@@ -310,7 +311,7 @@ function livePv(M,tr){
   const raw=[];for(let m=0;m<1440;m++){const h=m/60;raw.push(LV_LOAD.find(x=>h>=x[0]&&h<x[1])[2]);}
   const rs=raw.reduce((a,b)=>a+b,0),Z=()=>new Array(1440).fill(0),unit1=rs>0?60/rs:0;
   const o={g:Z(),l:Z(),c:Z(),d:Z(),s:Z(),i:Z(),e:Z(),u:Z(),x:Z(),ug:Z(),xg:Z(),cv:Z(),pb:Z(),ps:Z(),cap:0,wf:{},net:[],bat:{},pv:{}};
-  const T={gen:0,load:0,direct:0,toBat:0,fromBat:0,imp:0,exp:0,unserved:0,curtailed:0,hp:0,hpSolar:0,convLoss:0,expDc:0,gridChg:0,cost:0,income:0,chgCost:0,acGen:0,acFuel:0,elz:0,h2in:0,h2out:0,ev:0};
+  const T={gen:0,load:0,direct:0,toBat:0,fromBat:0,imp:0,exp:0,unserved:0,curtailed:0,hp:0,hpSolar:0,convLoss:0,expDc:0,gridChg:0,cost:0,income:0,chgCost:0,acGen:0,acFuel:0,gasK:0,gasC:0,gasCo2:0,elz:0,h2in:0,h2out:0,ev:0};
   /* hydrogen: one store for the whole drawing, filled by electrolysers and used by fuel cells; it starts the day with LV_H2_0 kWh */
   const anyH2=M.nets.some(N=>N.nodes.some(n=>n.r==='elz'||n.h2)); let h2=anyH2?LV_H2_0:0; o.h2=Z(); o.nd={};
   M.nets.forEach(N=>{
@@ -362,7 +363,7 @@ function livePv(M,tr){
         const av=I.bt.map((b,j)=>gridB(k,j)?0:Math.min(b.pd,Math.max(0,st[k].b[j].soc-b.minK)*60*eb)),avT=av.reduce((t,v)=>t+v,0);
         const x=Math.max(0,Math.min(rem,I.rI-used(a),avT*I.eI)); a.disAC=x; rem-=x; if(avT>0) st[k].b.forEach((q,j)=>{q.soc-=x/I.eI*av[j]/avT/eb/60;});});
       N.nodes.forEach((n,i)=>{ if(n.r!=='acgen'||n.kind!=='disp'||rem<=1e-9) return;      // a generator or fuel cell covers what is left before the grid
-        let x=Math.min(rem,n.w); if(n.h2) x=Math.min(x,Math.max(0,h2*n.eff*60)); if(x<=0) return; rem-=x; dsp[i]=x; if(n.h2) h2-=x/n.eff/60; else if(pass) T.acFuel+=x/n.eff/60;});
+        let x=Math.min(rem,n.w); if(n.h2) x=Math.min(x,Math.max(0,h2*n.eff*60)); if(x<=0) return; rem-=x; dsp[i]=x; if(n.h2) h2-=x/n.eff/60; else if(pass){const f=x/n.eff/60; T.acFuel+=f; if(n.gas>=0){const g=M.gas[n.gas]; T.gasK+=f; T.gasC+=f*g.price; T.gasCo2+=f*g.co2;}}});      // a genset or microturbine piped to a gas grid burns metered gas
       let imp=Math.min(rem,impMax),gch=0; const uns=rem-imp;
       const agS=agT-agU,agE=Math.max(0,Math.min(agS,expRem)); expRem-=agE;
       if(A.every(a=>a.xAC<1e-9)) N.isl.forEach((I,k)=>{ if(!gridOn[k]) return; const a=A[k];       // grid charging: through the rectifier, with the import capacity left after the load
@@ -624,6 +625,7 @@ function liveRender(){
   (ref.cpipes||[]).forEach(c=>{const e=E(c.id),on=c.on(st.i); if(e) e.setAttribute('opacity',on?1:0); if(on&&!(c.pid in am)) am[c.pid]='f';});
   { const sg=JSON.stringify(am); if(sg!==LIVE.amSig){ LIVE.amSig=sg; LIVE.am=am; arrowsFollowFlow(); } }
   // cylinders
+  if(typeof live3D==='function') live3D(M,st);
   ref.tanks.forEach(ti=>{for(let k=0;k<N;k++){const sEl=E(`lvs${ti}_${k}`); if(sEl)sEl.setAttribute('stop-color',lvTcol(st.tk[ti][N-1-k]));}
     const so=lvStore(M,st,ti),f=E('lvSocF'+ti),pc=Math.min(100,so.pct),g=ref.soc.find(x=>x.ti===ti);
     if(f&&g){const h=g.rh*pc/100;f.setAttribute('y',g.ry+g.rh-h);f.setAttribute('height',Math.max(0,h-1));f.setAttribute('fill',lvSocCol(so.pct));}

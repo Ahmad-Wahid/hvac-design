@@ -1,0 +1,563 @@
+/* 3D view (three.js, Z up). Model units mm -> scene metres.
+   Each part is a body with real width, depth and height (mm). Dimensioned placement uses the unit's X/Y/Z (corner, underside);
+   concept placement derives them from the schematic. three.js loads from a CDN the first time the 3D view opens. */
+let T3=null;
+const M3=0.001;
+const fmtMM=v=>Math.round(v).toLocaleString('en-US');
+/* real size of each symbol, [width, depth, height] in mm */
+const DIM3={box:[600,600,700],pump:[300,300,350],vpump:[300,300,400],subpump:[250,250,500],fan:[500,500,500],valve:[150,150,250],valve3:[200,200,250],
+  check:[150,150,200],strainer:[200,150,250],tank:[900,900,1800],otank:[900,900,1400],tankc:[900,900,1800],coil:[800,300,800],hx:[500,200,800],phe:[400,200,800],
+  hp:[800,600,900],ashp:[1000,500,800],chiller:[1800,800,1500],boiler:[800,700,1400],tower:[1500,1500,2200],abs:[2000,1000,1800],ahu:[3000,1000,1500],
+  bhe:[300,300,6000],col:[1700,1000,200],comp:[400,300,400],ctrl:[300,100,200],damper:[300,500,500],diff:[600,600,200],duct:[1000,500,400],eev:[100,100,150],
+  elz:[800,500,1000],emeter:[200,100,250],ev:[400,300,1400],exp:[350,350,500],fc:[800,500,900],filter:[200,500,500],gen:[1200,700,900],green:[6000,4000,3000],
+  grid:[600,250,700],grille:[600,300,300],ground:[8000,1000,300],h2:[3000,1000,1000],header:[200,200,1500],heater:[500,300,400],humid:[600,500,500],
+  ice:[1500,1500,1800],idu:[900,250,300],intake:[1000,1000,800],inv:[500,200,600],rect:[500,200,600],load:[400,300,400],meter:[150,150,200],panel:[600,200,900],
+  pv:[1700,1000,40],pvt:[1600,926,1114],sensor:[100,100,150],server:[600,1000,2000],tee:[150,150,150],turb:[600,600,2600],well:[300,300,3000],
+  wheel:[500,500,1000],wheelhx:[800,300,800],xfmr:[600,400,700],zone:[4000,3000,2700],bat:[600,300,500],rad:[1000,100,600],panelrad:[3000,50,2000],
+  dhw:[200,200,300],pool:[8000,4000,1500],coolbeam:[2400,300,200],subsea:[3000,2500,2500],
+  gasgrid:[500,250,600],acbus:[1000,200,200],dcbus:[1000,200,200],hbus:[1000,200,200]};
+const dimsOf=d=>d.d||DIM3[d.glyph]||DIM3.box;
+const FCOL3=f=>parseInt(((FLUIDS[f]||{}).color||'#888888').slice(1),16);
+
+/* ---------- site: where each part really goes ----------
+   Location of a part (u.loc, the history app's setting): plant room, a room of the living space, outdoors, on the roof or underground.
+   Empty = by its kind: an outdoor heat pump stands outside on a plinth beside the plant room, PV lies on the south roof slope,
+   the electricity and gas meter boxes sit on the front wall, the cylinder, pumps, boiler, battery and inverter go in the plant room
+   (a utility room or garage, apart from the living space), taps and radiators in the rooms, ground loops underground. */
+/* parts that hang on a wall: inverters, batteries, buses, switchboards, controllers, meters, expansion vessels, manifolds, radiators, split units, grilles */
+const WALL3=['inv','rect','bat','acbus','dcbus','hbus','panel','ctrl','emeter','exp','header','rad','panelrad','idu','grille'];
+const LOC3={plant:'Plant room',room:'In a room (living space)',outdoor:'Outdoors',roof:'Rooftop',buried:'Underground / buried'};
+const LOC_BY_GLYPH={outdoor:['ashp','tower','chiller','gen','xfmr','grid','gasgrid','ev','intake','green','turb'],roof:['pv','pvt','col'],
+  buried:['bhe','ground','well','subsea','pool'],room:['dhw','rad','panelrad','coolbeam','idu','fc','diff','grille','load','zone','heater','humid']};
+/* the building (toolbar): a house, or a commercial building (offices, a data hall, a plant) with a flat roof, taller storeys and a bigger plant room */
+function bldgType3(){ return CFG.bldg3==='commercial'?'commercial':'house'; }
+function locOf(u){ if(u.loc&&LOC3[u.loc]) return u.loc; const d=defOf(u),g=d.glyph;
+  if(g==='chiller'&&!/air-cooled/i.test(d.name)) return 'plant';   // a water-cooled chiller is an indoor machine
+  if(['tower','chiller','ashp'].includes(g)&&_comm3()) return 'roof';   // on a commercial building the heat-rejection plant stands on the flat roof
+  for(const k in LOC_BY_GLYPH) if(LOC_BY_GLYPH[k].includes(g)) return k; return 'plant'; }
+const SITE={wall:250,storey:2700,pitch:35*Math.PI/180,com:false};
+let _commC=null; const _comm3=()=>_commC!=null?_commC:bldgType3()==='commercial';
+/* height of a part's underside in its room: radiators 150 mm off the floor, taps at worktop height, wall boxes at eye level */
+const Z_IN={bat:300,hbus:1200,header:600,exp:1200,panel:600,rad:150,panelrad:150,dhw:900,idu:2050,coolbeam:2350,diff:2450,grille:2350,load:1400,inv:1100,rect:1100,ctrl:1300,emeter:1300,meter:1300,sensor:1500,dcbus:1500,acbus:1500,boiler:400};
+function siteLayout(){
+  const com=bldgType3()==='commercial'; _commC=com; try{ return siteLayout0(com); } finally{ _commC=null; } }
+function siteLayout0(com){
+  Object.assign(SITE,com?{storey:4000,pitch:0,com:true}:{storey:2700,pitch:35*Math.PI/180,com:false});
+  const wl=SITE.wall,gap=400,out={},fp=u=>{const e=dimsOf(defOf(u)),W=u.W||e[0],D=u.D||e[1],H=u.H||e[2];return {W,D,H,fw:W,fd:D};};   // the schematic's rotation does not turn a part on site: its nozzles are turned to their pipes below
+  const by={plant:[],room:[],outdoor:[],roof:[],buried:[]}; S.units.forEach(u=>by[locOf(u)].push(u));
+  /* shelf packing against a wall: rows along X, the first row against the back wall, the next rows in front of it */
+  const pack=(us,maxW)=>{const rows=[];let r=null;us.forEach(u=>{const f=fp(u);if(!r||r.w+f.fw>maxW&&r.items.length){r={w:0,d:0,items:[]};rows.push(r);}r.items.push({u,f,x:r.w});r.w+=f.fw+gap;r.d=Math.max(r.d,f.fd);});
+    return {rows,w:Math.max(0,...rows.map(r=>r.w-gap)),d:rows.reduce((a,r)=>a+r.d+900,0)};};   // 900 mm aisle in front of each row
+  const onWall=u=>{const d=defOf(u),g=d.glyph;return WALL3.includes(g)&&!(g==='exp'&&/drain|separator/i.test(d.name));};
+  const wP=by.plant.filter(onWall),wR=by.room.filter(onWall),wD=us=>Math.max(0,...us.map(u=>fp(u).D));
+  const PL=pack(by.plant.filter(u=>!onWall(u)),3600),RM=pack(by.room.filter(u=>!onWall(u)),6000),RD={rows:[],w:0,d:wD(wR)+300};
+  const Wp=Math.max(com?4500:2400,PL.w+2*gap),Wl=Math.max(com?14000:6000,RM.w+2*gap,RD.w+2*gap),Wh=Wp+Wl+3*wl,Dh=Math.max(com?12000:6000,PL.d+600+2*wl+wD(wP)+300,RM.d+RD.d+1200+2*wl);
+  const place=(P,x0,yBack,front)=>P.rows.forEach((r,i)=>{const yb=yBack-P.rows.slice(0,i).reduce((a,q)=>a+q.d+900,0);
+    r.items.forEach(it=>{const g=defOf(it.u).glyph,y=front?wl+40+P.rows.slice(0,i).reduce((a,q)=>a+q.d+900,0):yb-it.f.fd-40;out[it.u.id]={X:x0+it.x,Y:y,Z:Z_IN[g]||0,W:it.f.W,D:it.f.D,H:it.f.H,ex:it.f.fw,or:{r:0,m:0}};});});
+  place(PL,wl+gap,Dh-wl,false); place(RM,wl*2+Wp+gap,Dh-wl,false);
+  /* wall-mounted parts hang flush on a wall of their room, back to the wall, at their mounting height; when a wall is full, the next ones go on the next wall, then a tier higher.
+     A wall: fixed coordinate c of its inner face along axis ax, the room on side s, from a to b. Turn r so the part faces into the room (after the layout is mirrored in x). */
+  const onWalls=(us,walls)=>{ let wi=0,pos=walls.length?walls[0].a:0,tier=0,tierH=0;
+    us.forEach(u=>{const f=fp(u),g=defOf(u).glyph; let w=walls[wi];
+      while(pos+f.W>w.b){ wi++; if(wi>=walls.length){wi=0;tier+=tierH+150;tierH=0;} w=walls[wi]; pos=w.a; }
+      const Z=(Z_IN[g]!=null?Z_IN[g]:1000)+tier; tierH=Math.max(tierH,f.H);
+      if(w.ax==='x') out[u.id]={X:pos,Y:w.s>0?w.c:w.c-f.D,Z,W:f.W,D:f.D,H:f.H,ex:f.W,or:{r:w.s>0?2:0,m:0},wall:1};
+      else out[u.id]={X:w.s>0?w.c:w.c-f.D,Y:pos,Z,W:f.W,D:f.D,H:f.H,ex:f.D,or:{r:w.s>0?3:1,m:0},wall:1};
+      pos+=f.W+250;}); };
+  const xr0=2*wl+Wp,xr1=Wh-wl;
+  onWalls(wP,[{ax:'x',c:wl,s:1,a:wl+gap,b:wl+Wp-gap},{ax:'y',c:wl,s:1,a:wl+700,b:Dh-wl-gap},{ax:'y',c:wl+Wp,s:-1,a:wl+700,b:Dh-wl-PL.d}]);   // plant room: front wall, end wall, the wall to the living space
+  onWalls(wR,[{ax:'x',c:wl,s:1,a:xr0+gap,b:xr1-gap},{ax:'y',c:xr1,s:-1,a:wl+700,b:Dh-wl-gap},{ax:'y',c:xr0,s:1,a:wl+700,b:Dh-wl-gap}]);   // rooms: front wall (radiators under the windows), the far end wall, the wall to the plant room
+  /* outdoors: air units on the side wall next to the plant room (300 mm clear of the wall, on a 150 mm plinth); meter boxes on the front wall 500 mm up */
+  let oy=Dh-300,ox=-300; const meters=['grid','gasgrid','ev'];
+  by.outdoor.filter(u=>!meters.includes(defOf(u).glyph)).forEach(u=>{const f=fp(u);if(oy-f.W<300&&oy<Dh-300){oy=Dh-300;ox-=2500;}
+    out[u.id]={X:ox-f.D,Y:oy-f.W,Z:150,W:f.W,D:f.D,H:f.H,ex:f.D,or:{r:1,m:0}}; oy-=f.W+600;});   // turned so its long side runs along the wall
+  let mx=wl+300; by.outdoor.filter(u=>meters.includes(defOf(u).glyph)).forEach(u=>{const f=fp(u);const ev=defOf(u).glyph==='ev';   // the EV post stands on the drive in front of the house
+    out[u.id]={X:mx,Y:ev?-1500-f.fd:-f.fd,Z:ev?0:500,W:f.W,D:f.D,H:f.H,ex:f.fw,or:{r:0,m:0}};mx+=f.fw+300;});
+  /* roof: panels lie on the front (south) slope; PV area from its peak power (about 5 m² per kWp) */
+  const slope=Dh/2/Math.cos(SITE.pitch); let rx=600,rs=0;
+  if(com){   // flat roof: PV and collectors in rows tilted 15° to the south at the front, plant on plinths at the back, all inside the 1 m parapet
+    const tl=15*Math.PI/180; let ex=Wh-600,ey=Dh-600,erow=0; const plant=by.roof.filter(u=>!['pv','pvt','col'].includes(defOf(u).glyph));
+    plant.forEach(u=>{const f=fp(u);if(ex-f.W<600){ex=Wh-600;ey-=erow+1200;erow=0;}out[u.id]={X:Wh-ex,Y:ey-f.D,Z:SITE.storey+150,W:f.W,D:f.D,H:f.H,ex:f.W,or:{r:0,m:0}};ex-=f.W+800;erow=Math.max(erow,f.D);});
+    by.roof.filter(u=>['pv','pvt','col'].includes(defOf(u).glyph)).forEach(u=>{const f=fp(u),g=defOf(u).glyph; let W=f.W,L=f.D;
+      if(g==='pv'){const kwp=typeof lvRating==='function'?+lvRating(u,'kwp')||4:4,A=kwp*5e6;W=Math.min(Wh-1200,Math.round(Math.sqrt(A*2.5)/100)*100);L=Math.min(Dh/2-900,Math.round(A/W/100)*100);}
+      if(rx+W>Wh-600){rx=600;rs+=L+600;}
+      out[u.id]={X:rx,Y:600+rs,Z:SITE.storey+200,W,D:L,H:40,tilt:tl,ex:W}; rx+=W+400;});
+  } else by.roof.forEach(u=>{const f=fp(u),g=defOf(u).glyph; let W=f.W,L=f.D;
+    if(g==='pv'){const kwp=typeof lvRating==='function'?+lvRating(u,'kwp')||4:4,A=kwp*5e6;W=Math.min(Wh-1200,Math.round(Math.sqrt(A*1.8)/100)*100);L=Math.min(slope-600,Math.round(A/W/100)*100);}
+    if(rx+W>Wh-600){rx=600;rs+=L+300;}
+    const s0=300+rs,c=Math.cos(SITE.pitch),sn=Math.sin(SITE.pitch);
+    if(['pv','pvt','col'].includes(g)) out[u.id]={X:rx,Y:s0*c,Z:SITE.storey+s0*sn+60,W,D:L,H:40,tilt:SITE.pitch,ex:W};
+    else out[u.id]={X:rx,Y:300,Z:SITE.storey+(300+f.fd)*Math.tan(SITE.pitch),W:f.W,D:f.D,H:f.H,ex:f.fw,or:{r:0,m:0}};   // other equipment stands upright on a frame near the eaves
+    rx+=W+300;});
+  /* underground: in the garden beside the outdoor units, the top 500 mm below ground */
+  let bx=ox-2500;
+  by.buried.forEach(u=>{const f=fp(u);out[u.id]={X:bx-f.fw,Y:Dh/2-f.fd/2,Z:-f.H-500,W:f.W,D:f.D,H:f.H,ex:f.fw,or:{r:0,m:0}};bx-=f.fw+1000;});
+  Object.values(out).forEach(o=>{o.X=Wh-o.X-o.ex;});   // laid out from the plant-room end, then turned so the plant room and the outdoor units face the default view
+  /* turn each part (half a turn and/or mirrored, so it keeps its footprint) so that its nozzles face the parts they are piped to */
+  const ctr=o=>{const sw=o.or&&o.or.r%2;return {x:o.X+(sw?o.D:o.W)/2,y:o.Y+(sw?o.W:o.D)/2,z:o.Z+o.H/2};};
+  S.units.forEach(u=>{const o=out[u.id]; if(o&&!o.tilt&&o.or&&u.or3){const c=ctr(o),or={r:o.wall?o.or.r:u.or3.r%4,m:u.or3.m?1:0},sw=or.r%2; Object.assign(o,{or,X:c.x-(sw?o.D:o.W)/2,Y:c.y-(sw?o.W:o.D)/2});}});   // turned by hand (R / F in 3D): kept
+  [0,1].forEach(pass=>S.units.forEach(u=>{const o=out[u.id]; if(!o||o.tilt||!o.or||u.or3) return;   // second pass: aim at the other part's nozzle, now that it is turned
+    const ps=S.pipes.filter(p=>p.a.u===u.id||p.b.u===u.id); if(!ps.length) return;
+    let best=o.or,bs=1e18; const c0=ctr(o),sq=Math.max(o.W,o.D)<=Math.min(o.W,o.D)*1.25;   // a near-square part may take a quarter turn too, about its centre
+    const at=or=>{const sw=or.r%2;return {...o,or,X:c0.x-(sw?o.D:o.W)/2,Y:c0.y-(sw?o.W:o.D)/2};};
+    (o.wall?[o.or.r]:sq?[0,1,2,3]:[o.or.r,(o.or.r+2)%4]).forEach(r=>[0,1].forEach(m=>{const or={r,m};let sc=0;
+      ps.forEach(p=>{const mine=p.a.u===u.id?p.a:p.b,oth=p.a.u===u.id?p.b:p.a,po=findPort(u,mine.p),ot=out[oth.u]; if(!po||!ot) return;
+        const op=findPort(unit(oth.u),oth.p),q=portOr(u,po,at(or)),c=pass&&op&&ot.or&&!ot.tilt?portOr(unit(oth.u),op,ot).p:ctr(ot),v={x:c.x-q.p.x,y:c.y-q.p.y};
+        sc+=Math.abs(v.x)+Math.abs(v.y); if(q.dir.x*v.x+q.dir.y*v.y<0) sc+=1500;});   // a nozzle that faces away from its pipe costs a long way round
+      if(sc<bs-1){bs=sc;best=or;}}));
+    Object.assign(o,at(best));}));
+  out._house={W:Wh,D:Dh,Wp,H:SITE.storey,com,meters:by.outdoor.some(u=>meters.includes(defOf(u).glyph)),buried:by.buried.length>0};
+  return out;
+}
+/* the box a unit takes in 3D. site = by location, or where you moved it (its own X/Y/Z); concept = from the schematic. */
+const zMin3=u=>locOf(u)==='buried'?-50000:0;
+let _wb3=null,_site3=null;   // held while one 3D build runs
+const site3=()=>_site3||siteLayout();
+function eff(u){
+  const dm=dimsOf(defOf(u)),W=u.W||dm[0],D=u.D||dm[1],H=u.H||dm[2];
+  if(CFG.mode3d==='concept'){ const b=_wb3||worldBounds(); return {X:Math.round((u.x-b.x)*10/50)*50,Y:Math.round((u.y-b.y)*5/50)*50,Z:u.Z||0,W,D,H}; }
+  const st=site3()[u.id]||{X:0,Y:0,Z:0,W,D,H};
+  const e={...st,W:u.W||st.W,D:u.D||st.D,H:u.H||st.H};   // the site sets where a part sits and which way it faces
+  if(u.X!=null)e.X=u.X; if(u.Y!=null)e.Y=u.Y; if(u.Z!=null)e.Z=u.Z;   // ...until you move it: then it keeps its own position
+  return e;
+}
+function box3(u){const e=eff(u);
+  if(e.tilt){const c=Math.cos(e.tilt),s=Math.sin(e.tilt);return {x0:e.X,y0:e.Y,z0:e.Z,x1:e.X+e.W,y1:e.Y+e.D*c,z1:e.Z+e.D*s+e.H,W:e.W,D:e.D*c,H:e.D*s+e.H,tilt:e.tilt,L:e.D};}
+  const sw=e.or?e.or.r%2:((u.rot||0)/90)%2;const W=sw?e.D:e.W,D=sw?e.W:e.D;return {x0:e.X,y0:e.Y,z0:e.Z,x1:e.X+W,y1:e.Y+D,z1:e.Z+e.H,W,D,H:e.H};}
+/* a nozzle on a part placed on site: local x runs along its width (L to R nozzles), mirrored by or.m, then turned or.r quarter turns */
+function portOr(u,p,e){
+  const r=e.or.r*Math.PI/2,c=Math.round(Math.cos(r)),s=Math.round(Math.sin(r)),rot=(x,y)=>({x:x*c-y*s,y:x*s+y*c}),sg=e.or.m?-1:1;
+  const sw=e.or.r%2,cx=e.X+(sw?e.D:e.W)/2,cy=e.Y+(sw?e.W:e.D)/2;
+  if(p.side==='L'||p.side==='R'){ const d=rot((p.side==='R'?1:-1)*sg,0),o=rot((p.side==='R'?1:-1)*sg*e.W/2,0);
+    return {p:{x:cx+o.x,y:cy+o.y,z:e.Z+e.H*(1-p.pos)},dir:{x:d.x,y:d.y,z:0}}; }
+  const o=rot(sg*(p.pos-.5)*e.W,0);
+  return {p:{x:cx+o.x,y:cy+o.y,z:p.side==='T'?e.Z+e.H:e.Z},dir:{x:0,y:0,z:p.side==='T'?1:-1}};
+}
+function portPoint3(u,p){
+  { const e=eff(u); if(e.or&&!e.tilt) return portOr(u,p,e); }
+  const b=box3(u),q=portLocal(defOf(u),p,usize(u).w,usize(u).h),d=xfd(u,q.dx,q.dy);
+  const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;
+  if(p.side==='L'||p.side==='R'){ const z=b.z0+b.H*(1-p.pos);
+    const pt={x:cx+d.x*b.W/2,y:cy+d.y*b.D/2,z}; return {p:pt,dir:{x:d.x,y:d.y,z:0}}; }
+  const sgn=u.mir?-1:1; const z=p.side==='T'?b.z1:b.z0;
+  return {p:{x:cx+(p.pos-.5)*b.W*sgn,y:cy,z},dir:{x:0,y:0,z:p.side==='T'?1:-1}};
+}
+const shrinkBox=(b,m)=>({x0:b.x0+m,y0:b.y0+m,z0:b.z0+m,x1:b.x1-m,y1:b.y1-m,z1:b.z1-m});
+function segHitsBox(a,b,bx){ // axis-aligned segment vs 3D box
+  const x0=Math.min(a.x,b.x),x1=Math.max(a.x,b.x),y0=Math.min(a.y,b.y),y1=Math.max(a.y,b.y),z0=Math.min(a.z,b.z),z1=Math.max(a.z,b.z);
+  return x1>bx.x0&&x0<bx.x1&&y1>bx.y0&&y0<bx.y1&&z1>bx.z0&&z0<bx.z1;
+}
+/* ---------- pipe routing ----------
+   Every pipe and wire runs with right-angle bends. The pipes are routed one after another; each takes the route with the best score:
+   short, few bends, not through a part it is not connected to, never along another pipe, and never across a pipe or wire of its own kind
+   (runs pass over or under each other at a different height instead). */
+const pipeRad3=f=>f==='a'?70:(f==='p'||f==='d')?12:30;   // mm
+const AX=['x','y','z'];
+const segAxis=(a,b)=>Math.abs(a.x-b.x)>.5?'x':Math.abs(a.y-b.y)>.5?'y':'z';
+/* how two straight runs meet: 'overlap' (one along the other), 'cross' (they touch where they cross), or '' */
+function segMeet(a1,a2,b1,b2,tol){
+  const A=segAxis(a1,a2),B=segAxis(b1,b2),lo=(p,q,k)=>Math.min(p[k],q[k]),hi=(p,q,k)=>Math.max(p[k],q[k]);
+  if(A===B){ const o=AX.filter(k=>k!==A); if(o.some(k=>Math.abs(a1[k]-b1[k])>=tol)) return '';
+    return Math.min(hi(a1,a2,A),hi(b1,b2,A))-Math.max(lo(a1,a2,A),lo(b1,b2,A))>tol?'overlap':''; }
+  const C=AX.find(k=>k!==A&&k!==B); if(Math.abs(a1[C]-b1[C])>=tol) return '';
+  const inA=b1[A]>lo(a1,a2,A)+1&&b1[A]<hi(a1,a2,A)-1, inB=a1[B]>lo(b1,b2,B)+1&&a1[B]<hi(b1,b2,B)-1;
+  return inA&&inB?'cross':'';
+}
+function routeScore(pts,f,obst,done){
+  let len=0,s=0,cr=0;
+  for(let i=0;i<pts.length-1;i++){ const a=pts[i],b=pts[i+1]; len+=Math.abs(b.x-a.x)+Math.abs(b.y-a.y)+Math.abs(b.z-a.z);
+    obst.forEach(bx=>{if(segHitsBox(a,b,bx))s+=5000;});
+    if(i===0||i===pts.length-2) continue;   // the short stubs at the nozzles may touch
+    done.forEach(d=>{ const tol=pipeRad3(f)+pipeRad3(d.f)+40;
+      for(let j=1;j<d.pts.length-2;j++){ const m=segMeet(a,b,d.pts[j],d.pts[j+1],tol);
+        if(m==='overlap'){s+=4000;cr++;} else if(m==='cross'){ s+=f===d.f?3000:1500; cr++; } } }); }   // two runs that touch where they cross: worst between runs of the same kind
+  return {s:s+len+(pts.length-2)*120,cr};
+}
+function routeOne(p,done){
+  const ua=unit(p.a.u),ub=unit(p.b.u); if(!ua||!ub) return null;
+  const pa=findPort(ua,p.a.p),pb=findPort(ub,p.b.p); if(!pa||!pb) return null;
+  const A=portPoint3(ua,pa),B=portPoint3(ub,pb),L=200;
+  const S0={x:A.p.x+A.dir.x*L,y:A.p.y+A.dir.y*L,z:A.p.z+A.dir.z*L},S1={x:B.p.x+B.dir.x*L,y:B.p.y+B.dir.y*L,z:B.p.z+B.dir.z*L};
+  const obst=S.units.filter(u=>u.id!==ua.id&&u.id!==ub.id&&!['zone','green'].includes(defOf(u).glyph)).map(u=>shrinkBox(box3(u),20));
+  const walk=(steps)=>{let cur={...S0};const pts=[{...A.p},{...S0}];steps.forEach(([ax,v])=>{if(Math.abs(cur[ax]-v)>.5){cur={...cur,[ax]:v};pts.push({...cur});}});
+    ['x','y','z'].forEach(ax=>{if(Math.abs(cur[ax]-S1[ax])>.5){cur={...cur,[ax]:S1[ax]};pts.push({...cur});}}); pts.push({...B.p}); return pts;};
+  const cands=[]; const hs=CFG.pipes3!=='exposed'&&house3();
+  if(hs) hiddenCands(hs,A,B,S0,S1).forEach(c=>cands.push(c));   // in the walls: across to the nearest wall, along inside the walls, out beside the other part
+  else [['x','y','z'],['x','z','y'],['y','x','z'],['y','z','x'],['z','x','y'],['z','y','x']].forEach(o=>cands.push(walk(o.map(ax=>[ax,S1[ax]]))));
+  /* other routes: run at another height, and/or in another lane beside the direct line */
+  if(!hs){ const zMin=Math.min(S0.z,S1.z)<0?Math.min(S0.z,S1.z):60,zTop=Math.max(S0.z,S1.z),zs=[S0.z,S1.z];
+  for(let k=1;k<=6;k++){zs.push(zTop+150*k); const z=Math.min(S0.z,S1.z)-150*k; if(z>=zMin&&k<=3)zs.push(z);}
+  [['x','y'],['y','x']].forEach(([a,b])=>{ const lanes=[S0[a],S1[a]]; for(let k=1;k<=3;k++)[S0[a],S1[a]].forEach(v=>lanes.push(v+150*k,v-150*k));
+    zs.forEach(z=>lanes.forEach(l=>cands.push(walk([['z',z],[a,l],[b,S1[b]],[a,S1[a]],['z',S1.z]]))));}); }
+  let best=null,bs=1e18,bc=0;
+  cands.forEach(c=>{const q=[];c.forEach(pt=>{const l=q[q.length-1];if(l&&Math.abs(l.x-pt.x)<.5&&Math.abs(l.y-pt.y)<.5&&Math.abs(l.z-pt.z)<.5)return;q.push(pt);});
+    const r=routeScore(q,p.f,obst,done); if(r.s<bs){bs=r.s;best=q;bc=r.cr;}});
+  return best?{f:p.f,pts:best,cr:bc}:null;
+}
+/* runs in the walls (site placement): a pipe or cable leaves its part, goes across to the nearest wall, runs inside the walls
+   (outer walls and the plant-room wall) at one height, and comes out again beside the other part; the part inside a wall shows see-through */
+const WDEP3=[0,85,-85];   // depths inside a wall (it is 250 mm thick), so a riser and a run in the same wall pass each other
+function wallLines3(h,d=0){ const wl=SITE.wall,x0=wl/2+d,x1=h.W-wl/2-d,y0=wl/2+d,y1=h.D-wl/2-d,xp=h.W-wl*1.5-h.Wp+d;
+  return [{f:'y',v:y0,lo:x0,hi:x1},{f:'y',v:y1,lo:x0,hi:x1},{f:'x',v:x0,lo:y0,hi:y1},{f:'x',v:x1,lo:y0,hi:y1},{f:'x',v:xp,lo:y0,hi:y1}]; }
+const onLine3=(L,q)=>{const o=L.f==='x'?'y':'x';return Math.abs(q[L.f]-L.v)<1&&q[o]>=L.lo-1&&q[o]<=L.hi+1;};
+function wallSnap3(h,q,slide,nth,dp){   // the nth-nearest wall to q (0 = nearest), the point slid along it
+  return wallLines3(h,dp).map(L=>{const o=L.f==='x'?'y':'x',t=Math.max(L.lo,Math.min(L.hi,q[o]+(slide||0))),c={[L.f]:L.v,[o]:t};return {c,d:Math.hypot(c.x-q.x,c.y-q.y)};}).sort((a,b)=>a.d-b.d)[nth||0].c; }
+function wallPath3(h,p,q,dp){   // shortest way from p to q along the wall lines (both lie on them)
+  const Ls=wallLines3(h,dp),nodes=[p,q]; Ls.forEach(L=>{const o=L.f==='x'?'y':'x';[L.lo,L.hi].forEach(t=>nodes.push({[L.f]:L.v,[o]:t}));});
+  Ls.forEach((L,i)=>Ls.forEach((M,j)=>{if(j<=i||L.f===M.f)return;const c={[L.f]:L.v,[M.f]:M.v};if(onLine3(L,c)&&onLine3(M,c))nodes.push(c);}));
+  const adj=nodes.map(()=>[]); Ls.forEach(L=>{const o=L.f==='x'?'y':'x',on=nodes.map((n,i)=>i).filter(i=>onLine3(L,nodes[i])).sort((a,b)=>nodes[a][o]-nodes[b][o]);
+    for(let k=0;k<on.length-1;k++){const a=on[k],b=on[k+1],w=Math.abs(nodes[a][o]-nodes[b][o]);adj[a].push([b,w]);adj[b].push([a,w]);}});
+  const dist=nodes.map(()=>1e18),prev=nodes.map(()=>-1),done=new Set(); dist[0]=0;
+  for(;;){let u=-1;dist.forEach((d,i)=>{if(!done.has(i)&&d<1e18&&(u<0||d<dist[u]))u=i;}); if(u<0||u===1)break; done.add(u); adj[u].forEach(([v,w])=>{if(dist[u]+w<dist[v]){dist[v]=dist[u]+w;prev[v]=u;}});}
+  if(dist[1]>=1e18) return [p,q]; const out=[]; for(let i=1;i>=0;i=prev[i]){out.unshift(nodes[i]); if(i===0)break;} return out; }
+function hiddenCands(h,A,B,S0,S1){
+  const out=[],zs=[]; for(let k=0;k<3;k++){zs.push(h.H-250-200*k,250+200*k);}   // run heights: under the ceiling or just above the skirting
+  const offs=[[0,0]]; [150,-150,300,-300].forEach(o=>offs.push([o,0],[0,o]));   // slide where it enters the wall, so two never share a chase
+  WDEP3.forEach(dp=>[[0,0],[1,0],[0,1],[1,1]].forEach(([n0,n1])=>offs.forEach(([o0,o1])=>{ const r0=wallSnap3(h,S0,o0,n0,dp),r1=wallSnap3(h,S1,o1,n1,dp),path=wallPath3(h,r0,r1,dp);
+    zs.forEach(z=>{ const pts=[{...A.p},{...S0},{x:r0.x,y:S0.y,z:S0.z},{x:r0.x,y:r0.y,z:S0.z},{x:r0.x,y:r0.y,z}];   // across to the wall in two straight legs
+      path.slice(1).forEach(n=>pts.push({x:n.x,y:n.y,z}));
+      pts.push({x:r1.x,y:r1.y,z:S1.z},{x:r1.x,y:S1.y,z:S1.z},{...S1},{...B.p}); out.push(pts); }); })));
+  return out;
+}
+/* is this piece of a route inside a wall */
+function segHidden3(a,b){ const h=house3(); if(!h||CFG.pipes3==='exposed') return false; return WDEP3.some(dp=>wallLines3(h,dp).some(L=>onLine3(L,a)&&onLine3(L,b))); }
+let _routes3=null;
+function routeAll3D(){ const done=[],out={}; let cr=0; S.pipes.forEach(p=>{const r=routeOne(p,done); if(r){done.push(r);out[p.id]=r.pts;cr+=r.cr;}}); out._cross=cr; return out; }
+const routes3=()=>_routes3||routeAll3D();
+function pipePath3D(p){ return routes3()[p.id]||[]; }
+function pipeLen3D(p){const pts=pipePath3D(p);let l=0;for(let i=0;i<pts.length-1;i++)l+=Math.abs(pts[i+1].x-pts[i].x)+Math.abs(pts[i+1].y-pts[i].y)+Math.abs(pts[i+1].z-pts[i].z);return l;}
+/* clashes: two parts that overlap, or a pipe that cuts through a part it is not connected to */
+function findClashes(){
+  const res={units:new Set(),n:0}; const soft=u=>['zone','green'].includes(defOf(u).glyph);
+  for(let i=0;i<S.units.length;i++)for(let j=i+1;j<S.units.length;j++){const a=box3(S.units[i]),b=box3(S.units[j]);
+    if(Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)>1&&Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)>1&&Math.min(a.z1,b.z1)-Math.max(a.z0,b.z0)>1&&!soft(S.units[i])&&!soft(S.units[j])){res.units.add(S.units[i].id);res.units.add(S.units[j].id);res.n++;}}
+  S.pipes.forEach(p=>{const pts=pipePath3D(p);S.units.forEach(u=>{if(u.id===p.a.u||u.id===p.b.u||soft(u))return;const bx=shrinkBox(box3(u),20);for(let i=0;i<pts.length-1;i++){if(segHitsBox(pts[i],pts[i+1],bx)){res.units.add(u.id);res.n++;break;}}});});
+  return res;
+}
+/* ---------- areas: each part should stay in its location (plant room, living space, outdoors, roof, underground) ---------- */
+function areaMsg(u){
+  const h=house3(); if(!h) return ''; const b=box3(u),L=locOf(u),wl=SITE.wall,t=5;
+  const inside=(x0,x1,y0,y1,z0,z1)=>b.x0>=x0-t&&b.x1<=x1+t&&b.y0>=y0-t&&b.y1<=y1+t&&b.z0>=z0-t&&b.z1<=z1+t;
+  const inHouse=Math.min(b.x1,h.W)-Math.max(b.x0,0)>t&&Math.min(b.y1,h.D)-Math.max(b.y0,0)>t&&b.z0<h.ridge;
+  if(L==='plant') return inside(h.W-wl-h.Wp,h.W-wl,wl,h.D-wl,0,h.H)?'':'is outside the plant room';
+  if(L==='room') return inside(wl,h.W-2*wl-h.Wp,wl,h.D-wl,0,h.H)?'':'is outside the living space';
+  if(L==='outdoor') return b.z0<-t?'is below ground':inHouse?'is inside the house':'';
+  if(L==='roof') return b.x0>=-t&&b.x1<=h.W+t&&b.y0>=-t&&b.y1<=h.D+t&&b.z0>=h.H-50?'':'is not on the roof';
+  if(L==='buried') return b.z1<=t?'':'is above ground';
+  return '';
+}
+function warnArea(u){ const m=areaMsg(u); if(m) toast(`${u.name} ${m} (its location is ${LOC3[locOf(u)]}). Move it back, or change its Location in Inspect.`); }
+
+/* separate units that overlap in 3D */
+function tidy3D(){
+  const us=S.units.map(u=>{const e=eff(u);u.X=e.X;u.Y=e.Y;u.Z=e.Z;return {u,e};});
+  for(let it=0;it<30;it++){let moved=false;
+    for(let i=0;i<us.length;i++)for(let j=i+1;j<us.length;j++){const a=box3(us[i].u),b=box3(us[j].u);
+      const ox=Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0),oy=Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0),oz=Math.min(a.z1,b.z1)-Math.max(a.z0,b.z0);
+      if(ox>0&&oy>0&&oz>0){us[j].u.Y+=oy+100;moved=true;}}
+    if(!moved)break;}
+  us.forEach(({u})=>{u.X=Math.round(u.X/50)*50;u.Y=Math.round(u.Y/50)*50;});
+  if(CFG.mode3d==='concept') CFG.mode3d='site';
+}
+
+/* ---------- three.js loading ---------- */
+const THREE_SRC=['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js','https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegmentsGeometry.js',
+  'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineMaterial.js','https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegments2.js'];
+let _threeP=null;
+function loadThree(){
+  if(typeof THREE!=='undefined'&&THREE.LineSegments2) return Promise.resolve(true);
+  if(_threeP) return _threeP;
+  const one=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s);});
+  _threeP=THREE_SRC.reduce((p,src)=>p.then(()=>one(src)),Promise.resolve()).then(()=>true,()=>{_threeP=null;return false;});
+  return _threeP;
+}
+
+/* background of the 3D view (Show menu): colour, grid lines, dimension lines; dark ones switch the labels to light text */
+const BG3={light:{c:0xfbfaf6,g1:0xcccccc,g2:0xe3e3e3,d:0x111111},white:{c:0xffffff,g1:0xd4d4d4,g2:0xececec,d:0x111111},grey:{c:0xb7bcc3,g1:0x989ea6,g2:0xa8adb4,d:0x111111},
+  sky:{c:0xcfe2f1,g1:0xa9c2d6,g2:0xbcd2e4,d:0x111111},dark:{c:0x1d2229,g1:0x3d4550,g2:0x2c333c,d:0xe5e7eb},black:{c:0x07080a,g1:0x2a2f36,g2:0x171a1f,d:0xe5e7eb}};
+const bg3=()=>BG3[CFG.bg3]||BG3.light;
+function applyBg3(){ if(!T3) return; const b=bg3(); T3.renderer.setClearColor(b.c,1); const v=$('#v3'); v.style.background='#'+b.c.toString(16).padStart(6,'0'); v.classList.toggle('dark3',b.d!==0x111111); }
+function init3D(){
+  if(T3) return; if(typeof THREE==='undefined'){ $('#st3').textContent='three.js could not be loaded (no network?).'; return; }
+  const host=$('#gl'); const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setClearColor(0xfbfaf6,1); host.appendChild(renderer.domElement);
+  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  const scene=new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xffffff,0xb8b2a6,.75)); scene.add(new THREE.AmbientLight(0xffffff,.18));
+  const dl=new THREE.DirectionalLight(0xffffff,.85); dl.position.set(-4,-6,10); dl.castShadow=true; dl.shadow.mapSize.set(2048,2048); dl.shadow.bias=-.0004; dl.shadow.normalBias=.02; scene.add(dl); scene.add(dl.target);
+  const fill=new THREE.DirectionalLight(0xffffff,.25); fill.position.set(6,8,4); scene.add(fill);
+  const persp=new THREE.PerspectiveCamera(35,1,.05,500),ortho=new THREE.OrthographicCamera(-1,1,1,-1,-500,500);
+  persp.up.set(0,0,1);ortho.up.set(0,0,1);
+  T3={renderer,scene,dl,persp,ortho,cam:persp,tgt:new THREE.Vector3(3,1,1),az:-Math.PI/4,el:Math.PI/6.2,dist:14,g:null,labels:[],pick:[],clash:null,outW:2,ortho_on:false,drag:null};
+  const el=renderer.domElement; const ray=new THREE.Raycaster(); const ndc=new THREE.Vector2();
+  const setNDC=e=>{const r=el.getBoundingClientRect();ndc.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ndc,T3.cam);};
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+  const PT=new Map(),gap=()=>{const [a,b]=[...PT.values()];return Math.hypot(a.x-b.x,a.y-b.y)||1;};   // touch: two fingers pinch to zoom
+  el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);PT.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(PT.size===2){T3.drag={kind:'pinch',g0:gap(),d0:T3.dist};return;} setNDC(e);
+    const hits=ray.intersectObjects(T3.pick,false);
+    if(hits.length&&e.button===0&&!e.shiftKey){const uid=hits[0].object.userData.uid;selectUnit(uid);renderSelection();
+      if(CFG.mode3d!=='concept'){const u=unit(uid),ef=eff(u);u.X=ef.X;u.Y=ef.Y;u.Z=ef.Z;   // a dragged unit keeps its own position from now on
+        const plane=new THREE.Plane(new THREE.Vector3(0,0,1),-u.Z*M3);const pt=new THREE.Vector3();ray.ray.intersectPlane(plane,pt);
+        T3.drag={kind:'unit',u,start:pt.clone(),o:{X:u.X,Y:u.Y,Z:u.Z},plane,sy:e.clientY,moved:false};}
+      else T3.drag={kind:'none'}; build3D(); return; }
+    T3.drag={kind:(e.button===2||e.shiftKey)?'pan':'orbit',x:e.clientX,y:e.clientY,az:T3.az,el:T3.el,tgt:T3.tgt.clone(),moved:false};
+  });
+  el.addEventListener('pointermove',e=>{if(PT.has(e.pointerId))PT.set(e.pointerId,{x:e.clientX,y:e.clientY});const d=T3.drag;
+    if(!d){ if(e.pointerType==='touch') return; setNDC(e); const h=ray.intersectObjects(T3.pick,false),id=h.length?h[0].object.userData.uid:null;   // hover: show that part's name
+      if(id!==T3.hover){T3.hover=id;el.style.cursor=id?'pointer':'';draw3D();} return; }
+    if(d.kind==='pinch'){if(PT.size===2){T3.dist=Math.max(1,Math.min(200,d.d0*d.g0/gap()));updateCam();draw3D();}return;}
+    if(d.kind==='orbit'){const dx=e.clientX-d.x,dy=e.clientY-d.y;T3.az=d.az-dx*.008;T3.el=Math.max(-1.5,Math.min(1.5,d.el+dy*.008));d.moved=true;}
+    else if(d.kind==='pan'){const dx=e.clientX-d.x,dy=e.clientY-d.y;const sc=T3.dist*.0016;const cam=T3.cam;const right=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0),up=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,1);T3.tgt.copy(d.tgt).addScaledVector(right,-dx*sc).addScaledVector(up,dy*sc);d.moved=true;}
+    else if(d.kind==='unit'){const u=d.u;
+      if(e.altKey){const sc=T3.dist*.0016;u.Z=Math.max(zMin3(u),snapMM(d.o.Z+(d.sy-e.clientY)*sc/M3));d.moved=true;}
+      else{setNDC(e);const pt=new THREE.Vector3();if(ray.ray.intersectPlane(d.plane,pt)){u.X=snapMM(d.o.X+(pt.x-d.start.x)/M3);u.Y=snapMM(d.o.Y+(pt.y-d.start.y)/M3);d.moved=true;}}
+      build3D();}
+    updateCam();draw3D();});
+  el.addEventListener('pointerleave',()=>{if(T3.hover){T3.hover=null;el.style.cursor='';draw3D();}});
+  el.addEventListener('pointercancel',e=>{PT.delete(e.pointerId);T3.drag=null;});
+  el.addEventListener('pointerup',e=>{PT.delete(e.pointerId);const d=T3.drag;T3.drag=null;if(!d||d.kind==='pinch')return;if(d.kind==='unit'){changed();if(d.moved)warnArea(d.u);}else if(d.kind==='orbit'&&!d.moved){clearSel();renderSelection();build3D();}});
+  el.addEventListener('wheel',e=>{e.preventDefault();T3.dist=Math.max(1,Math.min(200,T3.dist*(e.deltaY>0?1.1:1/1.1)));updateCam();draw3D();},{passive:false});
+  // toolbar
+  $('#bar3').addEventListener('click',e=>{const b=e.target.closest('[data-cam]');if(!b)return;const c=b.dataset.cam;
+    if(c==='iso'){T3.az=-Math.PI/4;T3.el=Math.PI/6.2;} else if(c==='front'){T3.az=-Math.PI/2;T3.el=0;} else if(c==='side'){T3.az=0;T3.el=0;} else if(c==='plan'){T3.az=-Math.PI/2;T3.el=Math.PI/2-.001;}
+    else if(c==='proj'){T3.ortho_on=!T3.ortho_on;T3.cam=T3.ortho_on?T3.ortho:T3.persp;b.classList.toggle('on',T3.ortho_on);}
+    if(c!=='proj') fit3D();
+    updateCam();draw3D();});
+  ['outW','c3arrows','c3axes','c3dims','c3udims','c3runs','c3clash','c3bld'].forEach(id=>$('#'+id).addEventListener('input',()=>{if(id==='outW'){T3.outW=+$('#outW').value;$('#outV').textContent=T3.outW.toFixed(1)+' px';}build3D();}));
+  if(CFG.mode3d==='dimension') CFG.mode3d='site';   // Dimensioned placement is now part of Site: a moved part keeps its X/Y/Z
+  $('#bg3').value=BG3[CFG.bg3]?CFG.bg3:'light'; $('#bg3').onchange=e=>{CFG.bg3=e.target.value;saveCfg();applyBg3();build3D();}; applyBg3();
+  $('#bld3').value=bldgType3(); $('#bld3').onchange=e=>{CFG.bldg3=e.target.value;saveCfg();renderAll();};
+  $('#pipe3').value=CFG.pipes3||'hidden'; $('#pipe3').onchange=e=>{CFG.pipes3=e.target.value;saveCfg();renderAll();};
+  $('#sel3d').value=CFG.mode3d; $('#sel3d').onchange=e=>{CFG.mode3d=e.target.value;saveCfg();renderAll();};
+  new ResizeObserver(()=>resize3D()).observe($('#v3'));
+  document.addEventListener('pointerdown',e=>{const m=$('#show3');if(m.open&&!e.target.closest('#show3'))m.open=false;});
+  (function loop(now){requestAnimationFrame(loop);if(CFG.view!=='3d')return;if(animFlow(now)||T3.needs){T3.needs=false;draw3D();}})(0);
+}
+const snapMM=v=>Math.round(v/50)*50;
+function resize3D(){ if(!T3) return; const r=$('#v3').getBoundingClientRect(); if(!r.width) return; T3.renderer.setSize(r.width,r.height); T3.persp.aspect=r.width/r.height; T3.persp.updateProjectionMatrix(); T3.size=r; updateCam(); draw3D(); }
+function updateCam(){
+  const t=T3; const r=t.size||{width:800,height:600}; const asp=r.width/r.height;
+  const cp=new THREE.Vector3(Math.cos(t.el)*Math.cos(t.az),Math.cos(t.el)*Math.sin(t.az),Math.sin(t.el));
+  [t.persp,t.ortho].forEach(c=>{c.position.copy(t.tgt).addScaledVector(cp,t.dist);c.up.set(0,0,1);c.lookAt(t.tgt);});
+  const hh=t.dist*Math.tan(17.5*Math.PI/180); t.ortho.left=-hh*asp;t.ortho.right=hh*asp;t.ortho.top=hh;t.ortho.bottom=-hh;t.ortho.updateProjectionMatrix();
+  t.cam.updateMatrixWorld();
+}
+function bounds3(){
+  if(!S.units.length) return {x0:0,y0:0,z0:0,x1:3000,y1:2000,z1:2000};
+  let b={x0:1e9,y0:1e9,z0:1e9,x1:-1e9,y1:-1e9,z1:-1e9};const add=q=>{b.x0=Math.min(b.x0,q.x0);b.y0=Math.min(b.y0,q.y0);b.z0=Math.min(b.z0,q.z0);b.x1=Math.max(b.x1,q.x1);b.y1=Math.max(b.y1,q.y1);b.z1=Math.max(b.z1,q.z1);};
+  S.units.forEach(u=>add(box3(u)));
+  const h=house3(); if(h) add({x0:0,y0:0,z0:0,x1:h.W,y1:h.D,z1:h.ridge});
+  return b;
+}
+/* the house the site layout puts the parts in and around (site placement) */
+function house3(){ if(CFG.mode3d==='concept'||!S.units.length) return null; const h=site3()._house; return {...h,ridge:h.com?h.H:h.H+h.D/2*Math.tan(SITE.pitch)}; }
+function drawHouse(g){
+  const h=house3(); if(!h) return false; const wl=SITE.wall,V=(x,y,z)=>new THREE.Vector3(x*M3,y*M3,z*M3);
+  const glass=(c,o)=>new THREE.MeshLambertMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide});
+  const shell=(geo,c,o,pos,ec)=>{const m=new THREE.Mesh(geo,glass(c,o));m.position.copy(pos);g.add(m);const e=outline(geo,ec||0x9aa3ae,1);e.position.copy(pos);g.add(e);};
+  // floor, walls and the wall between the plant room and the living space
+  shell(new THREE.BoxGeometry(h.W*M3,h.D*M3,.05),0xd9d4c7,.5,V(h.W/2,h.D/2,-25));
+  shell(new THREE.BoxGeometry(h.W*M3,h.D*M3,h.H*M3),0xe9eef5,.10,V(h.W/2,h.D/2,h.H/2));
+  shell(new THREE.BoxGeometry(wl*M3,(h.D-2*wl)*M3,h.H*M3),0xdfe5ee,.22,V(h.W-wl*1.5-h.Wp,h.D/2,h.H/2));
+  if(h.com){   // commercial: flat roof slab with a parapet, window bands on the long sides
+    shell(new THREE.BoxGeometry(h.W*M3,h.D*M3,.25),0x9aa3ae,.28,V(h.W/2,h.D/2,h.H+125));
+    [[h.W/2,wl/2,h.W,wl],[h.W/2,h.D-wl/2,h.W,wl]].forEach(([x,y,w,d])=>shell(new THREE.BoxGeometry(w*M3,d*M3,1),0xc9ced5,.3,V(x,y,h.H+250+500)));
+    [[wl/2,h.D/2],[h.W-wl/2,h.D/2]].forEach(([x,y])=>shell(new THREE.BoxGeometry(wl*M3,(h.D-2*wl)*M3,1),0xc9ced5,.3,V(x,y,h.H+250+500)));
+    const lw=h.W-h.Wp-3*wl; [-2,h.D+2].forEach(y=>{for(let x=wl+600;x+1800<lw;x+=2400){const m=new THREE.Mesh(new THREE.PlaneGeometry(1.8,1.6),glass(0x5b8fc7,.35));m.rotation.x=Math.PI/2;m.position.copy(V(x+900,y,h.H/2+200));g.add(m);}});
+    addLabel('Plant room',V(h.W-wl-h.Wp/2,wl+400,h.H+1400),'zlbl'); addLabel('Offices',V((h.W-h.Wp)/2,wl+400,h.H+1400),'zlbl'); addLabel('South ↓',V(h.W/2,-900,0),'zlbl');
+    if(S.units.some(u=>locOf(u)==='roof')) addLabel('Roof plant',V(h.W-1500,h.D-400,h.H+1400),'zlbl');
+    if(S.units.some(u=>locOf(u)==='outdoor'&&!['grid','gasgrid','ev'].includes(defOf(u).glyph))) addLabel('Outdoors',V(h.W+1400,h.D+500,0),'zlbl');
+    return true; }
+  // pitched roof, ridge along the house, the front slope faces south
+  const R=h.ridge,pts=[[0,0,h.H],[h.W,0,h.H],[h.W,h.D/2,R],[0,h.D/2,R],[0,h.D,h.H],[h.W,h.D,h.H]];
+  const idx=[0,1,2,0,2,3, 3,2,5,3,5,4, 0,3,4, 1,5,2];
+  const rg=new THREE.BufferGeometry(); rg.setAttribute('position',new THREE.Float32BufferAttribute(pts.flatMap(p=>p.map(v=>v*M3)),3)); rg.setIndex(idx); rg.computeVertexNormals();
+  g.add(new THREE.Mesh(rg,glass(0xb5584a,.26))); g.add(outline(rg,0x8a4a40,1));
+  addLabel('Plant room',V(h.W-wl-h.Wp/2,wl+400,h.H+150),'zlbl'); addLabel('Living space',V((h.W-h.Wp)/2,wl+400,h.H+150),'zlbl');
+  addLabel('South ↓',V(h.W/2,-900,0),'zlbl');
+  if(S.units.some(u=>locOf(u)==='outdoor'&&!['grid','gasgrid','ev'].includes(defOf(u).glyph))) addLabel('Outdoors',V(h.W+1400,h.D+500,0),'zlbl');
+  if(h.buried){ const bs=S.units.filter(u=>locOf(u)==='buried').map(box3),x0=Math.min(...bs.map(q=>q.x0))-600,x1=Math.max(...bs.map(q=>q.x1))+600,y0=Math.min(...bs.map(q=>q.y0))-600,y1=Math.max(...bs.map(q=>q.y1))+600,z0=Math.min(...bs.map(q=>q.z0))-300;
+    shell(new THREE.BoxGeometry((x1-x0)*M3,(y1-y0)*M3,-z0*M3),0x9b7b55,.12,V((x0+x1)/2,(y0+y1)/2,z0/2),0xa08a6a); addLabel('Underground',V((x0+x1)/2,y0,-200),'zlbl'); }
+  return true;
+}
+function fit3D(){
+  if(!T3) return; const b=bounds3(); const c=new THREE.Vector3((b.x0+b.x1)/2,(b.y0+b.y1)/2,(b.z0+b.z1)/2).multiplyScalar(M3);
+  const rad=Math.hypot(b.x1-b.x0,b.y1-b.y0,b.z1-b.z0)*M3/2; const r=T3.size||{width:800,height:600},asp=r.width/Math.max(1,r.height); T3.tgt.copy(c); T3.dist=Math.max(3,rad*3.1*Math.max(1,1/asp));   // a tall, narrow view needs to stand further back
+}
+function mkTex(c1,c2,w=16,h=64){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,c1);g.addColorStop(1,c2);x.fillStyle=g;x.fillRect(0,0,w,h);return new THREE.CanvasTexture(c);}
+function mkPanelTex(){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle='#1f3f9c';x.fillRect(0,0,128,128);x.strokeStyle='#9db4ff';x.lineWidth=1.5;for(let i=0;i<=8;i++){x.beginPath();x.moveTo(i*16,0);x.lineTo(i*16,128);x.stroke();x.beginPath();x.moveTo(0,i*16);x.lineTo(128,i*16);x.stroke();}return new THREE.CanvasTexture(c);}
+function addLabel(text,pos,cls,uid){const d=document.createElement('div');d.className=cls||'utag';d.textContent=text;$('#lbl3').appendChild(d);T3.labels.push({el:d,pos:pos.clone(),uid});}   // uid: a part's name, shown while the pointer is on it or it is selected
+function lineObj(pts,color){const g=new THREE.BufferGeometry().setFromPoints(pts);return new THREE.Line(g,new THREE.LineBasicMaterial({color}));}
+function outline(geo,color,w){ const eg=new THREE.EdgesGeometry(geo); const lg=new THREE.LineSegmentsGeometry().fromEdgesGeometry(eg); const lm=new THREE.LineMaterial({color,linewidth:w,resolution:new THREE.Vector2((T3.size&&T3.size.width)||800,(T3.size&&T3.size.height)||600)}); return new THREE.LineSegments2(lg,lm); }
+function unitMesh(u,clash,off){
+  const b=box3(u),e=eff(u),d=defOf(u),g=d.glyph,W=(b.x1-b.x0)*M3,D=(b.y1-b.y0)*M3,H=(b.z1-b.z0)*M3; const grp=new THREE.Group(); const sel=SEL.kind==='unit'&&SEL.id===u.id;
+  const lw=u.outline||T3.outW; let inner,main=null;
+  if(b.tilt){ inner=panel3(u,W,b.L*M3); inner.rotation.x=b.tilt; }   // lying on the roof slope
+  else { const r=model3(u,e.W*M3,e.D*M3,e.H*M3); inner=r.grp; main=r.main;   // built in the part's own frame, then turned and mirrored like its nozzles
+    const or=e.or||{r:(((u.rot||0)/90)%4+4)%4,m:0}; if(or.m) inner.scale.x=-1; inner.rotation.z=or.r*Math.PI/2; }
+  grp.add(inner); inner.traverse(o=>{if(o.isMesh){o.userData.uid=u.id;T3.pick.push(o);} if(o.userData.spin){const v=o.userData.spin; T3.spins.push({m:o,uid:u.id,ax:new THREE.Vector3(v[0],v[1],v[2]),q0:o.quaternion.clone(),a:0});}});   // fans, wheels and rotors
+  if(['tank','tankc','otank','ice'].includes(g)&&!b.tilt){   // a state-of-charge gauge on the front of the store; the simulation fills it
+    const c=document.createElement('canvas'); c.width=128; c.height=512; const tex=new THREE.CanvasTexture(c); drawGauge3(c,null); tex.anisotropy=4;
+    const r=['tank','tankc'].includes(g)||(g==='otank'&&main)?Math.min(e.W,e.D)/2*.97*M3:e.D/2*M3, gh=Math.min(e.H*M3*.5,.9), gw=gh/4;
+    const pl=new THREE.Mesh(new THREE.PlaneGeometry(gw,gh),new THREE.MeshBasicMaterial({map:tex})); pl.rotation.x=Math.PI/2; pl.position.set(0,-r-.012,e.H*M3*.05);
+    if(e.or&&e.or.m) pl.scale.x=-1; inner.add(pl); T3.liveTex[u.id]={tex,c}; }
+  const box=b.tilt?new THREE.BoxGeometry(W,b.L*M3,.06):new THREE.BoxGeometry(W+.02,D+.02,H+.02); const frame=(c,w)=>{const o=outline(box,c,w);if(b.tilt)o.rotation.x=b.tilt;grp.add(o);};
+  if(clash&&$('#c3clash').checked) frame(0xd62828,lw+1.5);
+  else if(off){ const ob=outline(new THREE.BoxGeometry(W+.12,D+.12,H+.12),0xe8590c,lw+1); grp.add(ob); }   // out of its area: an orange frame round it
+  else if(sel) frame(0x0d9488,lw+1);
+  else if(u.outline) frame(0x111111,u.outline);   // an outline asked for in Inspect
+  grp.position.set((b.x0+b.x1)/2*M3,(b.y0+b.y1)/2*M3,(b.z0+b.z1)/2*M3);
+  addLabel(u.name,new THREE.Vector3((b.x0+b.x1)/2*M3,(b.y0+b.y1)/2*M3,b.z1*M3+.12),'utag',u.id);
+  if($('#c3udims').checked) addLabel(`${fmtMM(b.x1-b.x0)}×${fmtMM(b.y1-b.y0)}×${fmtMM(b.z1-b.z0)}`,new THREE.Vector3((b.x0+b.x1)/2*M3,(b.y0+b.y1)/2*M3,b.z0*M3-.1),'dimlbl');
+  return grp;
+}
+const PMAT={}; function pipeMat(c){ if(!PMAT[c]){PMAT[c]=new THREE.MeshStandardMaterial({color:c,roughness:.38,metalness:.35});PMAT[c].userData.shared=true;} return PMAT[c]; }
+function pipeMatHid(c){ const k='h'+c; if(!PMAT[k]){PMAT[k]=new THREE.MeshStandardMaterial({color:c,roughness:.5,metalness:.1,transparent:true,opacity:.38,depthWrite:false});PMAT[k].userData.shared=true;} return PMAT[k]; }
+/* where a pipe end, carried on inward past its nozzle point, first meets the visible body of its part (the model is smaller than its box); null when it already touches */
+const _ray3=()=>T3._ray||(T3._ray=new THREE.Raycaster());
+function tightEnd3(uid,a,dv){ const ms=T3.pick.filter(m=>m.userData.uid===uid); if(!ms.length) return null; const r=_ray3();
+  r.set(a.clone().addScaledVector(dv,.004),dv.clone().negate()); r.near=0; r.far=1.2; const h=r.intersectObjects(ms,false)[0];
+  if(h) return h.distance>.01?[h.point]:null;
+  /* the nozzle line misses the body (it sits off to one side): aim at the middle of the body, then come in square to the nozzle */
+  const bb=new THREE.Box3(); ms.forEach(m=>bb.expandByObject(m)); const c=bb.getCenter(new THREE.Vector3()),to=c.clone().sub(a); if(to.length()<1e-4) return null;
+  r.set(a,to.clone().normalize()); r.far=to.length()+.5; const k=r.intersectObjects(ms,false)[0]; if(!k||k.distance<.01) return null;
+  const along=Math.max(0,k.point.clone().sub(a).dot(dv.clone().negate())),bend=a.clone().addScaledVector(dv,-along);
+  return [k.point,bend]; }
+function cylSeg(a,b,r,color){const A=new THREE.Vector3(a.x*M3,a.y*M3,a.z*M3),B=new THREE.Vector3(b.x*M3,b.y*M3,b.z*M3);const len=A.distanceTo(B);if(len<1e-4)return null;
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,14),pipeMat(color));m.castShadow=true;m.position.copy(A).add(B).multiplyScalar(.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),B.clone().sub(A).normalize());return m;}
+function build3D(){
+  if(!T3) return; const t=T3; if(t.g){ t.scene.remove(t.g); t.g.traverse(o=>{ if(o.geometry) o.geometry.dispose(); const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];
+    ms.forEach(m=>{ if(m.userData&&m.userData.shared) return; if(m.map&&!m.map.shared3) m.map.dispose(); m.dispose(); }); }); } t.labels.forEach(l=>l.el.remove());t.labels=[];t.pick=[];t.spins=[];t.liveTex={};
+  const g=new THREE.Group(); t.g=g; t.scene.add(g);
+  _wb3=worldBounds(); _site3=siteLayout(); _routes3=routeAll3D(); try{ build3Dbody(t,g); } finally{ _wb3=null; _site3=null; _routes3=null; }
+  if(typeof LIVE!=='undefined'&&LIVE.on&&typeof liveRender==='function') liveRender();   // repaint the tank layers on the new meshes
+  t.needs=true; draw3D();
+}
+function build3Dbody(t,g){
+  const bd=bounds3(); const cl=findClashes(); t.clash=cl;
+  // ground grid
+  const span=Math.max(bd.x1,bd.y1,6000)*M3+3; const gh=new THREE.GridHelper(Math.ceil(span)*2,Math.ceil(span)*2,bg3().g1,bg3().g2);gh.rotation.x=Math.PI/2;gh.position.set(Math.ceil(span/2),Math.ceil(span/2),0);g.add(gh);
+  { const c=new THREE.Vector3((bd.x0+bd.x1)/2,(bd.y0+bd.y1)/2,0).multiplyScalar(M3),rr=Math.hypot(bd.x1-bd.x0,bd.y1-bd.y0,bd.z1-bd.z0)*M3/2+2,L=t.dl;   // the sun's shadow covers the model
+    L.target.position.copy(c); L.position.copy(c).add(new THREE.Vector3(-.35,-.55,.76).multiplyScalar(rr*2)); const sc=L.shadow.camera; sc.left=sc.bottom=-rr; sc.right=sc.top=rr; sc.near=.1; sc.far=rr*4; sc.updateProjectionMatrix();
+    const sh=new THREE.Mesh(new THREE.PlaneGeometry(rr*3,rr*3),new THREE.ShadowMaterial({opacity:.16})); sh.position.set(c.x,c.y,.002); sh.receiveShadow=true; g.add(sh); }
+  // building: the house the parts sit in (site placement), else a translucent envelope round the plant
+  if($('#c3bld').checked&&S.units.length&&!drawHouse(g)){ const pad=500;const W=(bd.x1-bd.x0+pad*2)*M3,D=(bd.y1-bd.y0+pad*2)*M3,H=(bd.z1+400)*M3;
+    const eb=new THREE.BoxGeometry(W,D,H);const m=new THREE.Mesh(eb,new THREE.MeshLambertMaterial({color:0xe9eef5,transparent:true,opacity:.12,depthWrite:false}));m.position.set((bd.x0-pad)*M3+W/2,(bd.y0-pad)*M3+D/2,H/2);g.add(m);const ol=outline(eb,0xb9bfc8,1);ol.position.copy(m.position);g.add(ol);}
+  // units
+  const off=new Map(); S.units.forEach(u=>{const m=areaMsg(u); if(m) off.set(u.id,m);}); t.off=off;   // parts moved out of their area
+  S.units.forEach(u=>g.add(unitMesh(u,cl.units.has(u.id),off.has(u.id))));
+  // pipes
+  g.updateMatrixWorld(true); t.flows=[]; const usedF=[]; S.pipes.forEach(p=>{const pts=pipePath3D(p);if(pts.length<2)return;if(!usedF.includes(p.f))usedF.push(p.f);
+    const rad=p.f==='a'?.07:(p.f==='p'||p.f==='d')?.012:.03; const col=FCOL3(p.f);
+    for(let i=0;i<pts.length-1;i++){const m=cylSeg(pts[i],pts[i+1],rad,col);if(!m)continue;if(segHidden3(pts[i],pts[i+1])){m.material=pipeMatHid(col);m.castShadow=false;}g.add(m);}   // concealed pieces show through the wall or ground
+    const V=q=>new THREE.Vector3(q.x*M3,q.y*M3,q.z*M3),wire=p.f==='p'||p.f==='d';
+    for(let i=1;i<pts.length-1;i++){const k=new THREE.Mesh(new THREE.SphereGeometry(rad,14,10),segHidden3(pts[i-1],pts[i])&&segHidden3(pts[i],pts[i+1])?pipeMatHid(col):pipeMat(col));k.position.copy(V(pts[i]));k.castShadow=true;g.add(k);}   // bends
+    for(let i=1;i<pts.length-1;i++){ const h0=segHidden3(pts[i-1],pts[i]),h1=segHidden3(pts[i],pts[i+1]); if(h0===h1) continue;   // a cover plate where the run goes into the wall
+      const vis=h0?pts[i+1]:pts[i-1],dv=V(vis).sub(V(pts[i])); if(dv.length()<1e-4) continue; dv.normalize();
+      let t=-1; const hh=house3(); if(hh) wallLines3(hh).forEach(L=>{const ax=L.f; if(Math.abs(pts[i][ax]-L.v)<SITE.wall/2+90&&Math.abs(vis[ax]-pts[i][ax])>Math.abs(vis[ax==='x'?'y':'x']-pts[i][ax==='x'?'y':'x'])+1&&Math.abs(vis.z-pts[i].z)<1){const face=L.v+Math.sign(vis[ax]-L.v)*SITE.wall/2;t=Math.abs(face-pts[i][ax])*M3;}});
+      if(t<0||p.f==='a'||wire||Math.abs(vis.x-pts[i].x)+Math.abs(vis.y-pts[i].y)<SITE.wall/2+60) continue;   // only a water pipe coming straight out through a wall face gets a small cover plate there (ducts and wires go through bare)
+      const e=new THREE.Mesh(new THREE.CylinderGeometry(rad*1.6+.006,rad*1.6+.006,.008,24),mt('white')); e.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dv); e.position.copy(V(pts[i])).addScaledVector(dv,t+.004); g.add(e); }
+    [[0,1,p.a.u],[pts.length-1,pts.length-2,p.b.u]].forEach(([i,j,uid])=>{let a=V(pts[i]);const dv=V(pts[j]).sub(a);if(dv.length()<1e-4)return;dv.normalize();
+      const at=tightEnd3(uid,a,dv); if(at){ const mm=q=>({x:q.x/M3,y:q.y/M3,z:q.z/M3}),ch=[...at.map(mm),pts[i]];
+        for(let k=0;k<ch.length-1;k++){const m=cylSeg(ch[k],ch[k+1],rad,col);if(m)g.add(m);} if(ch.length>2){const s=new THREE.Mesh(new THREE.SphereGeometry(rad,14,10),pipeMat(col));s.position.copy(at[1]);g.add(s);} a=at[0]; }   // run on into the drawn part, so the pipe meets its body with no gap
+      if(wire) return; const f=new THREE.Mesh(new THREE.CylinderGeometry(rad*1.55,rad*1.55,.022,18),mt('steel'));f.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dv);f.position.copy(a).addScaledVector(dv,.011);f.castShadow=true;g.add(f);});   // a flange where the pipe meets the part
+    let bi=1,bl=0;for(let i=1;i<pts.length;i++){const l=Math.abs(pts[i].x-pts[i-1].x)+Math.abs(pts[i].y-pts[i-1].y)+Math.abs(pts[i].z-pts[i-1].z);if(l>bl){bl=l;bi=i;}}
+    const a=pts[bi-1],b=pts[bi];const mid=new THREE.Vector3((a.x+b.x)/2*M3,(a.y+b.y)/2*M3,(a.z+b.z)/2*M3);
+    if($('#c3arrows').checked) flowDots(g,p,pts,rad);
+    if($('#c3runs').checked) addLabel(fmtMM(pipeLen3D(p)),mid.clone().add(new THREE.Vector3(0,0,.12)),'dimlbl');
+    if(SEL.kind==='pipe'&&SEL.id===p.id){for(let i=0;i<pts.length-1;i++){const m=cylSeg(pts[i],pts[i+1],rad*1.7,0x0d9488);if(m){m.material=new THREE.MeshBasicMaterial({color:0x0d9488,transparent:true,opacity:.35});m.castShadow=false;g.add(m);}}}
+  });
+  // overall dimensions
+  if($('#c3dims').checked&&S.units.length){ const x0=bd.x0*M3,x1=bd.x1*M3,y0=bd.y0*M3,y1=bd.y1*M3,z1=bd.z1*M3+.3; const off=.7; const dc=bg3().d;
+    const dim=(a,b,ext1,ext2,txt)=>{g.add(lineObj([a,b],dc));g.add(lineObj(ext1,dc));g.add(lineObj(ext2,dc));addLabel(txt,a.clone().add(b).multiplyScalar(.5),'dimlbl');};
+    const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+    dim(V3(x0,y0-off,0),V3(x1,y0-off,0),[V3(x0,y0,0),V3(x0,y0-off-.15,0)],[V3(x1,y0,0),V3(x1,y0-off-.15,0)],fmtMM(bd.x1-bd.x0));
+    dim(V3(x1+off,y0,0),V3(x1+off,y1,0),[V3(x1,y0,0),V3(x1+off+.15,y0,0)],[V3(x1,y1,0),V3(x1+off+.15,y1,0)],fmtMM(bd.y1-bd.y0));
+    dim(V3(x0-off,y0-off,0),V3(x0-off,y0-off,z1),[V3(x0,y0,0),V3(x0-off-.15,y0-off-.15,0)],[V3(x0,y0,z1),V3(x0-off-.15,y0-off-.15,z1)],fmtMM(bd.z1+300));
+    if($('#c3bld').checked&&!house3()) addLabel('Roof',V3(x0-off,y0-off,z1+.1),'zlbl'); }
+  // axes
+  if($('#c3axes').checked){const o=new THREE.Vector3(-.3,-.3,0);[[1,0,0,0xdd2222],[0,1,0,0x22aa22],[0,0,1,0x2255dd]].forEach(a=>{g.add(lineObj([o,o.clone().add(new THREE.Vector3(a[0],a[1],a[2]).multiplyScalar(.8))],a[3]));});}
+  // legend + status
+  $('#legend3').innerHTML=usedF.map(f=>`<div><i style="background:${(FLUIDS[f]||{}).color||'#888'}"></i>${esc((FLUIDS[f]||{}).name||f)}</div>`).join('');
+  $('#legend3').style.display=usedF.length?'':'none';
+  const pl=(n,w)=>`${n} ${w}${n===1?'':(w.endsWith('h')?'es':'s')}`;
+  const cn=[cl.n?pl(cl.n,'clash'):'no clashes',_routes3&&_routes3._cross?pl(_routes3._cross,'pipe crossing'):'',off.size?`⚠ ${off.size} part${off.size>1?'s':''} out of ${off.size>1?'their':'its'} area`:''].filter(Boolean).join(' · ');
+  $('#st3').textContent=CFG.mode3d==='concept'?`Concept · units placed from the schematic · E/Q step the height · ${cn}`:`Site · drag a part to move it, Alt+drag or E/Q for height · ${cn}`;
+  $('#st3').classList.toggle('warn',off.size>0);
+}
+/* flow: dots that run along a pipe the way it carries its flow (only with Flow arrows on). In the simulation a pipe shows flow only
+   while it carries some, the way the schematic's arrows do; otherwise from its start nozzle to its end nozzle. */
+function flowDots(g,p,pts,rad){
+  const V=pts.map(q=>new THREE.Vector3(q.x*M3,q.y*M3,q.z*M3)),cum=[0]; for(let i=1;i<V.length;i++)cum.push(cum[i-1]+V[i].distanceTo(V[i-1]));
+  const len=cum[cum.length-1]; if(len<.2) return; const gap=.35,n=Math.max(1,Math.floor(len/gap));
+  const geo=new THREE.SphereGeometry(Math.max(.018,rad*1.25),10,8),mat=new THREE.MeshBasicMaterial({color:0xffffff});
+  const dots=[]; for(let k=0;k<n;k++){const m=new THREE.Mesh(geo,mat);g.add(m);dots.push(m);}
+  T3.flows.push({id:p.id,V,cum,len,gap,dots}); placeDots(T3.flows[T3.flows.length-1],0);
+}
+function placeDots(F,ofs){
+  const am=typeof LIVE!=='undefined'&&LIVE.on&&LIVE.am, dir=am?am[F.id]:null;   // only where the simulation has something flowing right now, as on the schematic
+  F.dots.forEach((m,k)=>{ m.visible=!!dir; if(!dir) return;
+    let s=((k*F.gap+ofs)%F.len+F.len)%F.len; if(dir==='b') s=F.len-s;
+    let i=1; while(i<F.cum.length-1&&F.cum[i]<s) i++; const a=F.V[i-1],b=F.V[i],t=(s-F.cum[i-1])/Math.max(1e-6,F.cum[i]-F.cum[i-1]);
+    m.position.copy(a).lerp(b,Math.min(1,Math.max(0,t))); });
+}
+/* which parts run right now: a heat source while it is on (not defrosting); any other part while a pipe, duct or wire on it carries flow */
+function running3(){
+  const on=new Set(); if(typeof LIVE==='undefined'||!LIVE.on||!LIVE.am) return on; const M=LIVE.model,st=T3.lst;
+  const hpIds=new Set(((M&&M.hps)||[]).map(h=>h.id));
+  S.pipes.forEach(p=>{ if(!LIVE.am[p.id]) return; [p.a.u,p.b.u].forEach(id=>{ if(!hpIds.has(id)) on.add(id); }); });
+  ((M&&M.hps)||[]).forEach((h,k)=>{ const x=st&&st.hp&&st.hp[k]; if(x&&x.on&&!x.def) on.add(h.id); });
+  return on;
+}
+/* fans and wheels turn while their part runs: speeding up and slowing down over about a second */
+function spin3(now){
+  if(!T3||!T3.spins||!T3.spins.length) return false; const dt=Math.min(.1,(now-(T3._sp||now))/1000); T3._sp=now;
+  const on=running3(),play=typeof LIVE!=='undefined'&&LIVE.on&&LIVE.playing&&!CFG.calmMotion; let moving=false;
+  T3.spins.forEach(S0=>{ const tgt=play&&on.has(S0.uid)?1:0; S0.v=(S0.v||0)+(tgt-(S0.v||0))*Math.min(1,dt*2.5); if(S0.v<.005){S0.v=0; return;}
+    S0.a=(S0.a+S0.v*dt*2*Math.PI*1.6)%(2*Math.PI); S0.m.quaternion.copy(S0.q0).multiply(new THREE.Quaternion().setFromAxisAngle(S0.ax,S0.a)); moving=true; });
+  return moving;
+}
+function animFlow(now){
+  const sp=spin3(now);
+  if(!T3||!T3.flows||!T3.flows.length||CFG.view!=='3d') return sp;
+  const ofs=CFG.calmMotion?0:now/1000*.3; T3.flows.forEach(F=>placeDots(F,ofs)); return true;   // 0.3 m/s on screen
+}
+function draw3D(){
+  if(!T3||CFG.view!=='3d') return; const t=T3; updateCam(); t.renderer.render(t.scene,t.cam);
+  const r=t.size||$('#v3').getBoundingClientRect(); const v=new THREE.Vector3();
+  const shown=id=>id===t.hover||(SEL.kind==='unit'&&SEL.id===id);
+  t.labels.forEach(l=>{v.copy(l.pos).project(t.cam);const vis=v.z<1&&v.z>-1&&(!l.uid||shown(l.uid));l.el.style.display=vis?'block':'none';l.el.style.left=((v.x+1)/2*r.width)+'px';l.el.style.top=((1-v.y)/2*r.height)+'px';});
+  // axis gizmo
+  const c=$('#gizmo3'),x=c.getContext('2d');x.clearRect(0,0,208,208);x.font='bold 22px Inter,Arial,sans-serif';
+  const inv=t.cam.matrixWorldInverse.clone();[[1,0,0,'#e02020','X'],[0,1,0,'#1ca21c','Y'],[0,0,1,'#2255dd','Z']].forEach(a=>{
+    const d=new THREE.Vector3(a[0],a[1],a[2]).transformDirection(inv);const px=104+d.x*64,py=104-d.y*64;x.strokeStyle=a[3];x.fillStyle=a[3];x.lineWidth=4;x.beginPath();x.moveTo(104,104);x.lineTo(px,py);x.stroke();
+    const an=Math.atan2(py-104,px-104);x.beginPath();x.moveTo(px+Math.cos(an)*12,py+Math.sin(an)*12);x.lineTo(px+Math.cos(an+2.6)*12,py+Math.sin(an+2.6)*12);x.lineTo(px+Math.cos(an-2.6)*12,py+Math.sin(an-2.6)*12);x.fill();x.fillText(a[4],px+Math.cos(an)*18-7,py+Math.sin(an)*18+8);});
+}
+async function show3D(){
+  if(!T3){ $('#st3').textContent='Loading the 3D engine…'; const ok=await loadThree(); if(!ok){$('#st3').textContent='three.js could not be loaded (no network?). The schematic still works.';return;} }
+  if(CFG.view!=='3d') return;
+  init3D();if(!T3)return;resize3D();build3D();fit3D();updateCam();draw3D();
+}
+/* simulation: paint each cylinder's layers (top hot, bottom cold) on its 3D body */
+function live3D(M,st){
+  if(T3) T3.lst=st;
+  if(!T3||CFG.view!=='3d'||!T3.liveTex) return; let any=false;
+  (M.tanks||[]).forEach((tk,ti)=>{const G=T3.liveTex[tk.id]; if(!G||!st.tk||!st.tk[ti]) return;
+    const pct=lvStore(M,st,ti).pct; if(G.last!=null&&Math.abs(G.last-pct)<.2) return; G.last=pct; drawGauge3(G.c,pct); G.tex.needsUpdate=true; any=true;});
+  /* a cold store on a chilled-water loop: full at 6 °C, empty at 12 °C (where the loop can no longer hold its coils), from the loop temperature */
+  const cx=typeof LIVE!=='undefined'&&LIVE.cx; ((M.cool&&M.cool.loops)||[]).forEach((L,li)=>{ const o=cx&&cx.loops&&cx.loops[li]; if(!o||!o.Tl) return; const Tl=o.Tl[st.i]; if(!(Tl>-50)) return;
+    L.stores.forEach(id=>{ const G=T3.liveTex[id]; if(!G) return; const pct=Math.max(0,Math.min(100,(12-Tl)/6*100)); if(G.last!=null&&Math.abs(G.last-pct)<.2) return;
+      G.last=pct; drawGauge3(G.c,pct,'Cold SoC',Tl); G.tex.needsUpdate=true; any=true; }); });
+  if(any) T3.needs=true;
+}
+/* the gauge face: SoC heading, the percentage, a bar filled from the bottom (red under 20 %, amber under 45 %, else green); null = no simulation yet */
+function drawGauge3(c,pct,head,Tl){ const x=c.getContext('2d'),W=c.width,H=c.height; x.clearRect(0,0,W,H);
+  x.fillStyle='#0f172a'; x.beginPath(); x.roundRect?x.roundRect(0,0,W,H,18):x.rect(0,0,W,H); x.fill();
+  x.fillStyle='#94a3b8'; x.font='bold 26px Inter,Arial,sans-serif'; x.textAlign='center'; x.font=head?'bold 20px Inter,Arial,sans-serif':x.font; x.fillText(head||'SoC',W/2,36);
+  x.fillStyle='#fff'; x.font='bold 34px Inter,Arial,sans-serif'; x.fillText(pct==null?'—':Math.round(pct)+'%',W/2,80);
+  const t=104,b=Tl!=null?H-56:H-18,bw=56,bx=(W-bw)/2; x.fillStyle='#334155'; x.fillRect(bx,t,bw,b-t);
+  if(pct!=null){ const f=Math.max(0,Math.min(1,pct/100)); x.fillStyle=typeof lvSocCol==='function'?lvSocCol(pct):'#1a9a4a'; x.fillRect(bx,b-(b-t)*f,bw,(b-t)*f); }
+  x.strokeStyle='#64748b'; x.lineWidth=2; [.25,.5,.75].forEach(q=>{const y=b-(b-t)*q; x.beginPath(); x.moveTo(bx-10,y); x.lineTo(bx,y); x.moveTo(bx+bw,y); x.lineTo(bx+bw+10,y); x.stroke();}); x.strokeRect(bx,t,bw,b-t);
+  if(Tl!=null){ x.fillStyle='#7dd3fc'; x.font='bold 24px Inter,Arial,sans-serif'; x.fillText(Tl.toFixed(1)+' °C',W/2,H-20); } }
+function capture3D(){if(!T3)return null;draw3D();const c=document.createElement('canvas');c.width=T3.renderer.domElement.width;c.height=T3.renderer.domElement.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(T3.renderer.domElement,0,0);return c;}

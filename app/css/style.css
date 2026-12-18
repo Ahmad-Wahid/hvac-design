@@ -424,3 +424,39 @@ table.tb tr.sepr td{border-top:1px solid var(--line)}
 }
 
 #eqSearch{width:100%;height:36px;margin:0 0 8px;padding:0 12px;border-radius:10px;background:#fff}
+
+/* ===== 3D view ===== */
+#v3{display:none;background:#fbfaf6}
+#v3.dark3 .zlbl{color:#cbd2db;text-shadow:none}
+#v3.dark3 .dimlbl{background:rgba(29,34,41,.85);color:#e5e7eb}
+#v3.dark3 .legend3,#v3.dark3 .gizmo,#v3.dark3 .statusline span{background:rgba(29,34,41,.9);color:#e5e7eb;border-color:#3d4550}
+.vbar{position:absolute;left:12px;top:12px;right:12px;display:flex;flex-wrap:wrap;gap:6px;z-index:6;pointer-events:none}
+.vbar>*{pointer-events:auto}
+.vbar .tb{background:#fff;border:1px solid var(--line);border-radius:9px;height:32px;padding:0 10px;display:flex;align-items:center;gap:6px;font-size:12.5px;box-shadow:0 1px 3px rgba(30,25,10,.06)}
+.vbar .tb select{height:24px;border-color:var(--line)}
+.vbar .tbg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff;box-shadow:0 1px 3px rgba(30,25,10,.06)}
+.vbar .tbg button{background:#fff;border:0;border-right:1px solid var(--line);height:32px;padding:0 11px;font-weight:500;white-space:nowrap}
+.vbar .tbg button:last-child{border-right:0}
+.vbar .tbg button:hover{background:var(--accent-l)}
+.vbar .tbg button.on{background:var(--accent);color:#fff}
+.statusline{position:absolute;bottom:10px;left:12px;right:130px;font:11.5px var(--mono);color:#444;pointer-events:none;z-index:5}
+.statusline span{background:rgba(255,255,255,.92);border:1px solid var(--line);padding:4px 10px;border-radius:7px}
+.statusline span:empty{display:none}
+.vbar details.more{position:relative;padding:0;cursor:pointer}
+.vbar details.more summary{list-style:none;height:30px;display:flex;align-items:center;padding:0 10px;font-weight:500}
+.vbar details.more summary::-webkit-details-marker{display:none}
+.vbar details.more .menu{position:absolute;top:36px;left:0;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;box-shadow:0 6px 20px rgba(20,25,35,.14);display:flex;flex-direction:column;gap:7px;min-width:210px;cursor:default}
+.vbar details.more .menu label,.vbar details.more .menu .ew{display:flex;align-items:center;gap:7px;white-space:nowrap}
+#gl canvas{display:block;width:100%;height:100%}
+.legend3{position:absolute;left:12px;bottom:44px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-size:12.5px}
+.legend3 div{display:flex;align-items:center;gap:8px;line-height:1.55}
+.legend3 i{width:22px;height:6px;border-radius:3px;display:inline-block}
+.gizmo{position:absolute;right:12px;bottom:40px;width:104px;height:104px;background:#fff;border:1px solid var(--line);border-radius:12px}
+.dimlbl{position:absolute;font:600 11.5px Inter,sans-serif;pointer-events:none;background:rgba(255,255,255,.82);padding:0 3px;border-radius:3px;transform:translate(-50%,-50%);white-space:nowrap}
+.utag{position:absolute;font:600 10px Inter,sans-serif;pointer-events:none;transform:translate(-50%,-100%);white-space:nowrap;background:rgba(14,21,32,.86);color:#fff;padding:2px 6px;border-radius:5px}
+#center.live #v3 .legend3,#center.live #v3 .statusline,#center.live #v3 .gizmo{display:none}
+#btnView{display:none}
+@media (max-width:720px){ #viewSeg{display:none} #btnView{display:flex} .vbar .tbg button{padding:0 8px} .statusline span:not(.warn){display:none} .gizmo{width:72px;height:72px} }
+body.v3 #liveClock{top:auto;bottom:calc(var(--dock-h,0px) + 12px)}   /* in 3D the toolbar keeps the top; the clock sits at the bottom right */
+.zlbl{position:absolute;font:600 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#5b6573;pointer-events:none;transform:translate(-50%,-50%);white-space:nowrap;text-shadow:0 0 3px #fbfaf6,0 0 3px #fbfaf6}
+.statusline span.warn{border-color:#e8590c;color:#a63c06}

@@ -1,4 +1,4 @@
-/* Live demo: a 24 h simulation of the heat-pump hot-water system that is drawn on the canvas.
+/* Simulate (the live simulation): a 24 h simulation of the heat-pump hot-water system that is drawn on the canvas.
    The model is read from the drawing: every heat pump, cylinder, pump and tap is simulated, and the pipes decide
    which heat pump charges which cylinder and which tap draws from which cylinder. Ratings come from each part
    (Inspect panel). The day is pre-computed minute by minute (deterministic), then replayed on the schematic.
@@ -419,7 +419,7 @@ function liveApply(tr){
 }
 async function liveRecompute(M){
   M=M||liveModel();
-  if(!M.ok){liveStop();toast('Live demo stopped — '+M.why);return;}
+  if(!M.ok){liveStop();toast('Simulation stopped — '+M.why);return;}
   LIVE.model=M; LIVE.sig=M.sig;
   const tr=await lvRun(M); if(tr&&LIVE.on) liveApply(tr);
 }
@@ -636,7 +636,7 @@ function liveDock(){
       <label class="lvl">Speed <select id="lvSpd">${LV_SPEEDS.map(s=>`<option value="${s[1]}">${s[0]}</option>`).join('')}</select></label>
       <label class="lvl" title="Run 4× faster while nothing is happening (no draw-off, heat pumps off)"><input type="checkbox" id="lvSkip" checked> Skip idle</label>
       <span class="ld-title"><i class="ld-dot"></i>LIVE</span><span class="grow"></span>
-      <button class="lvb" id="lvShower" title="Open a shower for 8 minutes at the current time">🚿 Shower</button><button class="lvb" id="lvTap" title="Open a kitchen tap for 5 minutes at the current time">🚰 Tap</button><button class="lvb" id="lvClear" title="Remove the extra draw-offs you added">Clear</button><button class="lvb x" id="lvClose" title="Close live demo">✕</button></div>
+      <button class="lvb" id="lvShower" title="Open a shower for 8 minutes at the current time">🚿 Shower</button><button class="lvb" id="lvTap" title="Open a kitchen tap for 5 minutes at the current time">🚰 Tap</button><button class="lvb" id="lvClear" title="Remove the extra draw-offs you added">Clear</button><button class="lvb x" id="lvClose" title="Close the simulation">✕</button></div>
     <div class="ld-r2"><b>Scenario</b>
       <label class="lvl">Climate <select id="lvClim">${Object.keys(LV_CLIMATES).map(k=>`<option value="${k}">${LV_CLIMATES[k].n}</option>`).join('')}</select></label>
       <label class="lvl">Set <input type="number" id="lvSp" min="45" max="65" step="1"> °C</label>
@@ -666,8 +666,8 @@ function liveDock(){
   bind('#lvClim','climate',v=>v); bind('#lvSp','sp',v=>Math.max(45,Math.min(65,+v||55)));
   $('#lvDem').addEventListener('input',e=>{LIVE.params.dem=+e.target.value;$('#lvDemV').textContent='×'+(+e.target.value).toFixed(2).replace(/0$/,'');});
   $('#lvDem').addEventListener('change',()=>liveRecompute());
-  const cv=$('#lvChart'); let drag=false; const seek=e=>{const r=cv.getBoundingClientRect(),W=r.width,ml=44,mr=8;LIVE.t=Math.max(0,Math.min(1439.99,(e.clientX-r.left-ml)/(W-ml-mr)*1440));hideSum();liveRender();};
-  cv.addEventListener('pointerdown',e=>{drag=true;cv.setPointerCapture(e.pointerId);seek(e);}); cv.addEventListener('pointermove',e=>{if(drag)seek(e);}); cv.addEventListener('pointerup',()=>{drag=false;});
+  const cv=$('#lvChart'); let drag=false,sx=0; const seek=e=>{const r=cv.getBoundingClientRect(),W=r.width,ml=44,mr=8;LIVE.t=Math.max(0,Math.min(1439.99,(e.clientX-r.left-ml)/(W-ml-mr)*1440));hideSum();liveRender();};
+  cv.addEventListener('pointerdown',e=>{drag=true;sx=e.clientX;cv.setPointerCapture(e.pointerId);if(e.pointerType!=='touch')seek(e);}); cv.addEventListener('pointermove',e=>{if(drag&&(e.pointerType!=='touch'||Math.abs(e.clientX-sx)>8))seek(e);}); cv.addEventListener('pointerup',e=>{if(drag&&e.pointerType==='touch')seek(e); drag=false;}); cv.addEventListener('pointercancel',()=>{drag=false;});   // touch: vertical swipes scroll the charts (pan-y), a tap or horizontal drag scrubs
   new ResizeObserver(()=>{if(LIVE.on&&LIVE.tr){liveBuildCharts();liveChartFrame();}}).observe($('#lvChWrap'));
   // kpi tiles
   const K=[['kOut','Outdoor air','°C'],['kHp','Heat sources',''],['kQ','Heat output','kW'],['kP','Electric input','kW'],['kF','Fuel input','kW'],['kCop','COP now',''],['kTop','Tank top','°C'],['kMid','Stored heat',''],['kBot','Tank bottom','°C'],['kFl','Tap flow','L/min'],['kE','Electricity today','kWh'],['kFu','Fuel today','kWh'],['kSpf','Daily COP so far',''],['kV','Tap water used','L']];
@@ -732,7 +732,7 @@ function liveClockCard(st){
   $('#lcMark').style.left=(LIVE.t/1440*100)+'%';
   const lw=lvLuke(st),def=st.hp.some(h=>h.def); $('#lcWarn').textContent=lw?'⚠ Lukewarm water — tank depleted':def?'❄ Defrost cycle':''; $('#lcWarn').style.display=(lw||def)?'block':'none';
   $('#lvPlay').textContent=LIVE.playing?'⏸ Pause':(LIVE.t>=1439?'↻ Replay':'▶ Play');
-  const lb=$('#btnLive'); if(lb){lb.classList.toggle('run',!!LIVE.playing); lb.title=LIVE.playing?'The live demo is running. Click to close it':'The live demo is paused. Press Play in the dock to run it, or click here to close it';}
+  const lb=$('#btnLive'); if(lb){lb.classList.toggle('run',!!LIVE.playing); lb.title=LIVE.playing?'The simulation is running. Click to close it':'The simulation is paused. Press Play in the dock to run it, or click here to close it';}
 }
 /* charts */
 function liveBuildCharts(){
@@ -884,9 +884,9 @@ function liveTick(now){
   liveRender(); LIVE.raf=requestAnimationFrame(liveTick);
 }
 function liveStart(){
-  if(!S.units.length){ loadTemplate(TPL[0]); commit(); clearSel(); toast('Loaded the “Heat-pump hot-water loop” starter for the live demo',true); }
+  if(!S.units.length){ loadTemplate(TPL[0]); commit(); clearSel(); toast('Loaded the “Heat-pump hot-water loop” starter for the simulation',true); }
   const M=liveModel();
-  if(!M.ok){toast('The live demo needs a complete system — '+M.why);return;}
+  if(!M.ok){toast('The simulation needs a complete system — '+M.why);return;}
   if(isCompact()){ setPanel('left',false); setPanel('right',false); }
   LIVE.on=true; LIVE.model=M; LIVE.sig=M.sig; liveDock(); $('#center').classList.add('live'); document.body.classList.add('live-on'); $('#btnLive').classList.add('on');
   const P=LIVE.params; $('#lvClim').value=P.climate;$('#lvSp').value=P.sp;$('#lvDem').value=P.dem;$('#lvDemV').textContent='×'+(+P.dem).toFixed(2).replace(/0$/,''); $('#lvSpd').value=LIVE.spd;

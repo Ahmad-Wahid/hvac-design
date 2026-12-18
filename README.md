@@ -1,7 +1,7 @@
 # HVAC Design
 
 A source-available **HVAC** schematic editor and 24-hour simulator. Draw a system, wire its parts, and run it through a day
-in the **Live demo**, with heat and power animated on the schematic and charted underneath.
+in **Simulate**, with heat and power animated on the schematic and charted underneath.
 The run ends by itself at 24:00 with a summary.
 
 **Try it: https://gridtherm.eu** (runs entirely in your browser; the Python engine is used when you run `serve.py` locally).
@@ -13,9 +13,9 @@ Parts are joined by typed connections (pipes and wires); a connection never join
 converter crosses between kinds. Buses join several parts at one point, so nothing has to be chained. Ratings of every part
 are set in the Inspect panel. To make a new part type simulable, give its glyph a role in `LV_ROLE` in `app/js/live.js`.
 
-## The Live demo
+## Simulate
 
-The demo simulates whatever is drawn, every part taking part, minute by minute over 24 hours. Choose the conditions, play,
+Simulate runs whatever is drawn, every part taking part, minute by minute over 24 hours. Choose the conditions, play,
 pause or drag the chart to scrub. Arrows on pipes, wires and nozzles follow the actual flow, every wire shows its power,
 and charts and KPI tiles per part sit underneath. At 24:00 the run ends with a summary. Calm mode (Options) freezes all motion.
 
@@ -25,7 +25,7 @@ adds gas cost and CO2. When one cylinder has both a heat pump and a boiler, its 
 source leads and the other helps (default), the cheapest heat wins (electricity price ÷ COP against gas price ÷ efficiency), or an
 outdoor temperature decides which one runs.
 
-Beyond heat pumps, boilers, cylinders, taps and the PV side, the demo runs the part families too. Each family file says how
+Beyond heat pumps, boilers, cylinders, taps and the PV side, Simulate runs the part families too. Each family file says how
 its parts run (`simParts`): heat sources (boilers, water and ground-source heat pumps, heat-network supply, CHP, solar
 collectors), stores, radiators and other emitters, pumps, valves and exchangers on the water side; wind, generators, fuel
 cells, electrolysers and EV posts on the electricity side. Chillers, their cooling loads and their dry coolers or towers,
@@ -68,7 +68,7 @@ app/
 
 ## Python engine
 
-The live-demo simulation also exists as a Python package, `hvacdesign/` (standard library only, Python 3.9+),
+The simulation also exists as a Python package, `hvacdesign/` (standard library only, Python 3.9+),
 so the same 24 h day can be run from scripts, notebooks or the command line without the browser. Parts of the model are browser-only for now.
 
 ```bash
@@ -97,7 +97,7 @@ If you change the physics in `app/js/live.js`, port the change to `hvacdesign/si
 
 ### The app uses it
 
-When the app is served by `serve.py`, the live demo asks the Python engine for the day (`POST /api/simulate`, answered
+When the app is served by `serve.py`, the simulation asks the Python engine for the day (`POST /api/simulate`, answered
 by `hvacdesign/api.py`) every time it starts or something changes, and the dock label says **Python engine**. If the page
 is opened without `serve.py`, the endpoint is missing, or the server errors, the page calculates the day with its own
 JavaScript copy (`liveSim` in `app/js/live.js`) and the label says **browser engine**. Options → "Calculate the day in

@@ -1,1 +1,24 @@
-/* Solar thermal and hybrid collectors: filled in by its own change. */
+/* Solar thermal and hybrid collectors: parts in the library. They can be placed, wired and rated; the live demo runs the parts listed in simParts at the end. */
+addParts([
+['Flat-plate solar collector','G','col','FPC',{p:'L72:y=in>in,R72:y=out>out',w:100,h:62,grp:'Sources'}],
+['Vacuum-tube solar collector','G','col','ETC',{p:'L72:y=in>in,R72:y=out>out',w:100,h:62,grp:'Sources'}],
+['Trough concentrator','G','col','PTC',{p:'L72:y=in>in,R72:y=out>out',w:100,h:62,grp:'Sources'}],
+['Unglazed absorber mat','G','col','UGC',{p:'L72:y=in>in,R72:y=out>out',w:100,h:62,grp:'Sources'}],
+['Hybrid PV-thermal panel','G','pvt','',{p:'L72:y=in>in,R72:y=out>out',w:100,h:62,grp:'Sources'}],
+['Solar air heater','A','col','',{p:'L72:a=in>in,R72:a=out>out',w:100,h:62,grp:'Sources'}]
+]);
+
+
+/* Starter: needs the heat pump, emitter and solar thermal families */
+addStarter({name:'Solar-assisted heat pump',desc:'Hybrid PV-thermal panel warming the source of a water-loop heat pump, which charges a cylinder that feeds a radiant panel',
+ u:[['pvt','Hybrid PV-thermal panel',0,0.4],['pc','Circulator pump',1,0.4,'Collector pump'],['hp','Water-loop heat pump',2,0.4],['tank','Hot-water cylinder',3,0.4],['ph','Circulator pump',4,0.4,'Emitter pump'],['rp','Hydronic radiant panel',5,0.4]],
+ p:[['pvt','pc','y'],['pc','hp','y'],['hp','tank','w'],['tank','ph','w'],['ph','rp','w']]});
+
+/* How the live demo runs these parts: role, kind and default ratings */
+simParts({
+  'Flat-plate solar collector':{r:'sol',L:0.8,d:{cap:2.5}},
+  'Vacuum-tube solar collector':{r:'sol',L:0.3,d:{cap:2.8}},
+  'Trough concentrator':{r:'sol',L:0.2,d:{cap:4}},
+  'Unglazed absorber mat':{r:'sol',L:2.5,d:{cap:2}},
+  'Hybrid PV-thermal panel':{r:'sol',L:1,d:{cap:1.5}},
+  'Solar air heater':{r:'aheat',k:'sun',d:{cap:1.5}}});

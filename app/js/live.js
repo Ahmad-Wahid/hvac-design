@@ -671,7 +671,7 @@ function liveDock(){
       <label class="lvl">Set <input type="number" id="lvSp" min="45" max="65" step="1"> °C</label>
       <label class="lvl">Use <input type="range" id="lvDem" min=".5" max="2" step=".25" style="width:70px" title="Hot-water demand multiplier"> <output id="lvDemV"></output></label>
       <span id="lvChSel" style="display:none"></span>
-      <span class="lvsys" id="lvSys" title="Read from the drawing. Select a part and edit its rating in the Inspect panel."></span><select id="lvExp" title="Save the day as a CSV table or a PNG of the schematic and charts, or print the 24 h summary" style="width:84px"><option value="">Export…</option><option value="csv" class="hw">CSV table</option><option value="png">PNG image</option><option value="print">Print summary</option></select></div>
+      <span class="lvsys" id="lvSys" title="Read from the drawing. Select a part and edit its rating in the Inspect panel."></span><select id="lvExp" title="Save the day as a CSV table or a PNG of the schematic and charts, or print the 24 h summary" style="width:84px"><option value="">Export…</option><option value="csv">CSV table</option><option value="png">PNG image</option><option value="print">Print summary</option></select></div>
     <div class="ld-body"><div class="ld-charts" id="lvChWrap"><canvas id="lvChart"></canvas></div><div class="ld-kpis" id="lvKpis"></div></div>`;
   $('#center').appendChild(d);
   const clock=document.createElement('div'); clock.id='liveClock'; clock.innerHTML=`<div class="lc-top"><span id="lcIcon">☀</span><span id="lcTime">00:00</span></div><div class="lc-sub" id="lcSub"></div><div class="lc-bar"><i id="lcMark"></i></div><div class="lc-warn" id="lcWarn"></div>`; $('#center').appendChild(clock);
@@ -936,13 +936,42 @@ function liveStart(){
 }
 /* the day is over: end the run by itself, leave the summary on screen */
 function liveFinish(){ LIVE.t=1439.99; liveRender(); liveShowSummary(); liveStop(true); }   // the summary reads the day's results, and liveStop clears them
-/* export: the minute-by-minute day as CSV (same columns as `python3 -m hvacdesign --csv`), a PNG of the schematic and charts, a one-page print of the summary */
+/* export: the minute-by-minute day as CSV (one column per part, ';' and decimal commas), a PNG of the schematic and charts, a one-page print of the summary */
 function lvSave(a,name){ a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); toast('Saved '+name,true); }
-function liveCsv(){
-  const M=LIVE.model,tr=LIVE.tr; if(!tr||!M||M.power||tr[0].tk.length!==M.tanks.length||tr[0].hp.length!==M.hps.length){toast('Wait for the day to be calculated');return;}
-  const R=(v,d)=>Math.round(v*10**d)/10**d,q=s=>/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
-  const L=[['minute','outdoor_c','heat_kw','electric_kw','draw_lpm'].concat(...M.tanks.map(t=>[t.id+'_top_c',t.id+'_bottom_c',t.id+'_stored_pct'])).map(q).join(',')];
-  tr.forEach((r,i)=>L.push([i,R(r.tout,3),R(r.q,4),R(r.p,4),R(r.qh.reduce((a,b)=>a+b,0),3)].concat(...M.tanks.map((t,ti)=>{const k=r.tk[ti]; return [R(k[k.length-1],2),R(k[0],2),R(lvStore(M,r,ti).pct,2)];})).join(',')));
+function liveCsv(){      // decimal comma and ';' between fields, as Excel expects in most European regions (it reads 0.491 there as 491)
+  const M=LIVE.model,tr=LIVE.tr,P=LIVE.pv,X=LIVE.cx; if(LIVE.pending||!tr||!M||(!M.power&&(tr[0].tk.length!==M.tanks.length||tr[0].hp.length!==M.hps.length))){toast('Wait for the day to be calculated');return;}
+  const R=(v,d)=>Math.round(v*10**d)/10**d,col=[],add=(h,f)=>col.push([h,f]),names={},taken={};
+  /* one column per part, named after the part in the drawing (a second part with the same name gets _2, _3 ...) */
+  const uniq=b=>{ let n=b,k=1; while(taken[n]) n=b+'_'+(++k); taken[n]=1; return n; };
+  const nm=id=>{ if(names[id]) return names[id]; const u=unit(id); return names[id]=uniq(((u&&u.name)||id).toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'')||'part'); };
+  add('outdoor_c',i=>R(tr[i].tout,3));
+  if(!M.power){
+    M.hps.forEach((H,k)=>{const n=nm(H.id); add(n+'_heat_kw',i=>R(tr[i].hp[k].q,4));
+      if(H.boiler) add(n+'_fuel_kw',i=>R(tr[i].hp[k].fuel,4)); else if(H.kind!=='sol') add(n+'_power_kw',i=>R(tr[i].hp[k].p+(tr[i].hp[k].on?0:H.sb),4));      // electricity, standby included
+      if(H.el>0) add(n+'_generation_kw',i=>R(tr[i].hp[k].gen||0,4));});
+    M.pumpInfo.forEach((pi,k)=>add(nm(pi.id)+'_power_kw',i=>R(tr[i].pp[k]+(pi.ks.some(h=>tr[i].hp[h].on)?0:pi.sb),4)));
+    M.ems.forEach((e,j)=>add(nm(e.id)+'_heat_kw',i=>R(((tr[i].em||[])[j]||{}).q||0,4)));
+    M.tanks.forEach((t,ti)=>{const n=nm(t.id); add(n+'_top_c',i=>R(tr[i].tk[ti][LIVE.N-1],2)); add(n+'_bottom_c',i=>R(tr[i].tk[ti][0],2)); add(n+'_stored_pct',i=>R(lvStore(M,tr[i],ti).pct,2));});
+    M.taps.forEach((t,j)=>add(nm(t.id)+'_flow_lpm',i=>R(tr[i].tp[j].fl,3)));
+  }
+  if(P){
+    Object.keys(P.pv).forEach(id=>add(nm(id)+'_power_kw',i=>R(P.pv[id][i],4)));
+    Object.keys(P.bat).forEach(id=>{const b=P.bat[id]; add(nm(id)+'_soc_pct',i=>R(b.cap>0?b.s[i]/b.cap*100:0,2));});
+    if(P.cap>0){ add('battery_charge_kw',i=>R(P.c[i],4)); add('battery_discharge_kw',i=>R(P.d[i],4)); }
+    Object.keys(P.nd).forEach(id=>add(nm(id)+'_power_kw',i=>R(P.nd[id][i],4)));
+    add('wired_load_kw',i=>R(P.l[i],4)); add('grid_import_kw',i=>R(P.i[i],4)); add('grid_export_kw',i=>R(P.e[i],4)); add('unserved_kw',i=>R(P.u[i],4)); add('pv_lost_kw',i=>R(P.x[i],4));
+    if(M.nets.some(n=>n.nodes.some(q=>(q.r==='inv'||q.r==='rect')&&q.act))) add('converter_loss_kw',i=>R(P.cv[i],4));
+    if(M.nets.some(n=>n.grid)){ add('grid_buy_price',i=>R(P.pb[i],4)); add('grid_sell_price',i=>R(P.ps[i],4)); }
+  }
+  if(X&&M.cool) X.loops.forEach(L=>L.ch.forEach(c=>{const n=nm(c.u.id); add(n+'_cooling_kw',i=>R(c.q[i],4)); add(n+'_power_kw',i=>R(c.p[i],4));}));
+  if(X&&M.cool) X.comps.forEach((o,ci)=>{const n=uniq('air_system_'+(ci+1));      // an air system has no single part to name it after
+    add(n+'_fan_kw',i=>R(o.fan[i],4)); add(n+'_intake_c',i=>R(o.Tin[i],2)); add(n+'_supply_c',i=>R(o.Ts[i],2)); add(n+'_recovery_kw',i=>R(o.rec[i],4)); add(n+'_heater_kw',i=>R(o.heat[i],4)); add(n+'_coil_kw',i=>R(o.coil[i],4));});
+  if(col.length<2){toast('This drawing has nothing to export yet');return;}
+  /* the day has no date of its own: the rows run from 00:00 to 23:59 of today, one per minute */
+  const d0=new Date(),p2=n=>String(n).padStart(2,'0'),day=d0.getFullYear()+'-'+p2(d0.getMonth()+1)+'-'+p2(d0.getDate());
+  const sep=';',num=v=>String(v).replace('.',',');
+  const L=[['datetime'].concat(col.map(c=>c[0])).join(sep)];
+  for(let i=0;i<1440;i++) L.push([day+' '+p2(Math.floor(i/60))+':'+p2(i%60)+':00'].concat(col.map(c=>num(c[1](i)))).join(sep));
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([L.join('\r\n')+'\r\n'],{type:'text/csv'})); lvSave(a,fileSlug()+'-day.csv');
 }
 function livePng(){

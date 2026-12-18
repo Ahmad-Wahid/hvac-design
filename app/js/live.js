@@ -899,10 +899,10 @@ function liveStart(){
 }
 /* the day is over: end the run by itself, leave the summary on screen */
 function liveFinish(){ LIVE.t=1439.99; liveRender(); liveShowSummary(); liveStop(true); }   // the summary reads the day's results, and liveStop clears them
-/* export: the minute-by-minute day as CSV (same columns as `python3 -m hvacdesign --csv`), a PNG of the schematic and charts, a one-page print of the summary */
+/* export: the minute-by-minute day as CSV (one column per part, ';' and decimal commas), a PNG of the schematic and charts, a one-page print of the summary */
 function lvSave(a,name){ a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); toast('Saved '+name,true); }
-function liveCsv(){
-  const M=LIVE.model,tr=LIVE.tr,P=LIVE.pv,X=LIVE.cx; if(!tr||!M||(!M.power&&(tr[0].tk.length!==M.tanks.length||tr[0].hp.length!==M.hps.length))){toast('Wait for the day to be calculated');return;}
+function liveCsv(){      // decimal comma and ';' between fields, as Excel expects in most European regions (it reads 0.491 there as 491)
+  const M=LIVE.model,tr=LIVE.tr,P=LIVE.pv,X=LIVE.cx; if(LIVE.pending||!tr||!M||(!M.power&&(tr[0].tk.length!==M.tanks.length||tr[0].hp.length!==M.hps.length))){toast('Wait for the day to be calculated');return;}
   const R=(v,d)=>Math.round(v*10**d)/10**d,col=[],add=(h,f)=>col.push([h,f]),names={},taken={};
   /* one column per part, named after the part in the drawing (a second part with the same name gets _2, _3 ...) */
   const uniq=b=>{ let n=b,k=1; while(taken[n]) n=b+'_'+(++k); taken[n]=1; return n; };
@@ -932,8 +932,9 @@ function liveCsv(){
   if(col.length<2){toast('This drawing has nothing to export yet');return;}
   /* the day has no date of its own: the rows run from 00:00 to 23:59 of today, one per minute */
   const d0=new Date(),p2=n=>String(n).padStart(2,'0'),day=d0.getFullYear()+'-'+p2(d0.getMonth()+1)+'-'+p2(d0.getDate());
-  const L=[['datetime'].concat(col.map(c=>c[0])).join(',')];
-  for(let i=0;i<1440;i++) L.push([day+' '+p2(Math.floor(i/60))+':'+p2(i%60)+':00'].concat(col.map(c=>c[1](i))).join(','));
+  const sep=';',num=v=>String(v).replace('.',',');
+  const L=[['datetime'].concat(col.map(c=>c[0])).join(sep)];
+  for(let i=0;i<1440;i++) L.push([day+' '+p2(Math.floor(i/60))+':'+p2(i%60)+':00'].concat(col.map(c=>num(c[1](i)))).join(sep));
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([L.join('\r\n')+'\r\n'],{type:'text/csv'})); lvSave(a,fileSlug()+'-day.csv');
 }
 function livePng(){

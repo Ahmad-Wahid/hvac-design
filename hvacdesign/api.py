@@ -73,21 +73,23 @@ def to_browser(res) -> dict:
             "tk": [[_r(x) for x in t] for t in r["tk"]], "qh": [_r(x) for x in r["draw_lpm"]],
             "tq": [{"chg": _r(q["chg"]), "dis": _r(q["dis"]), "loss": _r(q["loss"]),
                     "chgLim": q["chg_lim"], "disLim": q["dis_lim"]} for q in r["tq"]],
-            "hp": [{"on": h["on"], "def": h["defrost"], "q": _r(h["q"]), "p": _r(h["p"]), "cop": _r(h["cop"]), "eff": _r(h["eff"], 4), "fuel": _r(h["fuel"]),
+            "hp": [{"on": h["on"], "def": h["defrost"], "q": _r(h["q"]), "qh": _r(h["heating_q"]), "p": _r(h["p"]), "cop": _r(h["cop"]), "eff": _r(h["eff"], 4), "fuel": _r(h["fuel"]),
                     "starts": h["starts"], "lim": h["limited"], "Tsup": _r(h["supply_c"])} for h in r["hp"]],
             "tp": [{"fl": _r(t["flow"]), "td": _r(t["temp"]), "tgt": t["target"]} for t in r["taps"]],
+            "sh": [{"q": _r(c["heat_kw"]), "d": _r(c["asked_kw"]), "T": _r(c["flow_c"])} for c in r["circuits"]],
+            "qsh": _r(r["space_heat_kw"]), "qdw": _r(r["hot_water_kw"]),
             "pp": [_r(x) for x in r["pump_kw_each"]],
             "pw": _r(r["pump_kw"]), "sb": _r(r["standby_kw"]), "q": _r(r["heat_kw"]), "p": _r(r["elec_kw"]), "fk": _r(r["fuel_kw"]),
             "eel": _r(r["elec_kwh"], 6), "fuel": _r(r["fuel_kwh"], 6), "qb": _r(r["boiler_heat_kwh"], 6), "qc": _r(r["heat_kwh"], 6), "vt": _r(r["tap_l"], 4),
             "ed": _r(r["tap_kwh"], 6), "starts": r["starts"]})
     s = res.summary
-    summary = {"eel": s.electricity_kwh, "eelPump": s.pumps_kwh, "eelSb": s.standby_kwh, "fuel": s.fuel_kwh, "qb": s.boiler_heat_kwh, "gasKwh": s.gas_kwh, "gasCost": s.gas_cost, "gasCo2": s.gas_co2_kg, "qc": s.heat_kwh, "spf": s.spf,
+    summary = {"eel": s.electricity_kwh, "eelPump": s.pumps_kwh, "eelSb": s.standby_kwh, "fuel": s.fuel_kwh, "qb": s.boiler_heat_kwh, "gasKwh": s.gas_kwh, "gasCost": s.gas_cost, "gasCo2": s.gas_co2_kg, "qc": s.heat_kwh, "sh": s.space_heat_kwh, "shd": s.space_heat_demand_kwh, "spf": s.spf,
                "vol": s.tap_water_l, "ed": s.tap_heat_kwh, "starts": s.starts, "loss": s.standing_loss_kwh,
                "limChg": s.charge_limited_min, "limDis": s.discharge_limited_tap_min, "runH": s.running_hours,
                "minDel": s.min_delivery_c, "luke": s.lukewarm_tap_min, "toutMin": s.outdoor_min_c,
                "toutMax": s.outdoor_max_c, "topMin": s.top_min_c, "topMax": s.top_max_c}
     m = res.model
-    return {"engine": "python", "n": {"hps": len(m.hps), "tanks": len(m.tanks), "taps": len(m.taps)},
+    return {"engine": "python", "n": {"hps": len(m.hps), "tanks": len(m.tanks), "taps": len(m.taps), "circs": len(m.circs)},
             "sum": summary, "tr": tr}
 
 

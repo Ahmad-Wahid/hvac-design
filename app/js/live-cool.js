@@ -100,6 +100,8 @@ function lvBadges(M){
   const B=[],tr=LIVE.tr,pv=LIVE.pv,cx=LIVE.cx,f=lvf,G='#1a9a4a',GR='#8a96a6',BL='#2b6fd6';
   (M.ems||[]).forEach((e,j)=>B.push({uid:e.id,at:i=>{const x=tr[i].em&&tr[i].em[j]; if(e.tank<0) return ['NOT CONNECTED','#b3bcc9','pipe it to a store, directly or through a pump',false];
     return x&&x.q>0.005?[`${f(x.q,2)} kW`,x.q<x.d-.05?'#d98a00':G,x.q<x.d-.05?`asks ${f(x.d,2)} kW · store too cool`:'space heating',true]:['OFF',GR,'',false];}}));
+  (M.circs||[]).forEach((c,j)=>B.push({uid:c.id,at:i=>{const x=tr[i].sh&&tr[i].sh[j]; if(!c.srcs.length) return ['NOT CONNECTED','#b3bcc9','pipe it to a heat pump or boiler, directly or through a pump',false];
+    return x&&x.q>0.005?[`${f(x.q,2)} kW`,x.q<x.d-.05?'#d98a00':G,x.q<x.d-.05?`asks ${f(x.d,2)} kW · source busy or too weak at ${f(x.T,0)} °C`:`flow ${f(x.T,0)} °C · room ${f(c.room,0)} °C`,true]:['OFF',GR,x&&x.d>0?`asks ${f(x.d,2)} kW · hot water first`:`outdoor ${f(tr[i].tout)} °C: no heating needed`,false];}}));
   const [rise,set,peak]=LV_SUN[LIVE.params.climate],sunAt=i=>{const h=i/60;return h<=rise||h>=set?0:peak*Math.pow(Math.sin(Math.PI*(h-rise)/(set-rise)),LV_SUN_SHAPE);};
   (M.hps||[]).forEach((H,k)=>{ if(!H.srcId) return;      // a ground loop, well, sea intake or solar collector that a heat pump draws its heat from
     B.push({uid:H.srcId,at:i=>{const T=H.Tsrc!=null?H.Tsrc:tr[i].tout+25*sunAt(i),on=tr[i].hp[k]&&tr[i].hp[k].on; return on?[`SOURCE ${f(T)} °C`,G,'feeds the heat pump',true]:['IDLE',GR,`${f(T)} °C`,false];}});});
@@ -136,6 +138,8 @@ function lvCoolPipes(M){
 }
 /* dock tiles for these parts (the tile registry in live.js) */
 LV_TILES.push(
+  {id:'kHeat',group:'loads',label:'Heating circuit',unit:'kW',show:M=>!!(M.circs&&M.circs.length),
+   update:(M,P,i)=>{const e=LIVE.tr[i].sh||[],q=e.reduce((a,x)=>a+x.q,0),d=e.reduce((a,x)=>a+x.d,0),T=e.length?e[0].T:0; lvSet('kHeat',lvf(q,2),`flow ${lvf(T,0)} °C${q<d-.05?` · asks ${lvf(d,2)} kW`:''}`,q<d-.05?'#d98a00':'');}},
   {id:'kSpace',group:'loads',label:'Space heating',unit:'kW',show:M=>!!(M.ems&&M.ems.some(e=>e.tank>=0)),
    update:(M,P,i)=>{const e=LIVE.tr[i].em||[],q=e.reduce((a,x)=>a+x.q,0),d=e.reduce((a,x)=>a+x.d,0); lvSet('kSpace',lvf(q,2),q<d-.05?`asks ${lvf(d,2)} kW`:`${M.ems.length} emitter${M.ems.length===1?'':'s'}`,q<d-.05?'#d98a00':'');}},
   {id:'kCool',group:'sources',label:'Cooling',unit:'kW',show:M=>!!(LIVE.cx&&LIVE.cx.loops.length),
@@ -151,7 +155,7 @@ LV_TILES.push(
 /* the day's totals for these parts, under the summary */
 function lvXSummary(){
   const s=LIVE.sum,p=LIVE.pv&&LIVE.pv.sum,x=LIVE.cx&&LIVE.cx.T,f=lvf; let h='';
-  if(s&&(s.esd>0||s.qs>0||s.egen>0)) h+=`<h3 style="margin-top:10px">Heating</h3><div class="sg">${s.esd>0?`<div><b>${f(s.esp,1)} of ${f(s.esd,1)} kWh</b><span>space heat delivered of what the emitters asked</span></div>`:''}${s.qs>0?`<div><b>${f(s.qs,1)} kWh</b><span>solar heat</span></div>`:''}${s.egen>0?`<div><b>${f(s.egen,1)} kWh</b><span>electricity from the CHP</span></div>`:''}</div>`;
+  if(s&&(s.esd>0||s.shd>0||s.qs>0||s.egen>0)) h+=`<h3 style="margin-top:10px">Heating</h3><div class="sg">${s.shd>0?`<div><b>${f(s.sh,1)} of ${f(s.shd,1)} kWh</b><span>heating circuit: heat delivered of what the building needed</span></div>`:''}${s.esd>0?`<div><b>${f(s.esp,1)} of ${f(s.esd,1)} kWh</b><span>space heat delivered of what the emitters asked</span></div>`:''}${s.qs>0?`<div><b>${f(s.qs,1)} kWh</b><span>solar heat</span></div>`:''}${s.egen>0?`<div><b>${f(s.egen,1)} kWh</b><span>electricity from the CHP</span></div>`:''}</div>`;
   if(x&&(x.cool>0||x.load>0)) h+=`<h3 style="margin-top:10px">Cooling</h3><div class="sg"><div><b>${f(x.cool,1)} kWh</b><span>cooling delivered · load ${f(x.load,1)} kWh</span></div><div><b>${f(x.chEl,1)} kWh</b><span>chiller electricity${x.eer>0?' · daily EER '+f(x.eer,1):''}</span></div><div><b>${f(x.pump+x.rej,2)} kWh</b><span>pumps and heat-rejection fans</span></div>${x.heatIn>0?`<div><b>${f(x.heatIn,1)} kWh</b><span>heat that drives the absorption or adsorption machine</span></div>`:''}</div>${x.unmet?`<p class="lw">⚠ The chilled water was above 12 °C for ${x.unmet} min: add chiller capacity or a cold store.</p>`:''}`;
   if(x&&x.fan>0) h+=`<h3 style="margin-top:10px">Air</h3><div class="sg"><div><b>${f(x.fan,1)} kWh</b><span>fan electricity</span></div>${x.rec>0.05||x.recC>0.05?`<div><b>${f(x.rec,1)} kWh</b><span>heat recovered from extract air${x.recC>0.05?' · '+f(x.recC,1)+' kWh of cooling':''}</span></div>`:''}${x.heater>0?`<div><b>${f(x.heater,1)} kWh</b><span>duct heater electricity</span></div>`:''}${x.coil>0?`<div><b>${f(x.coil,1)} kWh</b><span>coil cooling</span></div>`:''}</div>`;
   if(p&&(p.acGen>0||p.elz>0||p.ev>0)) h+=`<h3 style="margin-top:10px">Generators, hydrogen and EV</h3><div class="sg">${p.acGen>0?`<div><b>${f(p.acGen,1)} kWh</b><span>from wind, CHP, gensets and fuel cells${p.acFuel>0?' · '+f(p.acFuel,1)+' kWh fuel':''}</span></div>`:''}${p.elz>0||p.h2out>0?`<div><b>${f(p.h2in,1)} kWh in · ${f(p.h2out,1)} out</b><span>hydrogen made and used (${f(p.elz,1)} kWh into electrolysers)</span></div>`:''}${p.ev>0?`<div><b>${f(p.ev,1)} kWh</b><span>EV charging</span></div>`:''}</div>`;

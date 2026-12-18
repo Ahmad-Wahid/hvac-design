@@ -25,6 +25,13 @@ adds gas cost and CO2. When one cylinder has both a heat pump and a boiler, its 
 source leads and the other helps (default), the cheapest heat wins (electricity price ÷ COP against gas price ÷ efficiency), or an
 outdoor temperature decides which one runs.
 
+Space heating: a radiator circuit or an underfloor loop piped to a heat pump or boiler (directly, or through a pump or heat bus)
+heats a building. The building asks for its heat loss (kW per K) times the room set-point, less 3 K of free heat, minus the outdoor
+temperature. The circuit's flow temperature follows a weather-compensation heat curve, a straight line from the flow temperature
+at -3 °C outdoors to the one at 15 °C and warmer, so the heat pump works at the lowest flow temperature the day needs. A source
+that is charging its cylinder serves hot water first; the heating circuit gets what is left, and the heating and hot-water charts
+show how the output was shared. The Python engine runs the same heating.
+
 Beyond heat pumps, boilers, cylinders, taps and the PV side, Simulate runs the part families too. Each family file says how
 its parts run (`simParts`): heat sources (boilers, water and ground-source heat pumps, heat-network supply, CHP, solar
 collectors), stores, radiators and other emitters, pumps, valves and exchangers on the water side; wind, generators, fuel

@@ -1,5 +1,5 @@
 /* Core model: state, history, geometry, routing, calculation, checks */
-const CFG={hops:true,guides:true,colorFill:true,flowArrows:true,showGrid:true,showLabels:true,calmMotion:false,pyEngine:true,route:'shortest',mode3d:'dimension',view:'2d'};
+const CFG={hops:true,guides:true,colorFill:true,flowArrows:true,showGrid:true,showLabels:true,calmMotion:false,pyEngine:true,route:'shortest',mode3d:'site',view:'2d'};
 const SEL={kind:null,id:null};
 let PEND=null;              // pending connection {u,p}
 let ADDERR='';              // why the last addPipe() refused

@@ -10,24 +10,76 @@ const DIM3={box:[600,600,700],pump:[300,300,350],vpump:[300,300,400],subpump:[25
   hp:[800,600,900],ashp:[1000,500,800],chiller:[1800,800,1500],boiler:[800,700,1400],tower:[1500,1500,2200],abs:[2000,1000,1800],ahu:[3000,1000,1500],
   bhe:[300,300,6000],col:[1700,1000,200],comp:[400,300,400],ctrl:[300,100,200],damper:[300,500,500],diff:[600,600,200],duct:[1000,500,400],eev:[100,100,150],
   elz:[800,500,1000],emeter:[200,100,250],ev:[400,300,1400],exp:[350,350,500],fc:[800,500,900],filter:[200,500,500],gen:[1200,700,900],green:[6000,4000,3000],
-  grid:[800,800,2000],grille:[600,300,300],ground:[8000,1000,300],h2:[3000,1000,1000],header:[200,200,1500],heater:[500,300,400],humid:[600,500,500],
+  grid:[600,250,700],grille:[600,300,300],ground:[8000,1000,300],h2:[3000,1000,1000],header:[200,200,1500],heater:[500,300,400],humid:[600,500,500],
   ice:[1500,1500,1800],idu:[900,250,300],intake:[1000,1000,800],inv:[500,200,600],rect:[500,200,600],load:[400,300,400],meter:[150,150,200],panel:[600,200,900],
   pv:[1700,1000,40],pvt:[1600,926,1114],sensor:[100,100,150],server:[600,1000,2000],tee:[150,150,150],turb:[600,600,2600],well:[300,300,3000],
   wheel:[500,500,1000],wheelhx:[800,300,800],xfmr:[600,400,700],zone:[4000,3000,2700],bat:[600,300,500],rad:[1000,100,600],panelrad:[3000,50,2000],
   dhw:[200,200,300],pool:[8000,4000,1500],coolbeam:[2400,300,200],subsea:[3000,2500,2500],
-  gasgrid:[600,300,800],acbus:[1000,200,200],dcbus:[1000,200,200],hbus:[1000,200,200]};
+  gasgrid:[500,250,600],acbus:[1000,200,200],dcbus:[1000,200,200],hbus:[1000,200,200]};
 const dimsOf=d=>d.d||DIM3[d.glyph]||DIM3.box;
 const FCOL3=f=>parseInt(((FLUIDS[f]||{}).color||'#888888').slice(1),16);
 
-/* the box a unit takes in 3D: dimensioned = its own X/Y/Z; concept = from the schematic. W/D/H default to the part's real size. */
-let _wb3=null;   // schematic bounds, held while one 3D build runs
+/* ---------- site: where each part really goes ----------
+   Location of a part (u.loc, the history app's setting): plant room, a room of the living space, outdoors, on the roof or underground.
+   Empty = by its kind: an outdoor heat pump stands outside on a plinth beside the plant room, PV lies on the south roof slope,
+   the electricity and gas meter boxes sit on the front wall, the cylinder, pumps, boiler, battery and inverter go in the plant room
+   (a utility room or garage, apart from the living space), taps and radiators in the rooms, ground loops underground. */
+const LOC3={plant:'Plant room',room:'In a room (living space)',outdoor:'Outdoors',roof:'Rooftop',buried:'Underground / buried'};
+const LOC_BY_GLYPH={outdoor:['ashp','tower','chiller','gen','xfmr','grid','gasgrid','ev','intake','green','turb'],roof:['pv','pvt','col'],
+  buried:['bhe','ground','well','subsea','pool'],room:['dhw','rad','panelrad','coolbeam','idu','fc','diff','grille','load','zone','heater','humid']};
+function locOf(u){ if(u.loc&&LOC3[u.loc]) return u.loc; const g=defOf(u).glyph; for(const k in LOC_BY_GLYPH) if(LOC_BY_GLYPH[k].includes(g)) return k; return 'plant'; }
+const SITE={wall:250,storey:2700,pitch:35*Math.PI/180};
+/* height of a part's underside in its room: radiators 150 mm off the floor, taps at worktop height, wall boxes at eye level */
+const Z_IN={rad:150,panelrad:150,dhw:900,idu:2050,coolbeam:2350,diff:2450,grille:2350,load:1400,inv:1100,rect:1100,ctrl:1300,emeter:1300,meter:1300,sensor:1500,dcbus:1500,acbus:1500,boiler:400};
+function siteLayout(){
+  const wl=SITE.wall,gap=400,out={},fp=u=>{const e=dimsOf(defOf(u)),W=u.W||e[0],D=u.D||e[1],H=u.H||e[2],sw=((u.rot||0)/90)%2;return {W,D,H,fw:sw?D:W,fd:sw?W:D};};
+  const by={plant:[],room:[],outdoor:[],roof:[],buried:[]}; S.units.forEach(u=>by[locOf(u)].push(u));
+  /* shelf packing against a wall: rows along X, the first row against the back wall, the next rows in front of it */
+  const pack=(us,maxW)=>{const rows=[];let r=null;us.forEach(u=>{const f=fp(u);if(!r||r.w+f.fw>maxW&&r.items.length){r={w:0,d:0,items:[]};rows.push(r);}r.items.push({u,f,x:r.w});r.w+=f.fw+gap;r.d=Math.max(r.d,f.fd);});
+    return {rows,w:Math.max(0,...rows.map(r=>r.w-gap)),d:rows.reduce((a,r)=>a+r.d+900,0)};};   // 900 mm aisle in front of each row
+  const radsOf=us=>us.filter(u=>['rad','panelrad'].includes(defOf(u).glyph));
+  const PL=pack(by.plant,3600),RM=pack(by.room.filter(u=>!radsOf([u]).length),6000),RD=pack(radsOf(by.room),6000);
+  const Wp=Math.max(2400,PL.w+2*gap),Wl=Math.max(6000,RM.w+2*gap,RD.w+2*gap),Wh=Wp+Wl+3*wl,Dh=Math.max(6000,PL.d+600+2*wl,RM.d+RD.d+1200+2*wl);
+  const place=(P,x0,yBack,front)=>P.rows.forEach((r,i)=>{const yb=yBack-P.rows.slice(0,i).reduce((a,q)=>a+q.d+900,0);
+    r.items.forEach(it=>{const g=defOf(it.u).glyph,y=front?wl+40+P.rows.slice(0,i).reduce((a,q)=>a+q.d+900,0):yb-it.f.fd-40;out[it.u.id]={X:x0+it.x,Y:y,Z:Z_IN[g]||0,W:it.f.W,D:it.f.D,H:it.f.H,ex:it.f.fw};});});
+  place(PL,wl+gap,Dh-wl,false); place(RM,wl*2+Wp+gap,Dh-wl,false); place(RD,wl*2+Wp+gap,0,true);
+  /* outdoors: air units on the side wall next to the plant room (300 mm clear of the wall, on a 150 mm plinth); meter boxes on the front wall 500 mm up */
+  let oy=Dh-300,ox=-300; const meters=['grid','gasgrid','ev'];
+  by.outdoor.filter(u=>!meters.includes(defOf(u).glyph)).forEach(u=>{const f=fp(u);if(oy-f.W<300&&oy<Dh-300){oy=Dh-300;ox-=2500;}
+    out[u.id]={X:ox-f.D,Y:oy-f.W,Z:150,W:f.W,D:f.D,H:f.H,swap:true,ex:f.D}; oy-=f.W+600;});   // turned so its long side runs along the wall
+  let mx=wl+300; by.outdoor.filter(u=>meters.includes(defOf(u).glyph)).forEach(u=>{const f=fp(u);const ev=defOf(u).glyph==='ev';   // the EV post stands on the drive in front of the house
+    out[u.id]={X:mx,Y:ev?-1500-f.fd:-f.fd,Z:ev?0:500,W:f.W,D:f.D,H:f.H,ex:f.fw};mx+=f.fw+300;});
+  /* roof: panels lie on the front (south) slope; PV area from its peak power (about 5 m² per kWp) */
+  const slope=Dh/2/Math.cos(SITE.pitch); let rx=600,rs=0;
+  by.roof.forEach(u=>{const f=fp(u),g=defOf(u).glyph; let W=f.W,L=f.D;
+    if(g==='pv'){const kwp=typeof lvRating==='function'?+lvRating(u,'kwp')||4:4,A=kwp*5e6;W=Math.min(Wh-1200,Math.round(Math.sqrt(A*1.8)/100)*100);L=Math.min(slope-600,Math.round(A/W/100)*100);}
+    if(rx+W>Wh-600){rx=600;rs+=L+300;}
+    const s0=300+rs,c=Math.cos(SITE.pitch),sn=Math.sin(SITE.pitch);
+    if(['pv','pvt','col'].includes(g)) out[u.id]={X:rx,Y:s0*c,Z:SITE.storey+s0*sn+60,W,D:L,H:40,tilt:SITE.pitch,ex:W};
+    else out[u.id]={X:rx,Y:300,Z:SITE.storey+(300+f.fd)*Math.tan(SITE.pitch),W:f.W,D:f.D,H:f.H,ex:f.fw};   // other equipment stands upright on a frame near the eaves
+    rx+=W+300;});
+  /* underground: in the garden beside the outdoor units, the top 500 mm below ground */
+  let bx=ox-2500;
+  by.buried.forEach(u=>{const f=fp(u);out[u.id]={X:bx-f.fw,Y:Dh/2-f.fd/2,Z:-f.H-500,W:f.W,D:f.D,H:f.H,ex:f.fw};bx-=f.fw+1000;});
+  Object.values(out).forEach(o=>{o.X=Wh-o.X-o.ex;});   // laid out from the plant-room end, then turned so the plant room and the outdoor units face the default view
+  out._house={W:Wh,D:Dh,Wp,H:SITE.storey,meters:by.outdoor.some(u=>meters.includes(defOf(u).glyph)),buried:by.buried.length>0};
+  return out;
+}
+/* the box a unit takes in 3D. site = by location; concept = from the schematic; dimensioned = its own X/Y/Z, else the site position. */
+const zMin3=u=>locOf(u)==='buried'?-50000:0;
+let _wb3=null,_site3=null;   // held while one 3D build runs
+const site3=()=>_site3||siteLayout();
 function eff(u){
   const dm=dimsOf(defOf(u)),W=u.W||dm[0],D=u.D||dm[1],H=u.H||dm[2];
-  const b=_wb3||worldBounds(),cx=Math.round((u.x-b.x)*10/50)*50,cy=Math.round((u.y-b.y)*5/50)*50;
-  if(CFG.mode3d==='concept') return {X:cx,Y:cy,Z:u.Z||0,W,D,H};
-  return {X:u.X!=null?u.X:cx,Y:u.Y!=null?u.Y:cy,Z:u.Z||0,W,D,H};
+  if(CFG.mode3d==='concept'){ const b=_wb3||worldBounds(); return {X:Math.round((u.x-b.x)*10/50)*50,Y:Math.round((u.y-b.y)*5/50)*50,Z:u.Z||0,W,D,H}; }
+  const st=site3()[u.id]||{X:0,Y:0,Z:0,W,D,H};
+  const e={...st,W:u.W||st.W,D:u.D||st.D,H:u.H||st.H};   // the site sets where a part sits and which way it faces
+  if(CFG.mode3d==='dimension'){ if(u.X!=null)e.X=u.X; if(u.Y!=null)e.Y=u.Y; if(u.Z!=null)e.Z=u.Z; }
+  return e;
 }
-function box3(u){const e=eff(u);const sw=((u.rot||0)/90)%2;const W=sw?e.D:e.W,D=sw?e.W:e.D;return {x0:e.X,y0:e.Y,z0:e.Z,x1:e.X+W,y1:e.Y+D,z1:e.Z+e.H,W,D,H:e.H};}
+function box3(u){const e=eff(u);
+  if(e.tilt){const c=Math.cos(e.tilt),s=Math.sin(e.tilt);return {x0:e.X,y0:e.Y,z0:e.Z,x1:e.X+e.W,y1:e.Y+e.D*c,z1:e.Z+e.D*s+e.H,W:e.W,D:e.D*c,H:e.D*s+e.H,tilt:e.tilt,L:e.D};}
+  const sw=e.swap?1:((u.rot||0)/90)%2;const W=sw?e.D:e.W,D=sw?e.W:e.D;return {x0:e.X,y0:e.Y,z0:e.Z,x1:e.X+W,y1:e.Y+D,z1:e.Z+e.H,W,D,H:e.H};}
 function portPoint3(u,p){
   const b=box3(u),q=portLocal(defOf(u),p,usize(u).w,usize(u).h),d=xfd(u,q.dx,q.dy);
   const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;
@@ -117,7 +169,7 @@ function init3D(){
     if(d.kind==='orbit'){const dx=e.clientX-d.x,dy=e.clientY-d.y;T3.az=d.az-dx*.008;T3.el=Math.max(-1.5,Math.min(1.5,d.el+dy*.008));d.moved=true;}
     else if(d.kind==='pan'){const dx=e.clientX-d.x,dy=e.clientY-d.y;const sc=T3.dist*.0016;const cam=T3.cam;const right=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0),up=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,1);T3.tgt.copy(d.tgt).addScaledVector(right,-dx*sc).addScaledVector(up,dy*sc);d.moved=true;}
     else if(d.kind==='unit'){const u=d.u;
-      if(e.altKey){const sc=T3.dist*.0016;u.Z=Math.max(0,snapMM(d.o.Z+(d.sy-e.clientY)*sc/M3));d.moved=true;}
+      if(e.altKey){const sc=T3.dist*.0016;u.Z=Math.max(zMin3(u),snapMM(d.o.Z+(d.sy-e.clientY)*sc/M3));d.moved=true;}
       else{setNDC(e);const pt=new THREE.Vector3();if(ray.ray.intersectPlane(d.plane,pt)){u.X=snapMM(d.o.X+(pt.x-d.start.x)/M3);u.Y=snapMM(d.o.Y+(pt.y-d.start.y)/M3);d.moved=true;}}
       build3D();}
     updateCam();draw3D();});
@@ -147,8 +199,32 @@ function updateCam(){
 }
 function bounds3(){
   if(!S.units.length) return {x0:0,y0:0,z0:0,x1:3000,y1:2000,z1:2000};
-  let b={x0:1e9,y0:1e9,z0:1e9,x1:-1e9,y1:-1e9,z1:-1e9};S.units.forEach(u=>{const q=box3(u);b.x0=Math.min(b.x0,q.x0);b.y0=Math.min(b.y0,q.y0);b.z0=Math.min(b.z0,q.z0);b.x1=Math.max(b.x1,q.x1);b.y1=Math.max(b.y1,q.y1);b.z1=Math.max(b.z1,q.z1);});
+  let b={x0:1e9,y0:1e9,z0:1e9,x1:-1e9,y1:-1e9,z1:-1e9};const add=q=>{b.x0=Math.min(b.x0,q.x0);b.y0=Math.min(b.y0,q.y0);b.z0=Math.min(b.z0,q.z0);b.x1=Math.max(b.x1,q.x1);b.y1=Math.max(b.y1,q.y1);b.z1=Math.max(b.z1,q.z1);};
+  S.units.forEach(u=>add(box3(u)));
+  const h=house3(); if(h) add({x0:0,y0:0,z0:0,x1:h.W,y1:h.D,z1:h.ridge});
   return b;
+}
+/* the house the site layout puts the parts in and around (site and dimensioned placement) */
+function house3(){ if(CFG.mode3d==='concept'||!S.units.length) return null; const h=site3()._house; return {...h,ridge:h.H+h.D/2*Math.tan(SITE.pitch)}; }
+function drawHouse(g){
+  const h=house3(); if(!h) return false; const wl=SITE.wall,V=(x,y,z)=>new THREE.Vector3(x*M3,y*M3,z*M3);
+  const glass=(c,o)=>new THREE.MeshLambertMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide});
+  const shell=(geo,c,o,pos,ec)=>{const m=new THREE.Mesh(geo,glass(c,o));m.position.copy(pos);g.add(m);const e=outline(geo,ec||0x9aa3ae,1);e.position.copy(pos);g.add(e);};
+  // floor, walls and the wall between the plant room and the living space
+  shell(new THREE.BoxGeometry(h.W*M3,h.D*M3,.05),0xd9d4c7,.5,V(h.W/2,h.D/2,-25));
+  shell(new THREE.BoxGeometry(h.W*M3,h.D*M3,h.H*M3),0xe9eef5,.10,V(h.W/2,h.D/2,h.H/2));
+  shell(new THREE.BoxGeometry(wl*M3,(h.D-2*wl)*M3,h.H*M3),0xdfe5ee,.22,V(h.W-wl*1.5-h.Wp,h.D/2,h.H/2));
+  // pitched roof, ridge along the house, the front slope faces south
+  const R=h.ridge,pts=[[0,0,h.H],[h.W,0,h.H],[h.W,h.D/2,R],[0,h.D/2,R],[0,h.D,h.H],[h.W,h.D,h.H]];
+  const idx=[0,1,2,0,2,3, 3,2,5,3,5,4, 0,3,4, 1,5,2];
+  const rg=new THREE.BufferGeometry(); rg.setAttribute('position',new THREE.Float32BufferAttribute(pts.flatMap(p=>p.map(v=>v*M3)),3)); rg.setIndex(idx); rg.computeVertexNormals();
+  g.add(new THREE.Mesh(rg,glass(0xb5584a,.26))); g.add(outline(rg,0x8a4a40,1));
+  addLabel('Plant room',V(h.W-wl-h.Wp/2,wl+400,h.H+150),'zlbl'); addLabel('Living space',V((h.W-h.Wp)/2,wl+400,h.H+150),'zlbl');
+  addLabel('South ↓',V(h.W/2,-900,0),'zlbl');
+  if(S.units.some(u=>locOf(u)==='outdoor'&&!['grid','gasgrid','ev'].includes(defOf(u).glyph))) addLabel('Outdoors',V(h.W+1400,h.D+500,0),'zlbl');
+  if(h.buried){ const bs=S.units.filter(u=>locOf(u)==='buried').map(box3),x0=Math.min(...bs.map(q=>q.x0))-600,x1=Math.max(...bs.map(q=>q.x1))+600,y0=Math.min(...bs.map(q=>q.y0))-600,y1=Math.max(...bs.map(q=>q.y1))+600,z0=Math.min(...bs.map(q=>q.z0))-300;
+    shell(new THREE.BoxGeometry((x1-x0)*M3,(y1-y0)*M3,-z0*M3),0x9b7b55,.12,V((x0+x1)/2,(y0+y1)/2,z0/2),0xa08a6a); addLabel('Underground',V((x0+x1)/2,y0,-200),'zlbl'); }
+  return true;
 }
 function fit3D(){
   if(!T3) return; const b=bounds3(); const c=new THREE.Vector3((b.x0+b.x1)/2,(b.y0+b.y1)/2,(b.z0+b.z1)/2).multiplyScalar(M3);
@@ -163,7 +239,9 @@ function unitMesh(u,clash){
   const b=box3(u),d=defOf(u),g=d.glyph,W=(b.x1-b.x0)*M3,D=(b.y1-b.y0)*M3,H=(b.z1-b.z0)*M3; const grp=new THREE.Group(); const sel=SEL.kind==='unit'&&SEL.id===u.id;
   const lw=u.outline||T3.outW; const col=clash?0xd62828:(sel?0x0d9488:0x111111); let geo,mat,mesh;
   const lam=c=>new THREE.MeshLambertMaterial({color:c}); const panel=['pv','pvt','col'].includes(g);
-  if(['tank','tankc','ice','otank','h2','boiler','bhe'].includes(g)){ const rad=Math.min(W,D)/2; geo=new THREE.CylinderGeometry(rad,rad,H,32); geo.rotateX(Math.PI/2); const tex=(g==='tank'||g==='tankc'||g==='ice')?mkTex('#e8493a','#3a5fd9'):null; if(tex&&(g==='tank'||g==='tankc')){(T3.liveTex=T3.liveTex||{})[u.id]=tex;} mat=tex?new THREE.MeshLambertMaterial({map:tex}):lam(0xdfe3e8); mesh=new THREE.Mesh(geo,mat); }
+  const panelMat=()=>[lam(0x99aaaa),lam(0x99aaaa),lam(0x99aaaa),lam(0x99aaaa),new THREE.MeshLambertMaterial({map:mkPanelTex()}),lam(0x777788)];
+  if(b.tilt){ geo=new THREE.BoxGeometry(W,b.L*M3,.04); mat=panel?panelMat():lam(0xc9ced6); mesh=new THREE.Mesh(geo,mat); mesh.rotation.x=b.tilt; }   // lying on the roof slope
+  else if(['tank','tankc','ice','otank','h2','boiler','bhe'].includes(g)){ const rad=Math.min(W,D)/2; geo=new THREE.CylinderGeometry(rad,rad,H,32); geo.rotateX(Math.PI/2); const tex=(g==='tank'||g==='tankc'||g==='ice')?mkTex('#e8493a','#3a5fd9'):null; if(tex&&(g==='tank'||g==='tankc')){(T3.liveTex=T3.liveTex||{})[u.id]=tex;} mat=tex?new THREE.MeshLambertMaterial({map:tex}):lam(0xdfe3e8); mesh=new THREE.Mesh(geo,mat); }
   else if(['pump','vpump','subpump','comp','turb','gen'].includes(g)){ const rad=Math.min(W,D)/2; geo=new THREE.CylinderGeometry(rad,rad,Math.max(D,.05)*(g==='gen'?1:.8),28); mat=lam(g==='gen'?0xc9ced6:0xc7ccd4); mesh=new THREE.Mesh(geo,mat); }
   else if(g==='fan'){ const rad=Math.min(W,D,H)/2; geo=new THREE.CylinderGeometry(rad,rad,Math.min(W,D)*.8,28); mat=lam(0xe5e8ec); mesh=new THREE.Mesh(geo,mat); const blade=new THREE.Mesh(new THREE.CylinderGeometry(rad*.8,rad*.8,Math.min(W,D)*.82,3),lam(0xd93a3a));grp.add(blade); }
   else if(panel){ geo=new THREE.BoxGeometry(W,D,Math.max(.06,H*.06)); mat=[lam(0x99aaaa),lam(0x99aaaa),lam(0x99aaaa),lam(0x99aaaa),new THREE.MeshLambertMaterial({map:mkPanelTex()}),lam(0x777788)]; mesh=new THREE.Mesh(geo,mat); mesh.rotation.y=-0.45; mesh.position.z=(H/2)-0.02; }
@@ -172,7 +250,9 @@ function unitMesh(u,clash){
   else if(g==='zone'){ geo=new THREE.BoxGeometry(W,D,H); mat=new THREE.MeshLambertMaterial({color:0x9ec5f0,transparent:true,opacity:.12,depthWrite:false}); mesh=new THREE.Mesh(geo,mat); }
   else { geo=new THREE.BoxGeometry(W,D,H); mat=lam(d.cat==='P'?0xe9e4c8:0xe6e9ee); mesh=new THREE.Mesh(geo,mat); }
   grp.add(mesh); mesh.userData.uid=u.id; T3.pick.push(mesh);
-  const box=new THREE.BoxGeometry(W,D,H); const ol=outline(panel?new THREE.BoxGeometry(W,D,Math.max(.06,H*.06)):box,col,lw+(sel?1:0)); if(panel){ol.rotation.y=-0.45;ol.position.z=(H/2)-0.02;}
+  const box=new THREE.BoxGeometry(W,D,H); let ol;
+  if(b.tilt){ ol=outline(new THREE.BoxGeometry(W,b.L*M3,.04),col,lw+(sel?1:0)); ol.rotation.x=b.tilt; }
+  else { ol=outline(panel?new THREE.BoxGeometry(W,D,Math.max(.06,H*.06)):box,col,lw+(sel?1:0)); if(panel){ol.rotation.y=-0.45;ol.position.z=(H/2)-0.02;} }
   if(g!=='zone') grp.add(ol);
   if(clash&&$('#c3clash').checked) grp.add(outline(box,0xd62828,lw+1.5));
   grp.position.set((b.x0+b.x1)/2*M3,(b.y0+b.y1)/2*M3,(b.z0+b.z1)/2*M3);
@@ -186,7 +266,7 @@ function cylSeg(a,b,r,color){const A=new THREE.Vector3(a.x*M3,a.y*M3,a.z*M3),B=n
 function build3D(){
   if(!T3) return; const t=T3; if(t.g) t.scene.remove(t.g); t.labels.forEach(l=>l.el.remove());t.labels=[];t.pick=[];t.liveTex={};
   const g=new THREE.Group(); t.g=g; t.scene.add(g);
-  _wb3=worldBounds(); try{ build3Dbody(t,g); } finally{ _wb3=null; }
+  _wb3=worldBounds(); _site3=siteLayout(); try{ build3Dbody(t,g); } finally{ _wb3=null; _site3=null; }
   if(typeof LIVE!=='undefined'&&LIVE.on&&typeof liveRender==='function') liveRender();   // repaint the tank layers on the new meshes
   t.needs=true; draw3D();
 }
@@ -194,8 +274,8 @@ function build3Dbody(t,g){
   const bd=bounds3(); const cl=findClashes(); t.clash=cl;
   // ground grid
   const span=Math.max(bd.x1,bd.y1,6000)*M3+3; const gh=new THREE.GridHelper(Math.ceil(span)*2,Math.ceil(span)*2,0xcccccc,0xe3e3e3);gh.rotation.x=Math.PI/2;gh.position.set(Math.ceil(span/2),Math.ceil(span/2),0);g.add(gh);
-  // building: a translucent envelope round the plant
-  if($('#c3bld').checked&&S.units.length){ const pad=500;const W=(bd.x1-bd.x0+pad*2)*M3,D=(bd.y1-bd.y0+pad*2)*M3,H=(bd.z1+400)*M3;
+  // building: the house the parts sit in (site placement), else a translucent envelope round the plant
+  if($('#c3bld').checked&&S.units.length&&!drawHouse(g)){ const pad=500;const W=(bd.x1-bd.x0+pad*2)*M3,D=(bd.y1-bd.y0+pad*2)*M3,H=(bd.z1+400)*M3;
     const eb=new THREE.BoxGeometry(W,D,H);const m=new THREE.Mesh(eb,new THREE.MeshLambertMaterial({color:0xe9eef5,transparent:true,opacity:.12,depthWrite:false}));m.position.set((bd.x0-pad)*M3+W/2,(bd.y0-pad)*M3+D/2,H/2);g.add(m);const ol=outline(eb,0xb9bfc8,1);ol.position.copy(m.position);g.add(ol);}
   // units
   S.units.forEach(u=>g.add(unitMesh(u,cl.units.has(u.id))));
@@ -216,14 +296,14 @@ function build3Dbody(t,g){
     dim(V3(x0,y0-off,0),V3(x1,y0-off,0),[V3(x0,y0,0),V3(x0,y0-off-.15,0)],[V3(x1,y0,0),V3(x1,y0-off-.15,0)],fmtMM(bd.x1-bd.x0));
     dim(V3(x1+off,y0,0),V3(x1+off,y1,0),[V3(x1,y0,0),V3(x1+off+.15,y0,0)],[V3(x1,y1,0),V3(x1+off+.15,y1,0)],fmtMM(bd.y1-bd.y0));
     dim(V3(x0-off,y0-off,0),V3(x0-off,y0-off,z1),[V3(x0,y0,0),V3(x0-off-.15,y0-off-.15,0)],[V3(x0,y0,z1),V3(x0-off-.15,y0-off-.15,z1)],fmtMM(bd.z1+300));
-    if($('#c3bld').checked) addLabel('Roof',V3(x0-off,y0-off,z1+.1),'utag'); }
+    if($('#c3bld').checked&&!house3()) addLabel('Roof',V3(x0-off,y0-off,z1+.1),'utag'); }
   // axes
   if($('#c3axes').checked){const o=new THREE.Vector3(-.3,-.3,0);[[1,0,0,0xdd2222],[0,1,0,0x22aa22],[0,0,1,0x2255dd]].forEach(a=>{g.add(lineObj([o,o.clone().add(new THREE.Vector3(a[0],a[1],a[2]).multiplyScalar(.8))],a[3]));});}
   // legend + status
   $('#legend3').innerHTML=usedF.map(f=>`<div><i style="background:${(FLUIDS[f]||{}).color||'#888'}"></i>${esc((FLUIDS[f]||{}).name||f)}</div>`).join('');
   $('#legend3').style.display=usedF.length?'':'none';
   const cn=cl.n?`${cl.n} clash${cl.n>1?'es':''}`:'no clashes';
-  $('#st3').textContent=CFG.mode3d==='dimension'?`Dimensioned (mm) · drag to move, Alt+drag for height, E/Q step the height · ${cn}`:`Concept · units placed from the schematic · E/Q step the height · ${cn}`;
+  $('#st3').textContent=CFG.mode3d==='site'?`Site · each part where it goes: plant room, rooms, outdoors, roof or underground (Location in Inspect) · ${cn}`:CFG.mode3d==='dimension'?`Dimensioned (mm) · drag to move, Alt+drag for height, E/Q step the height · ${cn}`:`Concept · units placed from the schematic · E/Q step the height · ${cn}`;
 }
 function draw3D(){
   if(!T3||CFG.view!=='3d') return; const t=T3; updateCam(); t.renderer.render(t.scene,t.cam);

@@ -455,3 +455,4 @@ table.tb tr.sepr td{border-top:1px solid var(--line)}
 #btnView{display:none}
 @media (max-width:720px){ #viewSeg{display:none} #btnView{display:flex} .vbar .tbg button{padding:0 8px} .statusline{display:none} .gizmo{width:72px;height:72px} }
 #center.live #v3 .vbar{top:104px}
+.zlbl{position:absolute;font:600 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#5b6573;pointer-events:none;transform:translate(-50%,-50%);white-space:nowrap;text-shadow:0 0 3px #fbfaf6,0 0 3px #fbfaf6}

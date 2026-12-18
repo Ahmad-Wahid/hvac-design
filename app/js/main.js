@@ -106,7 +106,7 @@ function onKey(e){
   const st=(e.shiftKey?50:10)*(e.altKey?.2:1)*(e.repeat?3:1); const mv={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];
   if(CFG.view==='3d'){   // 3D: arrows move the unit on the floor (dimensioned placement), E/Q or PageUp/PageDown step its height
     const ef=eff(u),dz=(e.key==='e'||e.key==='E'||e.key==='PageUp')?100:(e.key==='q'||e.key==='Q'||e.key==='PageDown')?-100:0;
-    if(dz){e.preventDefault();u.Z=Math.max(0,ef.Z+dz);changed();return;}
+    if(dz&&CFG.mode3d!=='site'){e.preventDefault();u.Z=Math.max(zMin3(u),ef.Z+dz);changed();return;}
     if(mv&&CFG.mode3d==='dimension'){e.preventDefault();u.X=ef.X+mv[0]*10;u.Y=ef.Y+mv[1]*10;build3D();clearTimeout(onKey._t);onKey._t=setTimeout(()=>changed(),250);}
     return;
   }

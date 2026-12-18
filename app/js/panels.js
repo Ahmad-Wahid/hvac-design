@@ -46,9 +46,18 @@ function specFields(u){
 const EMPTY_SEL='Select a unit or a pipe to edit it. Click a part in the library to drop it on the canvas.';
 /* ratings that the simulation reads from a part */
 function ratingRows(u){
+  if(simOf(defOf(u)).r==='hcirc') return heatRows(u);
   if(defOf(u).nosim) return '';   // a part the simulation does not simulate has no live rating
   const g0=defOf(u).glyph,tick=['ashp','boiler','tank','pv','bat'].includes(g0)?`<label class="c" style="margin-top:6px"><input type="checkbox" data-r="plot" ${u.s&&u.s.plot===false?'':'checked'}> Show in the live charts</label>`:'';   // off = this part's line is left out of the simulation's plots
   return tick+ratingRows0(u);
+}
+/* heating circuit: a building model (heat loss, room set-point) and a heat curve (flow temperature against outdoor temperature) */
+function heatRows(u){
+  const n=(k,lab,unit,min,max,step)=>`<div class="fieldrow">${lab} <input type="number" data-r="${k}" min="${min}" max="${max}" step="${step}" value="${lvRating(u,k)}" style="width:70px"> ${unit}</div>`;
+  return `<div class="small muted" style="margin-top:6px">Simulation rating · building</div>`+n('ua','Heat loss','kW per K',0.02,2,0.01)+n('room','Room set-point','°C',10,28,0.5)+
+    `<div class="small muted" style="margin:-2px 0 4px">The building asks for heat loss × (set-point − 3 K free heat − outdoor temperature).</div>`+
+    `<div class="small muted" style="margin-top:6px">Heat curve · weather compensation</div>`+n('fmax',`Flow at ${LV_HC_DES} °C outdoor`,'°C',25,80,1)+n('fmin',`Flow at ${LV_HC_OFF} °C outdoor and warmer`,'°C',20,45,1)+
+    `<div class="small muted">The flow temperature follows a straight line between the two. Pipe it to a heat pump or boiler (directly, or through a pump or heat bus). A source charging its cylinder serves hot water first.</div>`;
 }
 function ratingRows0(u){
   const g=defOf(u).glyph,v=k=>lvRating(u,k),n=(k,lab,unit,min,max,step)=>`<div class="fieldrow">${lab} <input type="number" data-r="${k}" min="${min}" max="${max}" step="${step}" value="${v(k)}" style="width:70px"> ${unit}</div>`;

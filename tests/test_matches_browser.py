@@ -39,6 +39,11 @@ class MatchesBrowser(unittest.TestCase):
                 self.assertEqual([h.boiler for h in m.hps], [h["boiler"] for h in g["model"]["hps"]])
                 self.assertEqual([(t.id, t.tank, t.rank) for t in m.taps],
                                  [(t["id"], t["tank"], t["rank"]) for t in g["model"]["taps"]])
+                self.assertEqual([(c.id, c.srcs, c.pump_ids) for c in m.circs],
+                                 [(c["id"], c["srcs"], c["pumpIds"]) for c in g["model"]["circs"]])
+                for c, gc in zip(m.circs, g["model"]["circs"]):
+                    for k in ("ua", "room", "fmax", "fmin"):
+                        self.assertTrue(close(getattr(c, k), gc[k]), f"{name} circuit {k}")
                 for t, gt in zip(m.tanks, g["model"]["tanks"]):
                     for k in ("vol", "UA", "hys", "sensor", "kwh"):
                         self.assertTrue(close(getattr(t, k), gt[k]), f"{name} tank {k}")
@@ -56,6 +61,10 @@ class MatchesBrowser(unittest.TestCase):
                     for a, b in zip(rec["tk"], s["tk"]):
                         for x, y in zip(a, b):
                             self.assertTrue(close(x, y), f"{name} layer temp @{s['minute']}: {x} vs {y}")
+                    self.assertTrue(close(rec["space_heat_kw"], s["space_heat_kw"]), f"{name} space heat @{s['minute']}")
+                    self.assertTrue(close(rec["hot_water_kw"], s["hot_water_kw"]), f"{name} hot water @{s['minute']}")
+                    for c, f, a in zip(rec["circuits"], s["flow_c"], s["asked_kw"]):
+                        self.assertTrue(close(c["flow_c"], f) and close(c["asked_kw"], a), f"{name} circuit @{s['minute']}")
                     self.assertEqual([h["on"] for h in rec["hp"]], s["hp_on"], f"{name} on/off @{s['minute']}")
                     for t, f, T in zip(rec["taps"], s["tap_flow"], s["tap_temp"]):
                         self.assertTrue(close(t["flow"], f) and close(t["temp"], T), f"{name} tap @{s['minute']}")

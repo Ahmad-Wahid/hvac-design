@@ -1,6 +1,8 @@
 /* Heat emitters and building loads: parts in the library. They can be placed, wired and rated; the live demo runs the parts listed in simParts at the end. */
 addParts([
 ['Wall radiator','T','rad','',{p:'L22:w=in>in,L78:w=out>in',w:56,h:44,grp:'Loads and draw-off'}],
+['Radiator heating circuit','T','rad','',{p:'L22:w=in>in,L78:w=out>in',w:56,h:44,grp:'Loads and draw-off'}],
+['Underfloor heating loop','T','panelrad','',{p:'L50:w=in>in,R50:w=out>out',w:70,h:36,grp:'Loads and draw-off'}],
 ['Hydronic radiant panel','T','panelrad','',{p:'L50:w=in>in,R50:w=out>out',w:70,h:36,grp:'Loads and draw-off'}],
 ['Active chilled beam','T','coolbeam','',{p:'L50:w=in>in,R50:w=out>out',w:76,h:26,grp:'Loads and draw-off'}],
 ['Fan-coil terminal','A','box','FCU',{p:'L50:a=in>in,R50:a=out>out,T30:w=w_in>in,T70:w=w_out>in',w:56,h:44,grp:'Loads and draw-off'}],
@@ -22,8 +24,14 @@ addStarter({name:'Pool heating by heat pump',desc:'Air-to-water heat pump, plate
  u:[['hp','Air-to-water heat pump',0,0],['p1','Circulator pump',1,0,'Primary pump'],['px','Brazed plate exchanger',2,0],['p2','Circulator pump',3,0,'Pool pump'],['pl','Swimming pool',4,0]],
  p:[['hp','p1'],['p1','px'],['px','p2'],['p2','pl']]});
 
+addStarter({name:'Heat pump with radiators and hot water',desc:'Air-to-water heat pump on a heat bus feeding a cylinder with a tap and a radiator circuit on a weather-compensated heat curve',
+ u:[['hp','Air-to-water heat pump',0,0],['p1','Circulator pump',1,0,'Heat pump pump'],['hb','Heat bus',2,0],['tank','Hot-water cylinder',3,-0.5],['t1','Hot-water tap',4,-0.5,'Kitchen tap'],['rc','Radiator heating circuit',3,0.9]],
+ p:[['hp','p1'],['p1','hb'],['hb','tank'],['tank','t1'],['hb','rc']]});
+
 /* How the live demo runs these parts: role, kind and default ratings */
 simParts({
+  'Radiator heating circuit':{r:'hcirc',k:'rad',d:{ua:0.15,room:21,fmax:55,fmin:25}},
+  'Underfloor heating loop':{r:'hcirc',k:'ufh',d:{ua:0.15,room:21,fmax:35,fmin:25}},
   'Wall radiator':{r:'emit',k:'rad',d:{cap:1.5}},
   'Hydronic radiant panel':{r:'emit',k:'panel',d:{cap:1.2}},
   'Fan-coil terminal':{r:'emit',k:'fcu',cool:1,d:{cap:3}},

@@ -18,9 +18,20 @@ from __future__ import annotations
 #   gasco2  gas grid CO2 emission, kg per kWh
 #   pw    circulator pump electric power while running, kW
 #   kind  tap kind: 'basin' or 'shower'
+#   ua    heating circuit: building heat loss, kW per K (room set-point minus outdoor temperature)
+#   room  heating circuit: room set-point, C
+#   fmax  heating circuit: flow temperature at the design outdoor temperature HC_DESIGN, C
+#   fmin  heating circuit: flow temperature at HC_MILD outdoor and warmer, C (the heat curve is a line between them)
 DEFAULTS = {"cap": 3.5, "kwh": 16.4, "loss": 1.6, "chg": 0, "dis": 0, "hys": 7, "sensor": 30,
             "sb": 10, "sbp": 1, "kind": "basin", "pw": 0.05, "bcap": 12, "beff": 98, "gasp": 0.10, "gasco2": 0.20,
-            "ctl": "backup", "swt": 0, "pbuy": 0.30, "pcheap": 0.12, "chfrom": 23, "chto": 7}
+            "ctl": "backup", "swt": 0, "pbuy": 0.30, "pcheap": 0.12, "chfrom": 23, "chto": 7,
+            "ua": 0.15, "room": 21, "fmax": 55, "fmin": 25}
+# a part type that brings its own defaults (the browser's simParts)
+TYPE_DEFAULTS = {"underfloor-heating-loop": {"fmax": 35}}
+
+HC_DESIGN = -3         # outdoor temperature the heat curve's fmax belongs to, C
+HC_MILD = 15           # outdoor temperature at and above which the flow temperature is fmin, C
+HC_GAIN = 3            # free heat (sun, people): the building heats against the set-point less this, K
 
 CPW = 4.186 / 3600     # kWh per litre per K
 NOM_DT = 47            # nominal storage swing, K
@@ -53,4 +64,7 @@ ROLES = {
     "hot-water-cylinder": "store", "tank": "store",
     "circulator-pump": "mover", "pump": "mover",
     "hot-water-tap": "sink", "dhw": "sink",
+    "heat-bus": "hbus", "hbus": "hbus",
+    "radiator-heating-circuit": "hcirc", "underfloor-heating-loop": "hcirc",
 }
+PASS = ("mover", "hbus")      # water flows through these on its way between a source, a store and a load

@@ -17,6 +17,7 @@ def _p(a, b, n, f=None):
 
 HP, PUMP, TANK, TAP = "air-to-water-heat-pump", "circulator-pump", "hot-water-cylinder", "hot-water-tap"
 BOILER, GASGRID, GRID = "gas-oil-boiler", "gas-grid-connection", "grid-connection"
+BUS, RAD, UFH = "heat-bus", "radiator-heating-circuit", "underfloor-heating-loop"
 
 
 def with_units(base, set_=None, add_units=(), add_pipes=()):
@@ -35,6 +36,17 @@ BOILER_ONLY = {
     "pipes": [_p("boiler", "pump", 1)] + copy.deepcopy(S["pipes"][1:]),
 }
 BOTH = with_units(S, None, [_u("boiler", BOILER, bcap=12, beff=98), _u("pump2", PUMP)], [("boiler", "pump2"), ("pump2", "tank")])
+# heat pump on a heat bus feeding the cylinder (hot water) and a heating circuit
+HEATED = {
+    "name": "Heat pump with radiators and hot water",
+    "units": [_u("hp", HP), _u("pump", PUMP), _u("bus", BUS), _u("tank", TANK), _u("t1", TAP), _u("rc", RAD)],
+    "pipes": [_p("hp", "pump", 1), _p("pump", "bus", 2), _p("bus", "tank", 3), _p("tank", "t1", 4), _p("bus", "rc", 5)],
+}
+HEATING_ONLY = {
+    "name": "Heat pump and underfloor loop",
+    "units": [_u("hp", HP), _u("pump", PUMP), _u("uf", UFH)],
+    "pipes": [_p("hp", "pump", 1), _p("pump", "uf", 2)],
+}
 CASES = {
     "starter": {"drawing": S, "params": {}},
     "cold_sp50_dem15": {"drawing": S, "params": {"climate": "cold", "sp": 50, "dem": 1.5}},
@@ -76,4 +88,13 @@ CASES = {
     "pump_head": {"drawing": with_units(S, {"pump": {"head": 20, "eff": 60}}), "params": {}},
     "pump_head_boiler": {"drawing": with_units(BOILER_ONLY, {"pump": {"head": 12, "eff": 45}}), "params": {}},
     "two_taps_same_kind": {"drawing": with_units(S, None, [_u("t3", TAP, kind="shower")], [("tank", "t3")]), "params": {}},
+    "heating_dhw_winter": {"drawing": HEATED, "params": {}},
+    "heating_dhw_cold_big_house": {"drawing": with_units(HEATED, {"rc": {"ua": 0.3, "room": 22, "fmax": 60, "fmin": 28}, "hp": {"cap": 6}}), "params": {"climate": "cold"}},
+    "heating_dhw_mild": {"drawing": HEATED, "params": {"climate": "mild"}},
+    "heating_off_in_summer": {"drawing": HEATED, "params": {"climate": "summer"}},
+    "heating_only_underfloor": {"drawing": HEATING_ONLY, "params": {"climate": "cold"}},
+    "heating_only_underfloor_weak_hp": {"drawing": with_units(HEATING_ONLY, {"hp": {"cap": 2}, "uf": {"ua": 0.25}}), "params": {"climate": "cold"}},
+    "two_circuits_one_pump": {"drawing": with_units(HEATED, None, [_u("uf", UFH, ua=0.1)], [("bus", "uf")]), "params": {"climate": "winter"}},
+    "boiler_heating_and_hot_water": {"drawing": with_units(BOILER_ONLY, None, [_u("bus", BUS), _u("rc", RAD, ua=0.2)], [("boiler", "bus"), ("bus", "rc")]),
+                                     "params": {"climate": "cold"}},
 }

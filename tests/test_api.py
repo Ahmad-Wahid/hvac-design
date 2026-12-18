@@ -14,18 +14,28 @@ class Api(unittest.TestCase):
     def test_shape_the_page_needs(self):
         d = handle(req())
         self.assertEqual(d["engine"], "python")
-        self.assertEqual(d["n"], {"hps": 1, "tanks": 1, "taps": 2})
+        self.assertEqual(d["n"], {"hps": 1, "tanks": 1, "taps": 2, "circs": 0})
         self.assertEqual(len(d["tr"]), 1440)
         r = d["tr"][700]
         self.assertEqual(sorted(r), sorted(["tout", "store", "tk", "qh", "tq", "hp", "tp", "pp", "pw", "sb", "q", "p",
-                                           "eel", "qc", "vt", "ed", "starts", "fk", "fuel", "qb"]))
+                                           "eel", "qc", "vt", "ed", "starts", "fk", "fuel", "qb", "sh", "qsh", "qdw"]))
         self.assertEqual(len(r["tk"]), 1)
         self.assertEqual(len(r["tk"][0]), 12)
-        self.assertEqual(sorted(r["hp"][0]), sorted(["on", "def", "q", "p", "cop", "eff", "fuel", "starts", "lim", "Tsup"]))
-        self.assertEqual(sorted(d["sum"]), sorted(["eel", "eelPump", "eelSb", "fuel", "qb", "gasKwh", "gasCost", "gasCo2", "qc", "spf", "vol", "ed", "starts", "loss",
+        self.assertEqual(sorted(r["hp"][0]), sorted(["on", "def", "q", "qh", "p", "cop", "eff", "fuel", "starts", "lim", "Tsup"]))
+        self.assertEqual(sorted(d["sum"]), sorted(["eel", "eelPump", "eelSb", "fuel", "qb", "gasKwh", "gasCost", "gasCo2", "qc", "sh", "shd", "spf", "vol", "ed", "starts", "loss",
                                                   "limChg", "limDis", "runH", "minDel", "luke", "toutMin", "toutMax",
                                                   "topMin", "topMax"]))
         json.dumps(d, allow_nan=False)                        # valid JSON for the browser
+
+    def test_heating_circuit_reaches_the_page(self):
+        from tests.cases import HEATED
+        d = handle({"drawing": HEATED, "params": {"climate": "cold"}})
+        r = d["tr"][700]
+        self.assertEqual(len(r["sh"]), 1)
+        self.assertEqual(sorted(r["sh"][0]), ["T", "d", "q"])
+        self.assertGreater(d["sum"]["sh"], 0)
+        self.assertGreaterEqual(d["sum"]["shd"], d["sum"]["sh"])
+        self.assertAlmostEqual(r["qsh"], r["sh"][0]["q"], places=4)
 
     def test_params_reach_the_engine(self):
         base = handle(req())["sum"]["eel"]

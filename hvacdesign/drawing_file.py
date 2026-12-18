@@ -17,6 +17,10 @@ RATING_NAMES = {
     "hys": "hysteresis_k",
     "sensor": "sensor_height_percent",
     "kind": "draw_off_profile",
+    "ua": "building_heat_loss_kw_per_k",
+    "room": "room_setpoint_c",
+    "fmax": "flow_temp_at_design_outdoor_c",
+    "fmin": "flow_temp_when_mild_c",
 }
 MEDIUM_NAMES = {"w": "water", "p": "ac_power", "d": "dc_power"}
 

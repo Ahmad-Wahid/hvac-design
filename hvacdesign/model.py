@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass, field
 
-from .constants import CPW, DEFAULTS, LOSS_DT, NOM_DT, ROLES
+from .constants import CPW, DEFAULTS, LOSS_DT, NOM_DT, PASS, ROLES, TYPE_DEFAULTS
 
 ROLE_GLYPH = {"gas-oil-boiler": "boiler", "boiler": "boiler"}
 
@@ -51,7 +51,9 @@ def rating(unit: dict, key: str):
             vol = 0
         if vol > 0:                      # drawings from before kWh ratings stored litres
             return round(vol * CPW * NOM_DT * 10) / 10
-    return DEFAULTS.get(key) if _blank(v) else v   # cop, head and eff have no default: blank means off
+    if _blank(v):
+        return TYPE_DEFAULTS.get(unit.get("type"), {}).get(key, DEFAULTS.get(key))
+    return v   # cop, head and eff have no default: blank means off
 
 
 @dataclass
@@ -76,6 +78,7 @@ class HeatPump:
     cop: float = 0.0          # rated COP at 7 C air, 35 C water; 0 keeps the model's own
     ep: tuple = (0.30, 0.30, 0.0, 0.0)   # electricity price: buy, cheaper, from hour, to hour
     gas: int = -1             # index of the gas grid that supplies a boiler, -1 = none (the boiler runs unmetered)
+    circs: list = field(default_factory=list)   # indexes of the heating circuits piped to it
 
 
 @dataclass
@@ -108,6 +111,20 @@ class PumpInfo:
     pw: float                 # kW while running
     sb: float                 # standby, kW
     ks: list                  # indexes of the heat pumps whose circuit it belongs to
+    cs: list = field(default_factory=list)   # indexes of the heating circuits it sits in
+
+
+@dataclass
+class Circuit:
+    """A heating circuit (radiators or underfloor loop): a building model and a heat curve."""
+    id: str
+    ua: float                 # building heat loss, kW per K
+    room: float               # room set-point, C
+    fmax: float               # flow temperature at the design outdoor temperature, C
+    fmin: float               # flow temperature at mild outdoor temperature and above, C
+    srcs: list                # indexes of the heat sources it takes heat from, in the order they are reached
+    pipes: list = field(default_factory=list)
+    pump_ids: list = field(default_factory=list)
 
 
 @dataclass
@@ -126,6 +143,7 @@ class Model:
     ok: bool
     why: str
     gas: list = field(default_factory=list)
+    circs: list = field(default_factory=list)
 
 
 def build_model(drawing: dict) -> Model:
@@ -165,7 +183,7 @@ def build_model(drawing: dict) -> Model:
                     c = prev[c][0]
                 ids.append(uid)
                 return Route(tank_idx[i], ids[::-1], ps[::-1])
-            if i != uid and role.get(i) != "mover":
+            if i != uid and role.get(i) not in PASS:
                 continue
             for to, pid in adj[i]:
                 if to not in prev and not (ban and pid in ban):
@@ -178,7 +196,7 @@ def build_model(drawing: dict) -> Model:
         seen, q = {id0}, deque([id0])
         while q:
             i = q.popleft()
-            if i != id0 and role.get(i) != "mover":
+            if i != id0 and role.get(i) not in PASS:
                 continue
             for to, _ in adj[i]:
                 if to not in seen:
@@ -203,6 +221,40 @@ def build_model(drawing: dict) -> Model:
             A, B = flood(u["id"]), flood(tk_u[h.tank]["id"])
             h.pump_ids = [m["id"] for m in pm_u if m["id"] in A and m["id"] in B]
         hps.append(h)
+
+    # heating circuits: piped to heat sources directly or through pumps and heat buses; each takes heat from every source it reaches
+    def routes_to(uid, goal):
+        prev, q, out = {uid: None}, deque([uid]), []
+        while q:
+            i = q.popleft()
+            if i != uid and goal(i):
+                ps, c = [], i
+                while c != uid:
+                    ps.append(prev[c][1])
+                    c = prev[c][0]
+                out.append((i, ps))
+                continue
+            if i != uid and role.get(i) not in PASS:
+                continue
+            for to, pid in adj[i]:
+                if to not in prev:
+                    prev[to] = (i, pid)
+                    q.append(to)
+        return out
+
+    hp_index = {h.id: k for k, h in enumerate(hps)}
+    circs = []
+    for j, u in enumerate([u for u in units if role[u["id"]] == "hcirc"]):
+        fmax = max(25.0, min(80.0, _num(rating(u, "fmax"), DEFAULTS["fmax"])))
+        fmin = max(20.0, min(fmax, _num(rating(u, "fmin"), DEFAULTS["fmin"])))
+        found = routes_to(u["id"], lambda i: i in hp_index)
+        reach = flood(u["id"])
+        c = Circuit(u["id"], max(0.01, _num(rating(u, "ua"), DEFAULTS["ua"])), _finite(rating(u, "room"), DEFAULTS["room"]), fmax, fmin,
+                    [hp_index[i] for i, _ in found], [pid for _, ps in found for pid in ps],
+                    [m["id"] for m in pm_u if m["id"] in reach])
+        for k in c.srcs:
+            hps[k].circs.append(j)
+        circs.append(c)
 
     tanks = []
     for u in tk_u:
@@ -283,19 +335,20 @@ def build_model(drawing: dict) -> Model:
     why = ""
     if not hps:
         why = "add an air-to-water heat pump or a boiler"
-    elif not tanks:
-        why = "add a hot-water cylinder"
-    elif not any(h.tank >= 0 for h in hps):
+    elif not tanks and not circs:
+        why = "add a hot-water cylinder or a heating circuit"
+    elif not any(h.tank >= 0 or h.circs for h in hps):
         why = "pipe a heat pump or boiler to a cylinder, directly or through a circulator pump"
 
     pump_info = []
     for u in pm_u:
         ks = [k for k, h in enumerate(hps) if u["id"] in h.pump_ids]
+        cs = [j for j, c in enumerate(circs) if u["id"] in c.pump_ids]
         head = max(0.0, _num(rating(u, "head"), 0))
         if head > 0:     # head turns the pump's power into hydraulic power: flow from its sources' rated output at 5 K, over the efficiency
             eff = min(1.0, max(0.1, _num(rating(u, "eff"), 60) / 100))
-            pw = 9.81 * head * sum(hps[k].cap for k in ks) / (4186 * 5) / eff
+            pw = 9.81 * head * (sum(hps[k].cap for k in ks) + sum(hps[k].cap for j in cs for k in circs[j].srcs)) / (4186 * 5) / eff
         else:
             pw = max(0.0, _num(rating(u, "pw"), 0))
-        pump_info.append(PumpInfo(u["id"], pw, max(0.0, _num(rating(u, "sbp"), 0)) / 1000, ks))
-    return Model(hps, tanks, pump_info, taps, not why, why, gas)
+        pump_info.append(PumpInfo(u["id"], pw, max(0.0, _num(rating(u, "sbp"), 0)) / 1000, ks, cs))
+    return Model(hps, tanks, pump_info, taps, not why, why, gas, circs)

@@ -104,7 +104,8 @@ const FILE_RATING={cap:'heat_output_kw_at_7c',sb:'standby_power_w',pw:'electric_
   kwh:'storage_capacity_kwh',gauge:'show_gauge',loss:'standing_loss_kwh_per_24h',chg:'max_charge_power_kw',dis:'max_discharge_power_kw',hys:'hysteresis_k',sensor:'sensor_height_percent',
   kwp:'peak_power_kwp',bkwh:'battery_capacity_kwh',bkwc:'battery_max_charge_power_kw',bkwd:'battery_max_discharge_power_kw',bmin:'battery_min_charge_percent',bmax:'battery_max_charge_percent',bini:'battery_initial_charge_percent',gchg:'charge_from_grid_when_cheap',gprice:'grid_charge_price_limit_per_kwh',
   cpw:'converter_rated_power_kw',ceff:'converter_efficiency_percent',gimp:'grid_import_capacity_kw',gexp:'grid_export_limit_kw',pbuy:'buy_price_per_kwh',psell:'sell_price_per_kwh',pcheap:'cheap_buy_price_per_kwh',chfrom:'cheap_period_from_hour',chto:'cheap_period_to_hour',
-  use:'building_use_kwh_per_day',sell:'pv_surplus_use',kind:'draw_off_profile'};
+  use:'building_use_kwh_per_day',sell:'pv_surplus_use',kind:'draw_off_profile',
+  ua:'building_heat_loss_kw_per_k',room:'room_setpoint_c',fmax:'flow_temp_at_design_outdoor_c',fmin:'flow_temp_when_mild_c'};
 const FILE_VALUE={sell:{bat:'charge_battery_first',sell:'sell_first',never:'never_sell'}};
 const FILE_MEDIUM={w:'water',p:'ac_power',d:'dc_power'};
 const inv=o=>Object.keys(o).reduce((a,k)=>(a[o[k]]=k,a),{});

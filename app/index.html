@@ -82,10 +82,13 @@
       <div class="view" id="v3">
         <div class="vbar" id="bar3">
           <div class="tbg"><button data-cam="iso">Iso</button><button data-cam="front">Front</button><button data-cam="side">Side</button><button data-cam="plan">Top</button><button data-cam="fit">Frame all</button><button data-cam="proj">Ortho / Persp</button></div>
-          <label class="tb">Placement <select id="sel3d" title="Site places each part where it really goes (plant room, rooms, outdoors, roof, underground); Concept follows the schematic; Dimensioned uses each unit's own X/Y/Z in millimetres"><option value="site">Site</option><option value="concept">Concept</option><option value="dimension">Dimensioned</option></select></label>
+          <label class="tb">Placement <select id="sel3d" title="Site places each part where it really goes (plant room, rooms, outdoors, roof, underground) and lets you move it; Concept follows the schematic"><option value="site">Site</option><option value="concept">Concept</option></select></label>
+          <label class="tb">Building <select id="bld3" title="The building the system goes in: a house, or a commercial building (flat roof, 4 m storeys, offices, plant on the roof)"><option value="house">House</option><option value="commercial">Commercial building</option></select></label>
+          <label class="tb">Pipes <select id="pipe3" title="In the walls: pipes and cables go across to the nearest wall and run inside the walls (shown see-through); Exposed: on the surface, the shortest clear way"><option value="hidden">In the walls</option><option value="exposed">Exposed</option></select></label>
           <details class="tb more" id="show3"><summary>Show ▾</summary><div class="menu">
+          <div class="ew">Background <select id="bg3" title="Background colour of the 3D view"><option value="light">Light</option><option value="white">White</option><option value="grey">Grey</option><option value="sky">Sky blue</option><option value="dark">Dark</option><option value="black">Black</option></select></div>
           <div class="ew">Edge weight <input type="range" id="outW" min="0.5" max="6" step="0.5" value="2" style="width:80px"> <span id="outV">2.0 px</span></div>
-          <label class="chk"><input type="checkbox" id="c3arrows"> Flow arrows</label>
+          <label class="chk"><input type="checkbox" id="c3arrows"> Flow arrows <span style="color:#8a93a0">(while simulating)</span></label>
           <label class="chk"><input type="checkbox" id="c3axes" checked> Axes</label>
           <label class="chk"><input type="checkbox" id="c3dims" checked> Overall size</label>
           <label class="chk"><input type="checkbox" id="c3udims"> Unit sizes</label>
@@ -150,6 +153,7 @@
 <script src="js/templates.js"></script>
 <script src="js/core.js"></script>
 <script src="js/view2d.js"></script>
+<script src="js/models3d.js"></script>
 <script src="js/view3d.js"></script>
 <script src="js/panels.js"></script>
 <script src="js/dialogs.js"></script>

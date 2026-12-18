@@ -7,7 +7,7 @@ function renderStatus(){
 function renderAll(){ if(typeof liveSync==='function')liveSync(); renderStatus(); render2D(); renderSelection(); if(CFG.view==='3d') build3D(); }
 /* the schematic and the 3D model are two views of the same drawing */
 function setView(v){
-  CFG.view=v; $('#v2').style.display=v==='2d'?'block':'none'; $('#v3').style.display=v==='3d'?'block':'none';
+  CFG.view=v; document.body.classList.toggle('v3',v==='3d'); $('#v2').style.display=v==='2d'?'block':'none'; $('#v3').style.display=v==='3d'?'block':'none';
   document.querySelectorAll('#viewSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   const bv=$('#btnView'); bv.classList.toggle('on',v==='3d'); bv.querySelector('span').textContent=v==='3d'?'2D':'3D';
   if(v==='2d'){render2D();setTimeout(fitView2D,30);} else show3D();
@@ -104,10 +104,10 @@ function onKey(e){
   if(e.key==='r'||e.key==='R'){u.rot=((u.rot||0)+90)%360;changed();return;}
   if(e.key==='f'||e.key==='F'){u.mir=u.mir?0:1;changed();return;}
   const st=(e.shiftKey?50:10)*(e.altKey?.2:1)*(e.repeat?3:1); const mv={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];
-  if(CFG.view==='3d'){   // 3D: arrows move the unit on the floor (dimensioned placement), E/Q or PageUp/PageDown step its height
+  if(CFG.view==='3d'){   // 3D: arrows move the unit on the floor (site placement), E/Q or PageUp/PageDown step its height
     const ef=eff(u),dz=(e.key==='e'||e.key==='E'||e.key==='PageUp')?100:(e.key==='q'||e.key==='Q'||e.key==='PageDown')?-100:0;
-    if(dz&&CFG.mode3d!=='site'){e.preventDefault();u.Z=Math.max(zMin3(u),ef.Z+dz);changed();return;}
-    if(mv&&CFG.mode3d==='dimension'){e.preventDefault();u.X=ef.X+mv[0]*10;u.Y=ef.Y+mv[1]*10;build3D();clearTimeout(onKey._t);onKey._t=setTimeout(()=>changed(),250);}
+    if(dz){e.preventDefault();if(CFG.mode3d!=='concept'){u.X=ef.X;u.Y=ef.Y;}u.Z=Math.max(zMin3(u),ef.Z+dz);changed();warnArea(u);return;}
+    if(mv&&CFG.mode3d!=='concept'){e.preventDefault();u.X=ef.X+mv[0]*10;u.Y=ef.Y+mv[1]*10;u.Z=ef.Z;build3D();clearTimeout(onKey._t);onKey._t=setTimeout(()=>{changed();warnArea(u);},250);}
     return;
   }
   if(mv){e.preventDefault();u.x+=mv[0];u.y+=mv[1];render2D();clearTimeout(onKey._t);onKey._t=setTimeout(()=>changed(),250);}

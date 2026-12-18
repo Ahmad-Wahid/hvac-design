@@ -92,7 +92,7 @@ function ratingRows0(u){
 function place3D(u){
   const e=eff(u),nf=(k,w)=>`<input type="number" data-f="${k}" step="50" value="${u[k]!=null&&u[k]!==''?u[k]:''}" placeholder="${e[k]}" style="width:${w}px">`;
   const auto=(()=>{const k=u.loc;delete u.loc;const l=locOf(u);if(k!==undefined)u.loc=k;return l;})();   // where this kind of part goes by default
-  return `<hr class="sp"><div><b>3D placement</b> <span class="small muted">mm · X/Y = unit corner, Z = height of its underside${CFG.mode3d==='dimension'?'':' · used in Dimensioned placement'}</span></div>
+  return `<hr class="sp"><div><b>3D placement</b> <span class="small muted">mm · X/Y = unit corner, Z = height of its underside${CFG.mode3d==='concept'?' · used in Site placement':' · empty = where its location puts it'}</span></div>
     <div class="fieldrow">Location <select data-f="loc"><option value="">Automatic: ${LOC3[auto]}</option>${Object.entries(LOC3).map(([k,t])=>`<option value="${k}"${u.loc===k?' selected':''}>${t}</option>`).join('')}</select></div>
     <div class="fieldrow">X ${nf('X',66)} Y ${nf('Y',66)} Z ${nf('Z',56)}</div>
     <div class="fieldrow">Width ${nf('W',62)} Depth ${nf('D',62)} Height ${nf('H',62)}</div>
@@ -124,7 +124,7 @@ function initSelection(){
     if(t.dataset.s&&u){ u.s=u.s||{}; if(t.value==='') delete u.s[t.dataset.s]; else u.s[t.dataset.s]=+t.value; changed(); return; }
     if(!u||(!f&&!r)) return;
     if(f==='name') u.name=t.value;
-    if(f==='loc'){ if(t.value) u.loc=t.value; else delete u.loc; }
+    if(f==='loc'){ if(t.value) u.loc=t.value; else delete u.loc; delete u.X; delete u.Y; delete u.Z; }   // a new location places it afresh
     if(['X','Y','Z','W','D','H','outline'].includes(f)){ const x=+t.value; if(t.value===''||!isFinite(x)) delete u[f]; else u[f]=['W','D','H','outline'].includes(f)?Math.max(f==='outline'?.5:10,x):f==='Z'?Math.max(zMin3(u),x):x; }
     if(r){ u.s=u.s||{}; if(t.type==='checkbox') u.s[r]=t.checked; else if(t.tagName==='SELECT') u.s[r]=t.value; else if(t.value===''&&LV_DEF[r]===undefined) delete u.s[r]; else{const lo=+t.min,hi=+t.max,x=+t.value; u.s[r]=Math.max(lo,Math.min(hi,isFinite(x)&&t.value!==''?x:LV_DEF[r]));} }
     changed();

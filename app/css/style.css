@@ -427,6 +427,9 @@ table.tb tr.sepr td{border-top:1px solid var(--line)}
 
 /* ===== 3D view ===== */
 #v3{display:none;background:#fbfaf6}
+#v3.dark3 .zlbl{color:#cbd2db;text-shadow:none}
+#v3.dark3 .dimlbl{background:rgba(29,34,41,.85);color:#e5e7eb}
+#v3.dark3 .legend3,#v3.dark3 .gizmo,#v3.dark3 .statusline span{background:rgba(29,34,41,.9);color:#e5e7eb;border-color:#3d4550}
 .vbar{position:absolute;left:12px;top:12px;right:12px;display:flex;flex-wrap:wrap;gap:6px;z-index:6;pointer-events:none}
 .vbar>*{pointer-events:auto}
 .vbar .tb{background:#fff;border:1px solid var(--line);border-radius:9px;height:32px;padding:0 10px;display:flex;align-items:center;gap:6px;font-size:12.5px;box-shadow:0 1px 3px rgba(30,25,10,.06)}
@@ -450,9 +453,10 @@ table.tb tr.sepr td{border-top:1px solid var(--line)}
 .legend3 i{width:22px;height:6px;border-radius:3px;display:inline-block}
 .gizmo{position:absolute;right:12px;bottom:40px;width:104px;height:104px;background:#fff;border:1px solid var(--line);border-radius:12px}
 .dimlbl{position:absolute;font:600 11.5px Inter,sans-serif;pointer-events:none;background:rgba(255,255,255,.82);padding:0 3px;border-radius:3px;transform:translate(-50%,-50%);white-space:nowrap}
-.utag{position:absolute;font:500 10px Inter,sans-serif;pointer-events:none;transform:translate(-50%,-50%);white-space:nowrap;text-shadow:0 0 2px #fff,0 0 2px #fff}
+.utag{position:absolute;font:600 10px Inter,sans-serif;pointer-events:none;transform:translate(-50%,-100%);white-space:nowrap;background:rgba(14,21,32,.86);color:#fff;padding:2px 6px;border-radius:5px}
 #center.live #v3 .legend3,#center.live #v3 .statusline,#center.live #v3 .gizmo{display:none}
 #btnView{display:none}
-@media (max-width:720px){ #viewSeg{display:none} #btnView{display:flex} .vbar .tbg button{padding:0 8px} .statusline{display:none} .gizmo{width:72px;height:72px} }
-#center.live #v3 .vbar{top:104px}
+@media (max-width:720px){ #viewSeg{display:none} #btnView{display:flex} .vbar .tbg button{padding:0 8px} .statusline span:not(.warn){display:none} .gizmo{width:72px;height:72px} }
+body.v3 #liveClock{top:auto;bottom:calc(var(--dock-h,0px) + 12px)}   /* in 3D the toolbar keeps the top; the clock sits at the bottom right */
 .zlbl{position:absolute;font:600 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#5b6573;pointer-events:none;transform:translate(-50%,-50%);white-space:nowrap;text-shadow:0 0 3px #fbfaf6,0 0 3px #fbfaf6}
+.statusline span.warn{border-color:#e8590c;color:#a63c06}

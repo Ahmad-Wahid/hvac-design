@@ -88,6 +88,14 @@ function ratingRows0(u){
   if(g==='dhw') return `<div class="small muted" style="margin-top:6px">Simulation rating</div><div class="fieldrow">Draw-off profile <select data-r="kind">${LV_OUTLETS.map(o=>`<option value="${o.kind}" ${o.kind===v('kind')?'selected':''}>${o.name} · ${o.flow} L/min at ${o.T} °C</option>`).join('')}</select></div>`;
   return '';
 }
+/* 3D placement: X/Y = unit corner, Z = height of its underside, W/D/H = its size (mm). Empty = from the schematic and the part's real size. */
+function place3D(u){
+  const e=eff(u),nf=(k,w)=>`<input type="number" data-f="${k}" step="50" value="${u[k]!=null&&u[k]!==''?u[k]:''}" placeholder="${e[k]}" style="width:${w}px">`;
+  return `<hr class="sp"><div><b>3D placement</b> <span class="small muted">mm · X/Y = unit corner, Z = height of its underside</span></div>
+    <div class="fieldrow">X ${nf('X',66)} Y ${nf('Y',66)} Z ${nf('Z',56)}</div>
+    <div class="fieldrow">Width ${nf('W',62)} Depth ${nf('D',62)} Height ${nf('H',62)}</div>
+    <div class="fieldrow">3D edge weight (px) <input type="number" data-f="outline" min="0.5" max="6" step="0.5" value="${u.outline||''}" placeholder="All" style="width:62px"></div>`;
+}
 function renderSelection(){
   const b=$('#selBody');
   if(SEL.kind==='unit'&&unit(SEL.id)){
@@ -96,6 +104,7 @@ function renderSelection(){
     b.innerHTML=`<div style="margin-bottom:8px"><b>${esc(u.id)}</b> · ${esc(d.name)} · rotation ${u.rot||0}°${u.mir?' · mirrored':''}</div>
     <div class="fieldrow">Name <input type="text" data-f="name" value="${esc(u.name)}" style="width:150px"></div>${ratingRows(u)}
     <div class="fieldrow"><button class="btn" data-act="rotL">↺ 90°</button><button class="btn" data-act="rotR">↻ 90°</button><button class="btn" data-act="mirror">Mirror</button><button class="btn" data-act="delete">Delete</button></div>
+    ${place3D(u)}
     <hr class="sp"><div><b>Ratings</b> <span class="small muted">leave empty for the default</span></div>
     ${specFields(u).map(([l,k,ph,un])=>`<div class="fieldrow" style="margin:7px 0">${l} <input type="number" data-s="${k}" value="${(u.s&&u.s[k]!==undefined)?u.s[k]:''}" placeholder="${ph}" style="width:62px"> ${un}</div>`).join('')}
     ${row&&row.res.length&&psyOf().on?`<div class="small" style="margin-top:6px"><b>Computed</b><br>${row.res.map(([l,v,un,dp])=>`${l} ${fmtRes(v,dp)} ${un}`).join('<br>')}</div>`:''}`;
@@ -113,6 +122,7 @@ function initSelection(){
     if(t.dataset.s&&u){ u.s=u.s||{}; if(t.value==='') delete u.s[t.dataset.s]; else u.s[t.dataset.s]=+t.value; changed(); return; }
     if(!u||(!f&&!r)) return;
     if(f==='name') u.name=t.value;
+    if(['X','Y','Z','W','D','H','outline'].includes(f)){ const x=+t.value; if(t.value===''||!isFinite(x)) delete u[f]; else u[f]=['W','D','H','outline'].includes(f)?Math.max(f==='outline'?.5:10,x):f==='Z'?Math.max(0,x):x; }
     if(r){ u.s=u.s||{}; if(t.type==='checkbox') u.s[r]=t.checked; else if(t.tagName==='SELECT') u.s[r]=t.value; else if(t.value===''&&LV_DEF[r]===undefined) delete u.s[r]; else{const lo=+t.min,hi=+t.max,x=+t.value; u.s[r]=Math.max(lo,Math.min(hi,isFinite(x)&&t.value!==''?x:LV_DEF[r]));} }
     changed();
   });

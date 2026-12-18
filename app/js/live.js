@@ -624,6 +624,7 @@ function liveRender(){
   (ref.cpipes||[]).forEach(c=>{const e=E(c.id),on=c.on(st.i); if(e) e.setAttribute('opacity',on?1:0); if(on&&!(c.pid in am)) am[c.pid]='f';});
   { const sg=JSON.stringify(am); if(sg!==LIVE.amSig){ LIVE.amSig=sg; LIVE.am=am; arrowsFollowFlow(); } }
   // cylinders
+  if(typeof live3D==='function') live3D(M,st);
   ref.tanks.forEach(ti=>{for(let k=0;k<N;k++){const sEl=E(`lvs${ti}_${k}`); if(sEl)sEl.setAttribute('stop-color',lvTcol(st.tk[ti][N-1-k]));}
     const so=lvStore(M,st,ti),f=E('lvSocF'+ti),pc=Math.min(100,so.pct),g=ref.soc.find(x=>x.ti===ti);
     if(f&&g){const h=g.rh*pc/100;f.setAttribute('y',g.ry+g.rh-h);f.setAttribute('height',Math.max(0,h-1));f.setAttribute('fill',lvSocCol(so.pct));}

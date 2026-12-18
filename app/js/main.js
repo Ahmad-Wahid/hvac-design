@@ -4,14 +4,22 @@ function renderStatus(){
   const st=$('#stProj'); if(st) st.textContent=S.name||'Untitled system';
   const c=$('#stCount'); if(c) c.textContent=`${S.units.length} unit${S.units.length===1?'':'s'} · ${S.pipes.length} pipe${S.pipes.length===1?'':'s'}`;
 }
-function renderAll(){ if(typeof liveSync==='function')liveSync(); renderStatus(); render2D(); renderSelection(); }
+function renderAll(){ if(typeof liveSync==='function')liveSync(); renderStatus(); render2D(); renderSelection(); if(CFG.view==='3d') build3D(); }
+/* the schematic and the 3D model are two views of the same drawing */
+function setView(v){
+  CFG.view=v; $('#v2').style.display=v==='2d'?'block':'none'; $('#v3').style.display=v==='3d'?'block':'none';
+  document.querySelectorAll('#viewSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  const bv=$('#btnView'); bv.classList.toggle('on',v==='3d'); bv.querySelector('span').textContent=v==='3d'?'2D':'3D';
+  if(v==='2d'){render2D();setTimeout(fitView2D,30);} else show3D();
+}
+const fitView=()=>{ if(CFG.view==='3d'){fit3D();if(T3){updateCam();draw3D();}} else fitView2D(); };
 function changed(){commit();renderAll();}
 /* side panels can be hidden to see the whole schematic */
 function setPanel(side,show){
   const el=$(side==='left'?'#left':'#right'),sp=$(side==='left'?'#splitL':'#splitR'),btn=$(side==='left'?'#btnParts':'#btnInspect');
   el.classList.toggle('off',!show); sp.style.display=show?'':'none'; btn.classList.toggle('on',show);
   if(show&&isCompact()){ const o=side==='left'?'right':'left'; if(panelShown(o)) setPanel(o,false); }   // phones/tablets: one drawer at a time
-  if(!isCompact()) setTimeout(fitView2D,30);   // drawers float over the canvas, so nothing to refit
+  if(!isCompact()) setTimeout(()=>{fitView2D();resize3D();},30);   // drawers float over the canvas, so nothing to refit
 }
 /* below 900 px the side panels are drawers over the canvas instead of columns beside it */
 const MQ=matchMedia('(max-width:900px)'); const isCompact=()=>MQ.matches;
@@ -44,7 +52,7 @@ function initSplit(id,target,side,min,max,def){
 }
 function init(){
   try{Object.assign(CFG,JSON.parse((localStorage.getItem('hvacdesign.cfg')||localStorage.getItem('loopwright.cfg'))||'{}'));}catch(e){}
-  applyCfg();
+  CFG.view='2d'; applyCfg();
   // previous work
   let prev=null; try{prev=JSON.parse(localStorage.getItem('hvacdesign.prev')||localStorage.getItem('hvacdesign.autosave')||localStorage.getItem('loopwright.prev')||localStorage.getItem('loopwright.autosave')||'null');}catch(e){}
   if(prev&&prev.n>0){try{localStorage.setItem('hvacdesign.prev',JSON.stringify(prev));}catch(e){}}
@@ -65,7 +73,9 @@ function init(){
   $('#btnOpen').onclick=fileOpen;$('#btnSave').onclick=fileSave;initFileIO();
   $('#btnTpl').onclick=e=>togglePop('tplPanel',e.currentTarget,fillTemplates);
   $('#btnSet').onclick=e=>togglePop('setPanel',e.currentTarget,fillOptions);
-  $('#btnFit').onclick=fitView2D;
+  $('#btnFit').onclick=fitView;
+  document.querySelectorAll('#viewSeg button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
+  $('#btnView').onclick=()=>setView(CFG.view==='3d'?'2d':'3d');
   $('#btnAir').onclick=openAirChart;$('#btnCalc').onclick=openCalc;$('#btnHelp').onclick=openHelp;
   document.addEventListener('pointerdown',e=>{if(!e.target.closest('.pop')&&!e.target.closest('#btnTpl,#btnSet'))closePops();});
   // parts drawer, project name
@@ -89,11 +99,17 @@ function onKey(e){
   if(mod&&e.key.toLowerCase()==='y'){e.preventDefault();redo();return;}
   const u=SEL.kind==='unit'?unit(SEL.id):null;
   if(e.key==='Delete'||e.key==='Backspace'){ if(u){removeUnit(u.id);clearSel();changed();e.preventDefault();} else if(SEL.kind==='pipe'){S.pipes=S.pipes.filter(p=>p.id!==SEL.id);clearSel();changed();e.preventDefault();} return; }
-  if(e.key==='+'||e.key==='='){$('#zIn').click();return;} if(e.key==='-'){$('#zOut').click();return;} if(e.key==='0'){fitView2D();return;}
+  if(e.key==='+'||e.key==='='){$('#zIn').click();return;} if(e.key==='-'){$('#zOut').click();return;} if(e.key==='0'){fitView();return;}
   if(!u) return;
   if(e.key==='r'||e.key==='R'){u.rot=((u.rot||0)+90)%360;changed();return;}
   if(e.key==='f'||e.key==='F'){u.mir=u.mir?0:1;changed();return;}
   const st=(e.shiftKey?50:10)*(e.altKey?.2:1)*(e.repeat?3:1); const mv={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];
+  if(CFG.view==='3d'){   // 3D: arrows move the unit on the floor (dimensioned placement), E/Q or PageUp/PageDown step its height
+    const ef=eff(u),dz=(e.key==='e'||e.key==='E'||e.key==='PageUp')?100:(e.key==='q'||e.key==='Q'||e.key==='PageDown')?-100:0;
+    if(dz){e.preventDefault();u.Z=Math.max(0,ef.Z+dz);changed();return;}
+    if(mv&&CFG.mode3d==='dimension'){e.preventDefault();u.X=ef.X+mv[0]*10;u.Y=ef.Y+mv[1]*10;build3D();clearTimeout(onKey._t);onKey._t=setTimeout(()=>changed(),250);}
+    return;
+  }
   if(mv){e.preventDefault();u.x+=mv[0];u.y+=mv[1];render2D();clearTimeout(onKey._t);onKey._t=setTimeout(()=>changed(),250);}
 }
 window.addEventListener('DOMContentLoaded',init);

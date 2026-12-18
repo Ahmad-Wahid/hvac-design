@@ -42,6 +42,7 @@ browser engine.
 
 ## The editor
 
+- 3D model (top-bar switch, or the 3D button on phones): every part at its real size in mm, pipes routed in 3D, clash check, size labels, iso/front/side/top cameras. Concept placement follows the schematic; Dimensioned uses the X/Y/Z set in Inspect or by dragging. The simulation colours the cylinder layers in 3D too. three.js loads from a CDN the first time the view opens.
 - Click two nozzles to connect; right-angle routing, crossing hops, undo/redo, autosave.
 - Save and open: the Save and Open buttons in the top bar (or <kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>O</kbd>, or drop a file on the page) write and read a `.json` drawing with readable names (`storage_capacity_kwh`, `standing_loss_kwh_per_24h`, `medium: "water"`). Files from before this format (short keys such as `kwh`) still open. On a phone they sit in the **Starter system** menu. Opening is one undo step, and anything the app does not know is skipped and counted. `examples/` has files to try.
 - Ratings in Inspect: rated capacity, COP, pump head and efficiency, fan air state, coil leaving air and water ΔT. Leave a field empty for its default.

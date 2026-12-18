@@ -29,6 +29,10 @@
     <button class="ibtn" id="btnRedo" title="Redo (Ctrl+Shift+Z)"><svg viewBox="0 0 24 24"><path d="m15 7 5 5-5 5 M20 12H10a6 6 0 0 0-6 6"/></svg></button>
   </div>
   <input id="projName" type="text" spellcheck="false" placeholder="Untitled system" title="Project name">
+  <nav class="tabsw" id="viewSeg" aria-label="View">
+    <button data-v="2d" class="on" title="Schematic view">Schematic</button>
+    <button data-v="3d" title="3D model with real sizes">3D model</button>
+  </nav>
   <span class="grow"></span>
   <button class="tbtn" id="btnTpl" title="Load a starter system"><span class="long">Starter system</span><span class="short">Starter</span> <small>▾</small></button>
   <button class="ibtn on" id="btnInspect" title="Show or hide the Inspect panel"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15"/></svg></button>
@@ -41,6 +45,7 @@
   <!-- ============ tool rail ============ -->
   <nav id="rail" aria-label="Tools">
     <button class="rbtn on" id="btnParts" title="Parts library"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/></svg><span>Parts</span></button>
+    <button class="rbtn" id="btnView" title="Switch between the schematic and the 3D model"><svg viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z M4 7.5 12 12l8-4.5 M12 12v9"/></svg><span>3D</span></button>
     <button class="rbtn" id="btnFit" title="Fit everything in view"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg><span>Fit</span></button>
     <span class="rsp"></span>
     <button class="rbtn" id="btnAir" title="Heat-pump output and COP against outdoor air temperature"><svg viewBox="0 0 24 24"><path d="M4 20V5 M4 20h16 M5 17c4 0 7-3 9-9"/><circle cx="14" cy="8" r="1.3"/><circle cx="8" cy="15" r="1.3"/></svg><span>Air chart</span></button>
@@ -72,6 +77,28 @@
         </svg>
         <svg id="axisGizmo" class="gz" width="78" height="76" style="position:absolute;right:10px;bottom:132px"><g stroke-width="2"><line x1="14" y1="14" x2="52" y2="14" stroke="#e5484d"/><polygon points="52,10 60,14 52,18" fill="#e5484d"/><line x1="14" y1="14" x2="14" y2="52" stroke="#12a150"/><polygon points="10,52 14,60 18,52" fill="#12a150"/></g><text x="62" y="30" fill="#e5484d" font-weight="700" font-size="13" font-family="Inter,sans-serif">X</text><text x="19" y="68" fill="#12a150" font-weight="700" font-size="13" font-family="Inter,sans-serif">Y</text></svg>
         <div class="zoombar"><button id="zOut" title="Zoom out (−)">−</button><button class="z" id="zFit" title="Click to fit (0)">100%</button><button id="zIn" title="Zoom in (+)">+</button></div>
+      </div>
+      <!-- 3D -->
+      <div class="view" id="v3">
+        <div class="vbar" id="bar3">
+          <div class="tbg"><button data-cam="iso">Iso</button><button data-cam="front">Front</button><button data-cam="side">Side</button><button data-cam="plan">Top</button><button data-cam="fit">Frame all</button><button data-cam="proj">Ortho / Persp</button></div>
+          <label class="tb">Placement <select id="sel3d" title="Concept places units from the schematic; Dimensioned uses each unit's own X/Y/Z in millimetres"><option value="concept">Concept</option><option value="dimension">Dimensioned</option></select></label>
+          <details class="tb more" id="show3"><summary>Show ▾</summary><div class="menu">
+          <div class="ew">Edge weight <input type="range" id="outW" min="0.5" max="6" step="0.5" value="2" style="width:80px"> <span id="outV">2.0 px</span></div>
+          <label class="chk"><input type="checkbox" id="c3arrows"> Flow arrows</label>
+          <label class="chk"><input type="checkbox" id="c3axes" checked> Axes</label>
+          <label class="chk"><input type="checkbox" id="c3dims" checked> Overall size</label>
+          <label class="chk"><input type="checkbox" id="c3udims"> Unit sizes</label>
+          <label class="chk"><input type="checkbox" id="c3runs"> Run lengths</label>
+          <label class="chk"><input type="checkbox" id="c3clash" checked> Clashes</label>
+          <label class="chk"><input type="checkbox" id="c3bld" checked> Building</label>
+          </div></details>
+        </div>
+        <div id="gl" style="position:absolute;inset:0"></div>
+        <div id="lbl3" style="position:absolute;inset:0;pointer-events:none;overflow:hidden"></div>
+        <div class="legend3" id="legend3"></div>
+        <canvas class="gizmo" id="gizmo3" width="208" height="208"></canvas>
+        <div class="statusline"><span id="st3"></span></div>
       </div>
       <div class="toast hidden" id="toast"></div>
     </section>
@@ -123,6 +150,7 @@
 <script src="js/templates.js"></script>
 <script src="js/core.js"></script>
 <script src="js/view2d.js"></script>
+<script src="js/view3d.js"></script>
 <script src="js/panels.js"></script>
 <script src="js/dialogs.js"></script>
 <script src="js/live.js"></script>

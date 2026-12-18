@@ -118,7 +118,7 @@ function initView2D(){
   const PTR=new Map(); let pinch=null,lp=null,lpx=0,lpy=0;          // active pointers (touch pinch), long-press timer
   const openUnitCtx=(id,x,y)=>{
     selectUnit(id); renderAll();
-    const items=[['Rotate 90° (R)',()=>{unit(id).rot=((unit(id).rot||0)+90)%360;changed();}],['Mirror (F)',()=>{unit(id).mir=unit(id).mir?0:1;changed();}],['Duplicate',()=>dupUnit(id)],['Delete',()=>{removeUnit(id);clearSel();changed();}]];
+    const items=[['Rotate 90° (R)',()=>turnUnit(unit(id),1)],['Mirror (F)',()=>turnUnit(unit(id),0,1)],['Duplicate',()=>dupUnit(id)],['Delete',()=>{removeUnit(id);clearSel();changed();}]];
     showCtx(x,y,items);
   };
   cv.addEventListener('contextmenu',e=>{e.preventDefault();

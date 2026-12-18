@@ -95,7 +95,8 @@ function siteLayout0(com){
   Object.values(out).forEach(o=>{o.X=Wh-o.X-o.ex;});   // laid out from the plant-room end, then turned so the plant room and the outdoor units face the default view
   /* turn each part (half a turn and/or mirrored, so it keeps its footprint) so that its nozzles face the parts they are piped to */
   const ctr=o=>{const sw=o.or&&o.or.r%2;return {x:o.X+(sw?o.D:o.W)/2,y:o.Y+(sw?o.W:o.D)/2,z:o.Z+o.H/2};};
-  [0,1].forEach(pass=>S.units.forEach(u=>{const o=out[u.id]; if(!o||o.tilt||!o.or) return;   // second pass: aim at the other part's nozzle, now that it is turned
+  S.units.forEach(u=>{const o=out[u.id]; if(o&&!o.tilt&&o.or&&u.or3){const c=ctr(o),or={r:o.wall?o.or.r:u.or3.r%4,m:u.or3.m?1:0},sw=or.r%2; Object.assign(o,{or,X:c.x-(sw?o.D:o.W)/2,Y:c.y-(sw?o.W:o.D)/2});}});   // turned by hand (R / F in 3D): kept
+  [0,1].forEach(pass=>S.units.forEach(u=>{const o=out[u.id]; if(!o||o.tilt||!o.or||u.or3) return;   // second pass: aim at the other part's nozzle, now that it is turned
     const ps=S.pipes.filter(p=>p.a.u===u.id||p.b.u===u.id); if(!ps.length) return;
     let best=o.or,bs=1e18; const c0=ctr(o),sq=Math.max(o.W,o.D)<=Math.min(o.W,o.D)*1.25;   // a near-square part may take a quarter turn too, about its centre
     const at=or=>{const sw=or.r%2;return {...o,or,X:c0.x-(sw?o.D:o.W)/2,Y:c0.y-(sw?o.W:o.D)/2};};
@@ -394,7 +395,7 @@ function unitMesh(u,clash,off){
   if(b.tilt){ inner=panel3(u,W,b.L*M3); inner.rotation.x=b.tilt; }   // lying on the roof slope
   else { const r=model3(u,e.W*M3,e.D*M3,e.H*M3); inner=r.grp; main=r.main;   // built in the part's own frame, then turned and mirrored like its nozzles
     const or=e.or||{r:(((u.rot||0)/90)%4+4)%4,m:0}; if(or.m) inner.scale.x=-1; inner.rotation.z=or.r*Math.PI/2; }
-  grp.add(inner); inner.traverse(o=>{if(o.isMesh){o.userData.uid=u.id;T3.pick.push(o);}});
+  grp.add(inner); inner.traverse(o=>{if(o.isMesh){o.userData.uid=u.id;T3.pick.push(o);} if(o.userData.spin){const v=o.userData.spin; T3.spins.push({m:o,uid:u.id,ax:new THREE.Vector3(v[0],v[1],v[2]),q0:o.quaternion.clone(),a:0});}});   // fans, wheels and rotors
   if(['tank','tankc','otank','ice'].includes(g)&&!b.tilt){   // a state-of-charge gauge on the front of the store; the simulation fills it
     const c=document.createElement('canvas'); c.width=128; c.height=512; const tex=new THREE.CanvasTexture(c); drawGauge3(c,null); tex.anisotropy=4;
     const r=['tank','tankc'].includes(g)||(g==='otank'&&main)?Math.min(e.W,e.D)/2*.97*M3:e.D/2*M3, gh=Math.min(e.H*M3*.5,.9), gw=gh/4;
@@ -427,7 +428,7 @@ function cylSeg(a,b,r,color){const A=new THREE.Vector3(a.x*M3,a.y*M3,a.z*M3),B=n
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),B.clone().sub(A).normalize());return m;}
 function build3D(){
   if(!T3) return; const t=T3; if(t.g){ t.scene.remove(t.g); t.g.traverse(o=>{ if(o.geometry) o.geometry.dispose(); const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];
-    ms.forEach(m=>{ if(m.userData&&m.userData.shared) return; if(m.map&&!m.map.shared3) m.map.dispose(); m.dispose(); }); }); } t.labels.forEach(l=>l.el.remove());t.labels=[];t.pick=[];t.liveTex={};
+    ms.forEach(m=>{ if(m.userData&&m.userData.shared) return; if(m.map&&!m.map.shared3) m.map.dispose(); m.dispose(); }); }); } t.labels.forEach(l=>l.el.remove());t.labels=[];t.pick=[];t.spins=[];t.liveTex={};
   const g=new THREE.Group(); t.g=g; t.scene.add(g);
   _wb3=worldBounds(); _site3=siteLayout(); _routes3=routeAll3D(); try{ build3Dbody(t,g); } finally{ _wb3=null; _site3=null; _routes3=null; }
   if(typeof LIVE!=='undefined'&&LIVE.on&&typeof liveRender==='function') liveRender();   // repaint the tank layers on the new meshes
@@ -500,8 +501,25 @@ function placeDots(F,ofs){
     let i=1; while(i<F.cum.length-1&&F.cum[i]<s) i++; const a=F.V[i-1],b=F.V[i],t=(s-F.cum[i-1])/Math.max(1e-6,F.cum[i]-F.cum[i-1]);
     m.position.copy(a).lerp(b,Math.min(1,Math.max(0,t))); });
 }
+/* which parts run right now: a heat source while it is on (not defrosting); any other part while a pipe, duct or wire on it carries flow */
+function running3(){
+  const on=new Set(); if(typeof LIVE==='undefined'||!LIVE.on||!LIVE.am) return on; const M=LIVE.model,st=T3.lst;
+  const hpIds=new Set(((M&&M.hps)||[]).map(h=>h.id));
+  S.pipes.forEach(p=>{ if(!LIVE.am[p.id]) return; [p.a.u,p.b.u].forEach(id=>{ if(!hpIds.has(id)) on.add(id); }); });
+  ((M&&M.hps)||[]).forEach((h,k)=>{ const x=st&&st.hp&&st.hp[k]; if(x&&x.on&&!x.def) on.add(h.id); });
+  return on;
+}
+/* fans and wheels turn while their part runs: speeding up and slowing down over about a second */
+function spin3(now){
+  if(!T3||!T3.spins||!T3.spins.length) return false; const dt=Math.min(.1,(now-(T3._sp||now))/1000); T3._sp=now;
+  const on=running3(),play=typeof LIVE!=='undefined'&&LIVE.on&&LIVE.playing&&!CFG.calmMotion; let moving=false;
+  T3.spins.forEach(S0=>{ const tgt=play&&on.has(S0.uid)?1:0; S0.v=(S0.v||0)+(tgt-(S0.v||0))*Math.min(1,dt*2.5); if(S0.v<.005){S0.v=0; return;}
+    S0.a=(S0.a+S0.v*dt*2*Math.PI*1.6)%(2*Math.PI); S0.m.quaternion.copy(S0.q0).multiply(new THREE.Quaternion().setFromAxisAngle(S0.ax,S0.a)); moving=true; });
+  return moving;
+}
 function animFlow(now){
-  if(!T3||!T3.flows||!T3.flows.length||CFG.view!=='3d') return false;
+  const sp=spin3(now);
+  if(!T3||!T3.flows||!T3.flows.length||CFG.view!=='3d') return sp;
   const ofs=CFG.calmMotion?0:now/1000*.3; T3.flows.forEach(F=>placeDots(F,ofs)); return true;   // 0.3 m/s on screen
 }
 function draw3D(){
@@ -522,17 +540,23 @@ async function show3D(){
 }
 /* simulation: paint each cylinder's layers (top hot, bottom cold) on its 3D body */
 function live3D(M,st){
+  if(T3) T3.lst=st;
   if(!T3||CFG.view!=='3d'||!T3.liveTex) return; let any=false;
   (M.tanks||[]).forEach((tk,ti)=>{const G=T3.liveTex[tk.id]; if(!G||!st.tk||!st.tk[ti]) return;
     const pct=lvStore(M,st,ti).pct; if(G.last!=null&&Math.abs(G.last-pct)<.2) return; G.last=pct; drawGauge3(G.c,pct); G.tex.needsUpdate=true; any=true;});
+  /* a cold store on a chilled-water loop: full at 6 °C, empty at 12 °C (where the loop can no longer hold its coils), from the loop temperature */
+  const cx=typeof LIVE!=='undefined'&&LIVE.cx; ((M.cool&&M.cool.loops)||[]).forEach((L,li)=>{ const o=cx&&cx.loops&&cx.loops[li]; if(!o||!o.Tl) return; const Tl=o.Tl[st.i]; if(!(Tl>-50)) return;
+    L.stores.forEach(id=>{ const G=T3.liveTex[id]; if(!G) return; const pct=Math.max(0,Math.min(100,(12-Tl)/6*100)); if(G.last!=null&&Math.abs(G.last-pct)<.2) return;
+      G.last=pct; drawGauge3(G.c,pct,'Cold SoC',Tl); G.tex.needsUpdate=true; any=true; }); });
   if(any) T3.needs=true;
 }
 /* the gauge face: SoC heading, the percentage, a bar filled from the bottom (red under 20 %, amber under 45 %, else green); null = no simulation yet */
-function drawGauge3(c,pct){ const x=c.getContext('2d'),W=c.width,H=c.height; x.clearRect(0,0,W,H);
+function drawGauge3(c,pct,head,Tl){ const x=c.getContext('2d'),W=c.width,H=c.height; x.clearRect(0,0,W,H);
   x.fillStyle='#0f172a'; x.beginPath(); x.roundRect?x.roundRect(0,0,W,H,18):x.rect(0,0,W,H); x.fill();
-  x.fillStyle='#94a3b8'; x.font='bold 26px Inter,Arial,sans-serif'; x.textAlign='center'; x.fillText('SoC',W/2,36);
+  x.fillStyle='#94a3b8'; x.font='bold 26px Inter,Arial,sans-serif'; x.textAlign='center'; x.font=head?'bold 20px Inter,Arial,sans-serif':x.font; x.fillText(head||'SoC',W/2,36);
   x.fillStyle='#fff'; x.font='bold 34px Inter,Arial,sans-serif'; x.fillText(pct==null?'—':Math.round(pct)+'%',W/2,80);
-  const t=104,b=H-18,bw=56,bx=(W-bw)/2; x.fillStyle='#334155'; x.fillRect(bx,t,bw,b-t);
+  const t=104,b=Tl!=null?H-56:H-18,bw=56,bx=(W-bw)/2; x.fillStyle='#334155'; x.fillRect(bx,t,bw,b-t);
   if(pct!=null){ const f=Math.max(0,Math.min(1,pct/100)); x.fillStyle=typeof lvSocCol==='function'?lvSocCol(pct):'#1a9a4a'; x.fillRect(bx,b-(b-t)*f,bw,(b-t)*f); }
-  x.strokeStyle='#64748b'; x.lineWidth=2; [.25,.5,.75].forEach(q=>{const y=b-(b-t)*q; x.beginPath(); x.moveTo(bx-10,y); x.lineTo(bx,y); x.moveTo(bx+bw,y); x.lineTo(bx+bw+10,y); x.stroke();}); x.strokeRect(bx,t,bw,b-t); }
+  x.strokeStyle='#64748b'; x.lineWidth=2; [.25,.5,.75].forEach(q=>{const y=b-(b-t)*q; x.beginPath(); x.moveTo(bx-10,y); x.lineTo(bx,y); x.moveTo(bx+bw,y); x.lineTo(bx+bw+10,y); x.stroke();}); x.strokeRect(bx,t,bw,b-t);
+  if(Tl!=null){ x.fillStyle='#7dd3fc'; x.font='bold 24px Inter,Arial,sans-serif'; x.fillText(Tl.toFixed(1)+' °C',W/2,H-20); } }
 function capture3D(){if(!T3)return null;draw3D();const c=document.createElement('canvas');c.width=T3.renderer.domElement.width;c.height=T3.renderer.domElement.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(T3.renderer.domElement,0,0);return c;}

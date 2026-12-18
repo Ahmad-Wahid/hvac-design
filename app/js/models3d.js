@@ -65,7 +65,9 @@ function model3(u,W,D,H){
     const m=add(new THREE.Mesh(ge,M(k)));m.position.set(x,y,z);if(dir&&dir.endsWith('x'))m.scale.x=s;else m.scale.z=s;return m;};
   const Tor=(R,r,k,ax,x,y,z)=>{const ge=new THREE.TorusGeometry(R,r,8,36);if(ax==='x')ge.rotateY(PI/2);else if(ax==='y')ge.rotateX(PI/2);const m=add(new THREE.Mesh(ge,M(k)));m.position.set(x,y,z);return m;};
   const P=(w,h,k,face,x,y,z)=>{const ge=new THREE.PlaneGeometry(mx(w,.001),mx(h,.001)); if(face==='-z')ge.rotateX(PI); else if(face!=='+z'){ge.rotateX(PI/2);ge.rotateZ({'-y':0,'+x':PI/2,'+y':PI,'-x':-PI/2}[face]);}
-    const m=new THREE.Mesh(ge,M(k));m.position.set(x,y,z);m.receiveShadow=true;G.add(m);return m;};
+    const m=new THREE.Mesh(ge,M(k));m.position.set(x,y,z);m.receiveShadow=true;G.add(m);
+    if(k==='fan'||k==='wheel') m.userData.spin={x:0,y:0,z:1,'-z':[0,0,-1],'+z':[0,0,1],'-y':[0,-1,0],'+y':[0,1,0],'+x':[1,0,0],'-x':[-1,0,0]}[face]||[0,0,1];   // turns about its face while the part runs
+    return m;};
   const fy=y0-.003;   // just proud of the front
 
   /* ---- building blocks ---- */
@@ -149,14 +151,15 @@ function model3(u,W,D,H){
   else if(g==='comp') { Bz(W,D,.03,'dark',0,0,z0); const r=mn(W,D)*.4,h=H*.62; C(r,h,'black','z',0,0,z0+.03+h/2,28); Dome(r,'black',0,0,z0+.03+h,.6,'+z');
     C(.02,W*.4,'copper','x',x0+W*.2,0,z0+H*.4,10); C(.015,W*.4,'copper','x',x1-W*.2,0,z0+H*.7,10); Bz(r*.8,r*.5,r*.5,'dkgrey',0,-r*.8,z0+H*.4); }
   else if(g==='turb') { if(has(/wind/)) { const r=mn(W,D)*.08; C(r,H*.82,'white','z',0,0,z0+H*.41,16,r*.7); Bz(W*.3,D*.6,H*.06,'white',0,.05,zt-H*.14);
-      const hy=y0+D*.15,hz=zt-H*.11,bl=mx(mn(W,D)*.48,H*.22); Sph(mn(W,D)*.07,'white',0,hy,hz); for(let i=0;i<3;i++){const b=B(.06,.01,bl,'white',0,hy,hz);b.geometry.translate(0,0,bl/2);b.position.set(0,hy,hz);b.rotation.y=i*2.094;} }
+      const hy=y0+D*.15,hz=zt-H*.11,bl=mx(mn(W,D)*.48,H*.22); Sph(mn(W,D)*.07,'white',0,hy,hz); const rot=new THREE.Group(); rot.position.set(0,hy,hz); rot.userData.spin=[0,1,0]; G.add(rot);   // the rotor turns about the nacelle axis
+      for(let i=0;i<3;i++){const b=B(.06,.01,bl,'white',0,hy,hz);b.geometry.translate(0,0,bl/2);rot.add(b);b.position.set(0,0,0);b.rotation.y=i*2.094;} }
     else { cab('grey',{doors:1,screen:1,louvre:1}); C(mn(W,D)*.15,.3,'steel','z',x1-W*.25,D*.15,zt+.15,18); } }
   else if(g==='gen') { Bz(W,D,.07,'dark',0,0,z0); Bz(W,D*.96,H-.07,'grey',0,0,z0+.07); const n=mx(2,Math.round(W/.6));
     for(let i=1;i<n;i++) B(.008,.004,H*.8,'dark',x0+W*i/n,fy,z0+H*.5); for(let i=0;i<n;i++) B(.016,.02,.12,'dkgrey',x0+W*(i+1)/n-.05,fy-.008,z0+H*.5);
     P(D*.8,H*.6,'louvre','-x',x0-.003,0,z0+H*.5); P(D*.8,H*.6,'louvre','+x',x1+.003,0,z0+H*.5);
     C(mn(.06,D*.08),.3,'steel','z',x1-W*.2,D*.2,zt+.15,18); C(mn(.08,D*.1),.04,'dkgrey','z',x1-W*.2,D*.2,zt+.31,18); }
   else if(g==='fan') { const r=mn(D,H)*.42; C(r,W*.84,'galv','x',0,0,0,32); [x0+.015,x1-.015].forEach(x=>C(r*1.12,.03,'galv','x',x,0,0,32));
-    [-W*.2,W*.2].forEach(x=>Tor(r*1.005,.008,'galv','x',x,0,0)); Bz(r*.7,r*.6,r*.5,'dkgrey',0,0,r*.9); Bz(W*.6,D*.7,mx(.01,zt-r-z0-(zt-r*1.1)),'dark',0,0,z0); }
+    [-W*.2,W*.2].forEach(x=>Tor(r*1.005,.008,'galv','x',x,0,0)); P(r*1.9,r*1.9,'fan','-x',x0-.004,0,0); P(r*1.9,r*1.9,'fan','+x',x1+.004,0,0); Bz(r*.7,r*.6,r*.5,'dkgrey',0,0,r*.9); Bz(W*.6,D*.7,mx(.01,zt-r-z0-(zt-r*1.1)),'dark',0,0,z0); }
   else if(g==='wheel') { Bz(W,D,H,'galv',0,0,z0); P(mn(D,H)*.8+0*W,mn(D,H)*.8,'wheel','-y',0,fy-.002,0); Bz(W*.3,.1,.1,'dkgrey',x1-W*.25,y0-.05,z0+H*.08); }
   else if(g==='coil') { ductSec(); P(W*.72,H*.8,'fins','-y',0,fy-.002,0); [x1-W*.1,x1-W*.2].forEach((x,i)=>C(.022,H*.9,'copper','z',x,y0-.03,0,12)); }
   else if(g==='heater') { ductSec(); Bz(W*.4,.08,H*.4,'grey',0,y0-.04,-H*.1); B(W*.3,.004,.03,'yellow',0,y0-.082,H*.05); }

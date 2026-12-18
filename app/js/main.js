@@ -85,6 +85,15 @@ function init(){
   $('#projName').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur();e.stopPropagation();});
   document.addEventListener('keydown',onKey);
 }
+/* turn a part by quarter turns (dq: 1 = +90°, 3 = -90°) and/or mirror it. In 3D on site the part is turned there by hand and then keeps
+   that way (u.or3), instead of the automatic turn towards its pipes; on the schematic and in Concept it turns the drawing. */
+function turnUnit(u,dq,mir){
+  if(CFG.view==='3d'&&CFG.mode3d!=='concept'&&typeof eff==='function'){ const ef=eff(u);
+    if(!ef.or||ef.tilt){toast('This part lies on its mounting and cannot be turned.');return;}
+    if(dq&&ef.wall){toast('Wall-mounted parts stay against their wall: mirror them instead.');return;}
+    u.or3={r:(ef.or.r+(dq||0))%4,m:mir?(ef.or.m?0:1):ef.or.m}; changed(); return; }
+  if(dq) u.rot=((u.rot||0)+90*dq)%360; if(mir) u.mir=u.mir?0:1; changed();
+}
 function onKey(e){
   const tag=(e.target.tagName||'').toLowerCase(); const typing=['input','textarea','select'].includes(tag)&&e.target.type!=='checkbox'&&e.target.type!=='radio'&&e.target.type!=='range';
   const mod=e.ctrlKey||e.metaKey;
@@ -101,8 +110,8 @@ function onKey(e){
   if(e.key==='Delete'||e.key==='Backspace'){ if(u){removeUnit(u.id);clearSel();changed();e.preventDefault();} else if(SEL.kind==='pipe'){S.pipes=S.pipes.filter(p=>p.id!==SEL.id);clearSel();changed();e.preventDefault();} return; }
   if(e.key==='+'||e.key==='='){$('#zIn').click();return;} if(e.key==='-'){$('#zOut').click();return;} if(e.key==='0'){fitView();return;}
   if(!u) return;
-  if(e.key==='r'||e.key==='R'){u.rot=((u.rot||0)+90)%360;changed();return;}
-  if(e.key==='f'||e.key==='F'){u.mir=u.mir?0:1;changed();return;}
+  if(e.key==='r'||e.key==='R'){turnUnit(u,1);return;}
+  if(e.key==='f'||e.key==='F'){turnUnit(u,0,1);return;}
   const st=(e.shiftKey?50:10)*(e.altKey?.2:1)*(e.repeat?3:1); const mv={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];
   if(CFG.view==='3d'){   // 3D: arrows move the unit on the floor (site placement), E/Q or PageUp/PageDown step its height
     const ef=eff(u),dz=(e.key==='e'||e.key==='E'||e.key==='PageUp')?100:(e.key==='q'||e.key==='Q'||e.key==='PageDown')?-100:0;

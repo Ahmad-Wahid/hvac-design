@@ -135,8 +135,8 @@ function initSelection(){
     if(a==='delete'){ if(u)removeUnit(u.id); else if(SEL.kind==='pipe')S.pipes=S.pipes.filter(p=>p.id!==SEL.id); clearSel(); changed(); }
     else if(a==='reverse'){const p=pipeById(SEL.id);[p.a,p.b]=[p.b,p.a];changed();}
     else if(!u) return;
-    else if(a==='rotL'){u.rot=((u.rot||0)+270)%360;changed();}
-    else if(a==='rotR'){u.rot=((u.rot||0)+90)%360;changed();}
-    else if(a==='mirror'){u.mir=u.mir?0:1;changed();}
+    else if(a==='rotL'){turnUnit(u,3);}
+    else if(a==='rotR'){turnUnit(u,1);}
+    else if(a==='mirror'){turnUnit(u,0,1);}
   });
 }

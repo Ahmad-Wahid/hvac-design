@@ -139,3 +139,13 @@ The plan lives in the [issues](https://github.com/Ahmad-Wahid/hvac-design/issues
 - [Simulation](https://github.com/Ahmad-Wahid/hvac-design/labels/simulation): longer periods, real weather, custom demand, manufacturer data.
 - [Results](https://github.com/Ahmad-Wahid/hvac-design/labels/results) and [demo](https://github.com/Ahmad-Wahid/hvac-design/labels/demo): save and open files, exports, cost and CO2, run comparison, tutorial.
 - New here? Start with a [good first issue](https://github.com/Ahmad-Wahid/hvac-design/labels/good%20first%20issue).
+
+## Releases
+
+Download the app as a zip from the [Releases page](https://github.com/Ahmad-Wahid/hvac-design/releases). To cut a new one, merge to `main`, then:
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+The Release workflow zips `app/` and publishes it with auto-generated notes.

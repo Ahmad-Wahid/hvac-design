@@ -14,6 +14,11 @@ addStarter({name:'Solar-assisted heat pump',desc:'Hybrid PV-thermal panel warmin
  u:[['pvt','Hybrid PV-thermal panel',0,0.4],['pc','Circulator pump',1,0.4,'Collector pump'],['hp','Water-loop heat pump',2,0.4],['tank','Hot-water cylinder',3,0.4],['ph','Circulator pump',4,0.4,'Emitter pump'],['rp','Hydronic radiant panel',5,0.4]],
  p:[['pvt','pc','y'],['pc','hp','y'],['hp','tank','w'],['tank','ph','w'],['ph','rp','w']]});
 
+/* Starter: the heat-pump hot-water loop with a flat-plate collector on its cylinder. The collector pump runs when the collector is hotter than the cylinder's bottom, and the heat enters the lower layer. */
+addStarter({name:'Solar hot water with heat pump',climate:'summer',desc:'Flat-plate collector and its pump charge the lower part of the cylinder; an air-to-water heat pump tops it up. The summary shows the solar heat and about how many heat-pump running hours it saved. Delete the collector and run again to compare',
+ u:[['hp','Air-to-water heat pump',0,-0.7,null,{s:{cap:3.5}}],['pump','Circulator pump',1,-0.7,'Charge pump'],['col','Flat-plate solar collector',0,0.9,null,{s:{cap:3}}],['sp','Circulator pump',1,0.9,'Collector pump'],['tank','Hot-water cylinder',2.3,0.1,null,{s:{kwh:16.4,loss:1.6,chg:0,dis:0}}],['t1','Hot-water tap',3.4,-0.4,'Kitchen tap',{s:{kind:'basin'}}],['t2','Hot-water tap',3.4,0.7,'Shower',{s:{kind:'shower'}}]],
+ p:[['hp','pump'],['pump','tank.top_in'],['col','sp','y'],['sp','tank.bot_in','y'],['tank','t1'],['tank','t2']]});
+
 /* How the live demo runs these parts: role, kind and default ratings */
 simParts({
   'Flat-plate solar collector':{r:'sol',L:0.8,d:{cap:2.5}},

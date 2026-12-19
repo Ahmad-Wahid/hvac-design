@@ -76,7 +76,7 @@ function init(){
   $('#btnFit').onclick=fitView;
   document.querySelectorAll('#viewSeg button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
   $('#btnView').onclick=()=>setView(CFG.view==='3d'?'2d':'3d');
-  $('#btnAir').onclick=openAirChart;$('#btnCalc').onclick=openCalc;$('#btnHelp').onclick=openHelp;
+  $('#btnAir').onclick=openAirChart;$('#btnPsy').onclick=openPsyChart;$('#btnCalc').onclick=openCalc;$('#btnHelp').onclick=openHelp;
   document.addEventListener('pointerdown',e=>{if(!e.target.closest('.pop')&&!e.target.closest('#btnTpl,#btnSet'))closePops();});
   // parts drawer, project name
   $('#btnParts').onclick=()=>setPanel('left',!panelShown('left'));

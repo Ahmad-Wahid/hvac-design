@@ -4,6 +4,9 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 
 ## Unreleased
 
+- Several days: choose 1 day, 7 days, 30 days or a year in Simulate. Weather changes day by day; the summary adds period totals and a daily table, with a chart that zooms and scrolls (#12). Browser engine only.
+- Psychrometric chart of the running air system, humidity charts, and a heat recovery ventilator with a starter (#11).
+- Chilled-water buffer tank, supply and return temperature chart, chiller electricity and COP chart, and a starter (#10).
 - Split and VRF cooling: outdoor and indoor units with an EER that falls as the air warms, a room load, and charts and summary for cooling, electricity and COP (#9).
 - Solar hot-water starter: collector heat in the summary, with the heat-pump running time it saved (#7).
 - Ground-source hot-water starter to compare with the air-source loop in the same climate (#6).

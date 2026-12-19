@@ -83,6 +83,50 @@ function openAirChart(){
   draw(); m.onclick=e=>{if(e.target===m)m.style.display='none';};
 }
 
+/* ---------- psychrometric chart: the air states of the running system ---------- */
+/* Temperature across, moisture content up. The saturation line and lines of equal relative humidity are drawn from Psy; the points are the states
+   in the first air system of the running simulation at the chosen time (outdoor, after recovery, supply, extract and exhaust), joined along the air's path. */
+let PSYT=null;
+function openPsyChart(){
+  const m=$('#psyPanel'); m.style.display='flex'; const box=m.querySelector('.modal');
+  if(PSYT==null) PSYT=liveOn()&&LIVE.tr?Math.floor(LIVE.t):840;
+  const draw=()=>{
+    const W=700,H=420,ml=46,mr=16,mt=14,mb=40,pw=W-ml-mr,ph=H-mt-mb,x0=-15,x1=45,wMax=30,X=t=>ml+(t-x0)/(x1-x0)*pw,Y=w=>mt+ph*(1-w/wMax),P=psyOf().P;
+    let g='';
+    for(let t=x0;t<=x1;t+=5) g+=`<line x1="${X(t)}" y1="${mt}" x2="${X(t)}" y2="${mt+ph}" stroke="#eee8da"/><text x="${X(t)}" y="${mt+ph+15}" font-size="10.5" text-anchor="middle" fill="#6b7385">${t}</text>`;
+    for(let w=0;w<=wMax;w+=5) g+=`<line x1="${ml}" y1="${Y(w)}" x2="${ml+pw}" y2="${Y(w)}" stroke="#eee8da"/><text x="${ml-6}" y="${Y(w)+3.5}" font-size="10.5" text-anchor="end" fill="#6b7385">${w}</text>`;
+    const curve=rh=>{let d='',pen='M'; for(let t=x0;t<=x1;t+=1){const w=Psy.W(t,rh,P); if(w>wMax){pen='M';continue;} d+=`${pen}${X(t).toFixed(1)},${Y(w).toFixed(1)} `; pen='L';} return d;};
+    [10,20,30,40,50,60,70,80,90].forEach(rh=>{ g+=`<path d="${curve(rh)}" fill="none" stroke="#c9d6e6" stroke-width="1"/>`; const t=Math.min(x1-1,[10,20,30].includes(rh)?40:rh<60?36:32),w=Psy.W(t,rh,P); if(w<wMax) g+=`<text x="${X(t)}" y="${Y(w)-3}" font-size="9" fill="#8b9bb0">${rh} %</text>`; });
+    g+=`<path d="${curve(100)}" fill="none" stroke="#2b6fd6" stroke-width="2"/><text x="${X(-12)}" y="${Y(Psy.W(-12,100,P))-8}" font-size="10" fill="#2b6fd6">saturation 100 %</text>`;
+    g+=`<text x="${ml+pw/2}" y="${H-6}" font-size="11.5" text-anchor="middle" fill="#1d2430">Dry-bulb temperature, °C</text><text transform="translate(12 ${mt+ph/2}) rotate(-90)" font-size="11.5" text-anchor="middle" fill="#1d2430">Moisture content, g/kg dry air</text>`;
+    const cx=liveOn()&&LIVE.cx&&LIVE.cx.comps[0]?LIVE.cx:null,o=cx&&cx.comps[0]; let note='',rows='';
+    if(!o){ note='Start the simulation (Simulate) with an air system drawn, for example the Heat recovery ventilator starter, to plot its air states here.'; }
+    else{
+      const i=Math.min(1439,Math.max(0,PSYT)),tr=LIVE.tr;
+      g+=`<path d="${Array.from({length:1440},(_,k)=>k).filter(k=>k%10===0).map((k,j)=>(j?'L':'M')+X(tr[k].tout).toFixed(1)+','+Y(o.Wo[k]).toFixed(1)).join(' ')}" fill="none" stroke="#b8c2d0" stroke-width="3" stroke-linecap="round" opacity=".7"/>`;
+      const O={n:'Outdoor',T:tr[i].tout,W:o.Wo[i],c:'#8ea0b8'},R={n:'After recovery',T:o.Tr[i],W:o.Wr[i],c:'#f0932b'},S={n:'Supply',T:o.Ts[i],W:o.Ws[i],c:'#1a9a4a'},E={n:'Extract (room)',T:LV_ZONE_T,W:Psy.W(LV_ZONE_T,LV_ZONE_RH,P),c:'#2b6fd6'},Xh={n:'Exhaust',T:o.Tx[i],W:o.Wx[i],c:'#7d52d8'};
+      const on=!!o.on[i],path=on?(o.hasRec?[O,R,S,E]:[O,S,E]):[O];
+      for(let k=1;k<path.length;k++) g+=`<line x1="${X(path[k-1].T)}" y1="${Y(path[k-1].W)}" x2="${X(path[k].T)}" y2="${Y(path[k].W)}" stroke="#555" stroke-width="1.6" marker-end="url(#psyA)"/>`;
+      if(on&&o.hasRec) g+=`<line x1="${X(E.T)}" y1="${Y(E.W)}" x2="${X(Xh.T)}" y2="${Y(Xh.W)}" stroke="#7d52d8" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+      const pts=on?(o.hasRec?[O,R,S,E,Xh]:[O,S,E]):[O];
+      pts.forEach((q,k)=>{ const same=k>0&&Math.abs(pts[k-1].T-q.T)<.3&&Math.abs(pts[k-1].W-q.W)<.1;      // two states that coincide (no coil or heater after the recovery unit) share one label
+        g+=`<circle cx="${X(q.T)}" cy="${Y(q.W)}" r="5.5" fill="${q.c}" stroke="#fff" stroke-width="1.5"/>`; if(!same) g+=`<text x="${X(q.T)+8}" y="${Y(q.W)-6}" font-size="10.5" font-weight="600" fill="#1d2430">${q.n}${pts[k+1]&&Math.abs(pts[k+1].T-q.T)<.3&&Math.abs(pts[k+1].W-q.W)<.1?' = '+pts[k+1].n.toLowerCase():''}</text>`; });
+      g=`<defs><marker id="psyA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs>`+g;
+      rows=pts.map(q=>`<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${q.c}"></i> ${q.n}</td><td>${lvf(q.T,1)} °C</td><td>${lvf(Psy.RH(q.T,q.W),0)} %</td><td>${lvf(q.W,1)} g/kg</td><td>${lvf(Psy.h(q.T,q.W),1)} kJ/kg</td></tr>`).join('');
+      note=on?'':'The air system is stopped at this time (it runs 06:00–22:00); only the outdoor state is shown.';
+    }
+    box.innerHTML=`<button class="x" id="psyX">×</button><h3>Psychrometric chart</h3>
+     <p class="small muted" style="margin:-6px 0 10px">Air states of the running system. The grey trail is the outdoor air over the day; the points are the states at the chosen time.</p>
+     ${o?`<div class="row" style="display:flex;gap:10px;align-items:center;margin-bottom:6px"><label class="lvl">Time <input type="range" id="psyT" min="0" max="1439" step="10" value="${PSYT}" style="width:320px"> <b id="psyTL">${lvClock(PSYT)}</b></label></div>`:''}
+     <svg viewBox="0 0 ${W} ${H}" width="100%" style="background:#fff;border:1px solid var(--line);border-radius:10px">${g}</svg>
+     ${rows?`<table class="tb" style="margin-top:8px"><tr><th>State</th><th>Temperature</th><th>Relative humidity</th><th>Moisture</th><th>Enthalpy</th></tr>${rows}</table>`:''}
+     ${note?`<p class="small muted" style="margin-top:8px">${note}</p>`:''}`;
+    box.querySelector('#psyX').onclick=()=>m.style.display='none';
+    const sl=box.querySelector('#psyT'); if(sl) sl.oninput=e=>{PSYT=+e.target.value;draw();box.querySelector('#psyT').focus();};
+  };
+  draw(); m.onclick=e=>{if(e.target===m)m.style.display='none';};
+}
+
 /* ---------- guide / about ---------- */
 function openAbout(){const m=$('#aboutPanel');m.style.display='flex';m.querySelector('.modal').innerHTML=`<button class="x" id="abX">×</button><h3>About HVAC Design</h3>
  <p class="small">HVAC Design is a source-available editor and day simulator for HVAC and building energy systems. Draw sources, storage, converters, distribution and loads as a schematic, wire them, and run the whole system through a day in the <b>Simulate</b>.</p>

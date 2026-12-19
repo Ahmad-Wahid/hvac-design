@@ -173,7 +173,7 @@ function liveModel(){
 
 /* ---------------- physics ---------------- */
 const LV_COP_REF=0.42*(35+5+273.15)/((35+5)-(7-6));   // the model's COP at 7 °C outdoor air and 35 °C water: what a rated COP is set against
-function lvOutdoor(h,C){return C.m+C.a*Math.cos(2*Math.PI*(h-15)/24)+0.8*Math.sin(h*1.3+1);}
+function lvOutdoor(h,C){return (LIVE.dayOff||0)+C.m+C.a*Math.cos(2*Math.PI*(h-15)/24)+0.8*Math.sin(h*1.3+1);}
 /* heat-pump output (kW) and COP at outdoor temperature Tout and tank-water temperature Tw */
 function lvHpPerf(Tout,Tw,capRated,copRated){
   const Tc=Tw+5,Te=Tout-6;
@@ -674,6 +674,7 @@ function liveDock(){
       <button class="lvb" id="lvShower" title="Open a shower for 8 minutes at the current time">🚿 Shower</button><button class="lvb" id="lvTap" title="Open a kitchen tap for 5 minutes at the current time">🚰 Tap</button><button class="lvb" id="lvClear" title="Remove the extra draw-offs you added">Clear</button><button class="lvb x" id="lvClose" title="Close the simulation">✕</button></div>
     <div class="ld-r2"><b>Scenario</b>
       <label class="lvl">Climate <select id="lvClim">${Object.keys(LV_CLIMATES).map(k=>`<option value="${k}">${LV_CLIMATES[k].n}</option>`).join('')}</select></label>
+      <label class="lvl" title="Run several days: the weather changes from day to day. Results go in a summary with a daily table">Period <select id="lvPer">${LV_PERIODS.map(([n,t])=>`<option value="${n}">${t}</option>`).join('')}</select></label><span id="lvPerBar" class="small muted"></span>
       <label class="lvl">Set <input type="number" id="lvSp" min="45" max="65" step="1"> °C</label>
       <label class="lvl">Use <input type="range" id="lvDem" min=".5" max="2" step=".25" style="width:70px" title="Hot-water demand multiplier"> <output id="lvDemV"></output></label>
       <span id="lvChSel" style="display:none"></span>
@@ -698,7 +699,7 @@ function liveDock(){
   gr.addEventListener('pointerup',gend); gr.addEventListener('pointercancel',gend);
   gr.addEventListener('dblclick',()=>{document.documentElement.style.removeProperty('--dock-h'); setTimeout(()=>{fitView2D(); if(LIVE.tr){liveBuildCharts();liveChartFrame();}},40);});
   const bind=(id,key,conv)=>{$(id).addEventListener('change',e=>{LIVE.params[key]=conv(e.target.value);liveRecompute();});};
-  bind('#lvClim','climate',v=>v); bind('#lvSp','sp',v=>Math.max(45,Math.min(65,+v||55)));
+  bind('#lvClim','climate',v=>{LIVE.dayOff=0;return v;}); bind('#lvSp','sp',v=>Math.max(45,Math.min(65,+v||55)));
   $('#lvDem').addEventListener('input',e=>{LIVE.params.dem=+e.target.value;$('#lvDemV').textContent='×'+(+e.target.value).toFixed(2).replace(/0$/,'');});
   $('#lvDem').addEventListener('change',()=>liveRecompute());
   const cv=$('#lvChart'); let drag=false,sx=0; const seek=e=>{const r=cv.getBoundingClientRect(),W=r.width,ml=44,mr=8;LIVE.t=Math.max(0,Math.min(1439.99,(e.clientX-r.left-ml)/(W-ml-mr)*1440));hideSum();liveRender();};
@@ -901,7 +902,7 @@ function lvPvSummary(){
    ${p.unserved>0.005?`<p class="lw">⚠ ${lvf(p.unserved,1)} kWh of use was not supplied: wire a grid connection to the network or raise its import capacity.</p>`:''}${p.curtailed>0.005?`<p class="lw">⚠ ${lvf(p.curtailed,1)} kWh of PV was lost: wire a grid connection, raise its export limit, or add a battery or a load.</p>`:''}`;
 }
 function liveShowSummary(){
-  const s=LIVE.sum,e=liveSumEl(); if(LIVE.summaryShown) return;
+  const s=LIVE.sum,e=liveSumEl(); if(LIVE.summaryShown) return; e.classList.remove('wide');
   if(!s&&LIVE.powerOnly&&(LIVE.pv||LIVE.cx)){ LIVE.summaryShown=true; e.innerHTML=`<h3>Day complete · 24 h summary</h3>`+lvPvSummary().replace(/^<h3[^>]*>.*?<\/h3>/,'')+lvXSummary()+`<div class="sb"><button class="lvb pri" id="lsRe">↻ Run again</button><button class="lvb" id="lsX">Close</button></div>`; e.style.display='block'; $('#lsRe').onclick=()=>{hideSum();liveStart();}; $('#lsX').onclick=hideSum; return; }
   if(!s) return; LIVE.summaryShown=true;
   e.innerHTML=`<h3>Day complete · 24 h summary</h3><div class="sg">
@@ -931,7 +932,7 @@ function liveStart(){
   const M=liveModel();
   if(!M.ok){toast('The simulation needs a complete system — '+M.why);return;}
   if(isCompact()){ setPanel('left',false); setPanel('right',false); }
-  LIVE.on=true; LIVE.model=M; LIVE.sig=M.sig; liveDock(); $('#center').classList.add('live'); document.body.classList.add('live-on'); $('#btnLive').classList.add('on');
+  LIVE.on=true; LIVE.model=M; LIVE.sig=M.sig; liveDock(); LIVE.dayOff=0; LIVE.perDays=null; LIVE.period=1; lvPeriodInit(); {const pe=$('#lvPer'); if(pe) pe.value='1';} $('#center').classList.add('live'); document.body.classList.add('live-on'); $('#btnLive').classList.add('on');
   const P=LIVE.params; $('#lvClim').value=P.climate;$('#lvSp').value=P.sp;$('#lvDem').value=P.dem;$('#lvDemV').textContent='×'+(+P.dem).toFixed(2).replace(/0$/,''); $('#lvSpd').value=LIVE.spd;
   LIVE.t=0;LIVE.extra=[];LIVE.pv=null;LIVE.cx=null;hideSum();      // results of an earlier drawing must not label this one
   if(innerHeight<520) liveFold(true);

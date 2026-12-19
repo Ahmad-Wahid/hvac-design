@@ -186,7 +186,7 @@ LV_CHARTS.push(
      c.axis(Y,mx,[0,mx/2,mx]); c.line(ld,Y,'#8ea0b8',1.4); c.line(q,Y,'#2b6fd6',1.8); c.leg([['load','#8ea0b8'],['chillers','#2b6fd6']],104);}},
   {id:'cLoop',group:'storage',title:'Chilled water  °C',label:'Chilled-water supply and return temperature',show:()=>!!(LIVE.cx&&LIVE.cx.loops.some(o=>!o.split)),
    draw:c=>{const L=LIVE.cx.loops.filter(o=>!o.split),Y=v=>c.p.y0+c.p.h*(1-Math.min(20,Math.max(0,v))/20); c.axis(Y,20,[0,7,12,20]);
-     L.forEach((o,j)=>{c.line(Array.from(o.Tl),Y,lvCol(j),lvW(j)); c.line(Array.from(o.Tr),Y,lvCol(j),1.2,'4 3');}); c.leg([['supply','#e07c10'],['return (dashed)','#e07c10'],['set 7 °C','#9aa7ba']],104);}},
+     L.forEach((o,j)=>{c.line(Array.from(o.Tl),Y,lvCol(j),lvW(j)); c.line(Array.from(o.Tr),Y,lvCol(j),1.2,[4,3]);}); c.leg([['supply','#e07c10'],['return (dashed)','#e07c10'],['set 7 °C','#9aa7ba']],104);}},
   {id:'cChEl',group:'sources',title:'Chiller electricity  kW',label:'Chiller electricity and COP',show:()=>!!(LIVE.cx&&LIVE.cx.loops.some(o=>!o.split)),
    draw:c=>{const L=LIVE.cx.loops.filter(o=>!o.split),el=Array.from({length:1440},(_,i)=>L.reduce((a,o)=>a+o.ch.reduce((b,x)=>b+x.p[i],0),0)),q=Array.from({length:1440},(_,i)=>L.reduce((a,o)=>a+o.Q[i],0)),
      cop=el.map((e,i)=>e>0?q[i]/e:0),mx=Math.max(1,...el)*1.15,cm=Math.max(6,...cop)*1.1,Y=v=>c.p.y0+c.p.h*(1-v/mx),Yc=v=>c.p.y0+c.p.h*(1-v/cm);

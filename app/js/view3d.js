@@ -358,10 +358,26 @@ function drawHouse(g){
     shell(new THREE.BoxGeometry(h.W*M3,h.D*M3,.25),0x9aa3ae,.28,V(h.W/2,h.D/2,h.H+125));
     [[h.W/2,wl/2,h.W,wl],[h.W/2,h.D-wl/2,h.W,wl]].forEach(([x,y,w,d])=>shell(new THREE.BoxGeometry(w*M3,d*M3,1),0xc9ced5,.3,V(x,y,h.H+250+500)));
     [[wl/2,h.D/2],[h.W-wl/2,h.D/2]].forEach(([x,y])=>shell(new THREE.BoxGeometry(wl*M3,(h.D-2*wl)*M3,1),0xc9ced5,.3,V(x,y,h.H+250+500)));
-    const lw=h.W-h.Wp-3*wl; [-2,h.D+2].forEach(y=>{for(let x=wl+600;x+1800<lw;x+=2400){const m=new THREE.Mesh(new THREE.PlaneGeometry(1.8,1.6),glass(0x5b8fc7,.35));m.rotation.x=Math.PI/2;m.position.copy(V(x+900,y,h.H/2+200));g.add(m);}});
+    /* facade: framed windows on three sides, a glazed entrance door under a canopy, louvres on the plant room, a plinth and a paved apron */
+    const lw=h.W-h.Wp-3*wl,xc=(wl+lw)/2,fr=0x3a4a5e,box=(w,d,ht)=>new THREE.BoxGeometry(w*M3,d*M3,ht*M3);
+    const win=(x,y,z,w,d,ht,c)=>{const geo=box(w,d,ht),m=new THREE.Mesh(geo,glass(c||0x5b8fc7,.38)),e=outline(geo,fr,1.4);m.position.copy(V(x,y,z));e.position.copy(V(x,y,z));g.add(m);g.add(e);};
+    [-2,h.D+2].forEach(y=>{for(let x=wl+600;x+1800<lw;x+=2400){ if(y<0&&Math.abs(x+900-xc)<1900) continue; win(x+900,y,h.H/2+200,1800,40,1600); }});
+    for(let y=wl+1200;y+1800<h.D-wl;y+=2400) win(-2,y+900,h.H/2+200,40,1800,1600);   // the west end wall
+    win(xc,-2,1200,1800,50,2400,0x2f6f9f);   // entrance door
+    shell(box(3200,1600,150),0x9aa3ae,.5,V(xc,-800,2800));   // canopy on two posts
+    [-1500,1500].forEach(dx=>shell(box(100,100,2800),0x9aa3ae,.5,V(xc+dx,-1450,1400)));
+    shell(box(2600,1800,150),0xcfc9bb,.6,V(xc,-900,-75));   // landing at the door
+    const lwid=Math.min(2400,Math.max(600,h.Wp-1200)),px=h.W-wl-h.Wp/2;   // plant-room louvres: a grille with slats
+    shell(box(lwid,60,1500),0xb8c0cc,.3,V(px,-3,2100),fr);
+    for(let i=0;i<7;i++){const m=new THREE.Mesh(box(lwid-100,90,40),glass(0x6b7686,.7));m.position.copy(V(px,-30,1450+i*200));g.add(m);}
+    shell(box(h.W+120,h.D+120,300),0x8d96a3,.25,V(h.W/2,h.D/2,150));   // plinth
+    const ob=S.units.filter(u=>locOf(u)==='outdoor').map(box3),px0=-1500,py0=-3500,px1=Math.max(h.W+1500,...ob.map(q=>q.x1+800)),py1=Math.max(h.D+1500,...ob.map(q=>q.y1+800));
+    shell(box(px1-px0,py1-py0,60),0xdfe3d6,.4,V((px0+px1)/2,(py0+py1)/2,-60),0xb9bfae);   // paved apron
     addLabel('Plant room',V(h.W-wl-h.Wp/2,wl+400,h.H+1400),'zlbl'); addLabel('Offices',V((h.W-h.Wp)/2,wl+400,h.H+1400),'zlbl'); addLabel('South ↓',V(h.W/2,-900,0),'zlbl');
     if(S.units.some(u=>locOf(u)==='roof')) addLabel('Roof plant',V(h.W-1500,h.D-400,h.H+1400),'zlbl');
     if(S.units.some(u=>locOf(u)==='outdoor'&&!['grid','gasgrid','ev'].includes(defOf(u).glyph))) addLabel('Outdoors',V(h.W+1400,h.D+500,0),'zlbl');
+    if(h.buried){ const bs=S.units.filter(u=>locOf(u)==='buried').map(box3),x0=Math.min(...bs.map(q=>q.x0))-600,x1=Math.max(...bs.map(q=>q.x1))+600,y0=Math.min(...bs.map(q=>q.y0))-600,y1=Math.max(...bs.map(q=>q.y1))+600,z0=Math.min(...bs.map(q=>q.z0))-300;
+      shell(new THREE.BoxGeometry((x1-x0)*M3,(y1-y0)*M3,-z0*M3),0x9b7b55,.12,V((x0+x1)/2,(y0+y1)/2,z0/2),0xa08a6a); addLabel('Underground',V((x0+x1)/2,y0,-200),'zlbl'); }
     return true; }
   return true;
 }

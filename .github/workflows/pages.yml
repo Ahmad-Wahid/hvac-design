@@ -1,7 +1,12 @@
 name: Publish app to GitHub Pages
 
 on:
-  workflow_dispatch:   # manual only: run it from the Actions tab when you want to publish
+  workflow_dispatch:   # manual only: run it from the Actions tab (use workflow from: main) when you want to publish
+    inputs:
+      ref:
+        description: "What to publish: a release tag (v0.1.0) or a branch name"
+        default: main
+        required: true
 
 permissions:
   contents: read
@@ -20,6 +25,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - name: Version the script and style addresses
         # Pages caches files for 10 minutes. A new ?v=<commit> on each address makes browsers fetch the new files after a deploy.

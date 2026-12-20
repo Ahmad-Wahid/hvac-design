@@ -95,6 +95,8 @@ function liveModel(){
   /* space-heating loads (radiators, panels, hot-water coils): each draws from the store it is piped to; pumps between them run while it draws */
   const ems=pick('emit').filter(u=>!cold.has(u.id)).map(u=>{const sm=simOf(defOf(u));const e={u,id:u.id,kind:sm.k||'rad',cap:Math.max(.1,+lvRating(u,'cap')||1),...route(u)};
     if(e.tank>=0){const A=flood(u.id),B=flood(tkU[e.tank].id); e.pumpIds=pmU.filter(m=>A.has(m.id)&&B.has(m.id)).map(m=>m.id);} else e.pumpIds=[]; return e;});   // lead / lag order on a shared cylinder
+  /* a cylinder serves hot-water taps or space heating, never both: tap water is held hot (50 °C and up) while radiators want a low flow temperature. An emitter piped to a tap cylinder gets no heat; it needs its own buffer tank, or a heating circuit piped to the source. */
+  const warns=[]; ems.forEach(e=>{ if(e.tank>=0&&taps.some(t=>t.tank===e.tank)){ warns.push((e.u.name||'A radiator')+' shares a cylinder with a hot-water tap — give heating its own buffer tank'); e.shared=true; e.tank=-1; e.pumpIds=[]; } });
   /* heating circuits (radiators, underfloor): piped to heat sources directly or through pumps and heat buses; they take heat from every source they reach, after that source's cylinder */
   const routesTo=(u,goal)=>{const prev={[u.id]:null},q=[u.id],out=[];
     while(q.length){const id=q.shift();
@@ -167,7 +169,7 @@ function liveModel(){
     /* a pump head turns the pump's power into hydraulic power: flow from its sources' rated output at a 5 K difference, divided by the pump efficiency */
     const pw=head>0?9.81*head*(ks.reduce((a,k)=>a+hps[k].cap,0)+es.reduce((a,j)=>a+ems[j].cap,0)+cs.reduce((a,j)=>a+circs[j].srcs.reduce((b,s)=>b+hps[s.k].cap,0),0))/(4186*5)/Math.min(1,Math.max(.1,(+lvRating(u,'eff')||60)/100)):Math.max(0,+lvRating(u,'pw')||0);
     return {id:u.id,pw,sb:Math.max(0,+lvRating(u,'sbp')||0)/1000,ks,es,cs};});
-  return {hps,gas,tanks,pumps:pmU,pumpInfo,taps,ems,circs,cool,nets,power,hbus:S.units.some(u=>role(u)==='hbus'),ext:S.units.some(u=>defOf(u).nosim&&!!SIM[defOf(u).name]&&SIM[defOf(u).name].r!=='hcirc'),      // a family part the Python engine does not run (heating circuits it does)
+  return {warns,hps,gas,tanks,pumps:pmU,pumpInfo,taps,ems,circs,cool,nets,power,hbus:S.units.some(u=>role(u)==='hbus'),ext:S.units.some(u=>defOf(u).nosim&&!!SIM[defOf(u).name]&&SIM[defOf(u).name].r!=='hcirc'),      // a family part the Python engine does not run (heating circuits it does)
     ok:!why,why,sig};
 }
 
@@ -766,7 +768,7 @@ function liveClockCard(st){
   $('#lcIcon').textContent=h>=6&&h<8?'🌅':h>=17.5&&h<20?'🌇':day?'☀️':'🌙'; $('#lcTime').textContent=lvClock(LIVE.t);
   $('#lcSub').innerHTML=`Outdoor <b style="color:${lvTcol(Math.max(8,st.tout+8))}">${lvf(st.tout)} °C</b> · ${LIVE.playing?'running':'paused'}`;
   $('#lcMark').style.left=(LIVE.t/1440*100)+'%';
-  const lw=lvLuke(st),def=st.hp.some(h=>h.def); $('#lcWarn').textContent=lw?'⚠ Lukewarm water — tank depleted':def?'❄ Defrost cycle':''; $('#lcWarn').style.display=(lw||def)?'block':'none';
+  const lw=lvLuke(st),def=st.hp.some(h=>h.def),wn=(LIVE.model.warns||[])[0]; $('#lcWarn').textContent=wn?'⚠ '+wn:lw?'⚠ Lukewarm water — tank depleted':def?'❄ Defrost cycle':''; $('#lcWarn').style.display=(lw||def||wn)?'block':'none';
   $('#lvPlay').textContent=LIVE.playing?'⏸ Pause':(LIVE.t>=1439?'↻ Replay':'▶ Play');
   const lb=$('#btnLive'); if(lb){lb.classList.toggle('run',!!LIVE.playing); lb.title=LIVE.playing?'The simulation is running. Click to close it':'The simulation is paused. Press Play in the dock to run it, or click here to close it';}
 }

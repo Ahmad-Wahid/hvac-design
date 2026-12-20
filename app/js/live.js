@@ -377,7 +377,7 @@ function liveKpis(st){
   lvSet('kQ',lvf(st.q),`rated ${lvf(M.hps.reduce((a,h)=>a+h.cap,0),1)} kW at 7 °C air`);
   lvSet('kP',lvf(st.p,2),[st.pw>0?`pumps ${lvf(st.pw*1000,0)} W`:'',st.sb>0?`standby ${lvf(st.sb*1000,0)} W`:''].filter(Boolean).join(' · '));
   lvSet('kCop',sumQ>0?lvf(heating.reduce((a,h)=>a+h.cop*h.q,0)/sumQ):'–',sumQ>0?'Carnot-based':'');
-  const mid=Math.floor(N/2),sub=M.tanks.length>1?`avg of ${M.tanks.length} cylinders`:'';
+  const sub=M.tanks.length>1?`avg of ${M.tanks.length} cylinders`:'';
   lvSet('kTop',lvf(st.store[N-1]),sub,lvTcol(st.store[N-1])); {const tot=M.tanks.reduce((a,_,ti)=>{const x=lvStore(M,st,ti);return {kwh:a.kwh+x.kwh,cap:a.cap+x.cap};},{kwh:0,cap:0}),pc=tot.kwh/tot.cap*100;
     lvSet('kMid',lvf(pc,0)+' %',`${lvf(tot.kwh,1)} / ${lvf(tot.cap,1)} kWh`,lvSocCol(pc));} lvSet('kBot',lvf(st.store[0]),'',lvTcol(st.store[0]));
   const td=st.tp.reduce((a,x)=>a+x.fl*x.td,0)/(flow||1);

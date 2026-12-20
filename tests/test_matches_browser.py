@@ -59,6 +59,13 @@ class MatchesBrowser(unittest.TestCase):
                         self.assertTrue(close(t["flow"], f) and close(t["temp"], T), f"{name} tap @{s['minute']}")
 
 
+class CasesFixture(unittest.TestCase):
+    def test_cases_json_is_in_sync(self):
+        """tests/cases.json feeds the JavaScript tests; keep it generated from tests/cases.py."""
+        with open(os.path.join(HERE, "cases.json")) as f:
+            self.assertEqual(json.load(f), CASES, "tests/cases.json is stale: run python3 -m tests.cases")
+
+
 class Basics(unittest.TestCase):
     def test_incomplete_drawings_are_reported(self):
         self.assertFalse(build_model({"units": [], "pipes": []}).ok)

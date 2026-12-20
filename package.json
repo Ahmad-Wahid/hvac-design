@@ -1,0 +1,16 @@
+{
+  "name": "hvac-design",
+  "private": true,
+  "description": "Developer tools for the HVAC Design app. The app itself still needs no build step: these are optional.",
+  "scripts": {
+    "test": "node --test tests/js/",
+    "lint": "eslint .",
+    "format:check": "prettier --check .",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0"
+  }
+}

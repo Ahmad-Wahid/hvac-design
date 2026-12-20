@@ -1,0 +1,1476 @@
+{
+  "starter": {
+    "drawing": {
+      "name": "Heat-pump hot-water loop",
+      "units": [
+        {
+          "id": "hp",
+          "type": "air-to-water-heat-pump",
+          "name": "Air-to-water heat pump",
+          "s": {
+            "cap": 3.5
+          }
+        },
+        {
+          "id": "pump",
+          "type": "circulator-pump",
+          "name": "Charge pump",
+          "s": {}
+        },
+        {
+          "id": "tank",
+          "type": "hot-water-cylinder",
+          "name": "Hot-water cylinder",
+          "s": {
+            "kwh": 16.4,
+            "loss": 1.6,
+            "chg": 0,
+            "dis": 0
+          }
+        },
+        {
+          "id": "t1",
+          "type": "hot-water-tap",
+          "name": "Kitchen tap",
+          "s": {
+            "kind": "basin"
+          }
+        },
+        {
+          "id": "t2",
+          "type": "hot-water-tap",
+          "name": "Shower",
+          "s": {
+            "kind": "shower"
+          }
+        }
+      ],
+      "pipes": [
+        {
+          "id": "p1",
+          "a": {
+            "u": "hp"
+          },
+          "b": {
+            "u": "pump"
+          }
+        },
+        {
+          "id": "p2",
+          "a": {
+            "u": "pump"
+          },
+          "b": {
+            "u": "tank"
+          }
+        },
+        {
+          "id": "p3",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t1"
+          }
+        },
+        {
+          "id": "p4",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t2"
+          }
+        }
+      ]
+    },
+    "params": {}
+  },
+  "cold_sp50_dem15": {
+    "drawing": {
+      "name": "Heat-pump hot-water loop",
+      "units": [
+        {
+          "id": "hp",
+          "type": "air-to-water-heat-pump",
+          "name": "Air-to-water heat pump",
+          "s": {
+            "cap": 3.5
+          }
+        },
+        {
+          "id": "pump",
+          "type": "circulator-pump",
+          "name": "Charge pump",
+          "s": {}
+        },
+        {
+          "id": "tank",
+          "type": "hot-water-cylinder",
+          "name": "Hot-water cylinder",
+          "s": {
+            "kwh": 16.4,
+            "loss": 1.6,
+            "chg": 0,
+            "dis": 0
+          }
+        },
+        {
+          "id": "t1",
+          "type": "hot-water-tap",
+          "name": "Kitchen tap",
+          "s": {
+            "kind": "basin"
+          }
+        },
+        {
+          "id": "t2",
+          "type": "hot-water-tap",
+          "name": "Shower",
+          "s": {
+            "kind": "shower"
+          }
+        }
+      ],
+      "pipes": [
+        {
+          "id": "p1",
+          "a": {
+            "u": "hp"
+          },
+          "b": {
+            "u": "pump"
+          }
+        },
+        {
+          "id": "p2",
+          "a": {
+            "u": "pump"
+          },
+          "b": {
+            "u": "tank"
+          }
+        },
+        {
+          "id": "p3",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t1"
+          }
+        },
+        {
+          "id": "p4",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t2"
+          }
+        }
+      ]
+    },
+    "params": {
+      "climate": "cold",
+      "sp": 50,
+      "dem": 1.5
+    }
+  },
+  "summer": {
+    "drawing": {
+      "name": "Heat-pump hot-water loop",
+      "units": [
+        {
+          "id": "hp",
+          "type": "air-to-water-heat-pump",
+          "name": "Air-to-water heat pump",
+          "s": {
+            "cap": 3.5
+          }
+        },
+        {
+          "id": "pump",
+          "type": "circulator-pump",
+          "name": "Charge pump",
+          "s": {}
+        },
+        {
+          "id": "tank",
+          "type": "hot-water-cylinder",
+          "name": "Hot-water cylinder",
+          "s": {
+            "kwh": 16.4,
+            "loss": 1.6,
+            "chg": 0,
+            "dis": 0
+          }
+        },
+        {
+          "id": "t1",
+          "type": "hot-water-tap",
+          "name": "Kitchen tap",
+          "s": {
+            "kind": "basin"
+          }
+        },
+        {
+          "id": "t2",
+          "type": "hot-water-tap",
+          "name": "Shower",
+          "s": {
+            "kind": "shower"
+          }
+        }
+      ],
+      "pipes": [
+        {
+          "id": "p1",
+          "a": {
+            "u": "hp"
+          },
+          "b": {
+            "u": "pump"
+          }
+        },
+        {
+          "id": "p2",
+          "a": {
+            "u": "pump"
+          },
+          "b": {
+            "u": "tank"
+          }
+        },
+        {
+          "id": "p3",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t1"
+          }
+        },
+        {
+          "id": "p4",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t2"
+          }
+        }
+      ]
+    },
+    "params": {
+      "climate": "summer"
+    }
+  },
+  "loss4": {
+    "drawing": {
+      "name": "Heat-pump hot-water loop",
+      "units": [
+        {
+          "id": "hp",
+          "type": "air-to-water-heat-pump",
+          "name": "Air-to-water heat pump",
+          "s": {
+            "cap": 3.5
+          }
+        },
+        {
+          "id": "pump",
+          "type": "circulator-pump",
+          "name": "Charge pump",
+          "s": {}
+        },
+        {
+          "id": "tank",
+          "type": "hot-water-cylinder",
+          "name": "Hot-water cylinder",
+          "s": {
+            "kwh": 16.4,
+            "loss": 4,
+            "chg": 0,
+            "dis": 0
+          }
+        },
+        {
+          "id": "t1",
+          "type": "hot-water-tap",
+          "name": "Kitchen tap",
+          "s": {
+            "kind": "basin"
+          }
+        },
+        {
+          "id": "t2",
+          "type": "hot-water-tap",
+          "name": "Shower",
+          "s": {
+            "kind": "shower"
+          }
+        }
+      ],
+      "pipes": [
+        {
+          "id": "p1",
+          "a": {
+            "u": "hp"
+          },
+          "b": {
+            "u": "pump"
+          }
+        },
+        {
+          "id": "p2",
+          "a": {
+            "u": "pump"
+          },
+          "b": {
+            "u": "tank"
+          }
+        },
+        {
+          "id": "p3",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t1"
+          }
+        },
+        {
+          "id": "p4",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t2"
+          }
+        }
+      ]
+    },
+    "params": {}
+  },
+  "chg1_5": {
+    "drawing": {
+      "name": "Heat-pump hot-water loop",
+      "units": [
+        {
+          "id": "hp",
+          "type": "air-to-water-heat-pump",
+          "name": "Air-to-water heat pump",
+          "s": {
+            "cap": 3.5
+          }
+        },
+        {
+          "id": "pump",
+          "type": "circulator-pump",
+          "name": "Charge pump",
+          "s": {}
+        },
+        {
+          "id": "tank",
+          "type": "hot-water-cylinder",
+          "name": "Hot-water cylinder",
+          "s": {
+            "kwh": 16.4,
+            "loss": 1.6,
+            "chg": 1.5,
+            "dis": 0
+          }
+        },
+        {
+          "id": "t1",
+          "type": "hot-water-tap",
+          "name": "Kitchen tap",
+          "s": {
+            "kind": "basin"
+          }
+        },
+        {
+          "id": "t2",
+          "type": "hot-water-tap",
+          "name": "Shower",
+          "s": {
+            "kind": "shower"
+          }
+        }
+      ],
+      "pipes": [
+        {
+          "id": "p1",
+          "a": {
+            "u": "hp"
+          },
+          "b": {
+            "u": "pump"
+          }
+        },
+        {
+          "id": "p2",
+          "a": {
+            "u": "pump"
+          },
+          "b": {
+            "u": "tank"
+          }
+        },
+        {
+          "id": "p3",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t1"
+          }
+        },
+        {
+          "id": "p4",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t2"
+          }
+        }
+      ]
+    },
+    "params": {}
+  },
+  "dis4": {
+    "drawing": {
+      "name": "Heat-pump hot-water loop",
+      "units": [
+        {
+          "id": "hp",
+          "type": "air-to-water-heat-pump",
+          "name": "Air-to-water heat pump",
+          "s": {
+            "cap": 3.5
+          }
+        },
+        {
+          "id": "pump",
+          "type": "circulator-pump",
+          "name": "Charge pump",
+          "s": {}
+        },
+        {
+          "id": "tank",
+          "type": "hot-water-cylinder",
+          "name": "Hot-water cylinder",
+          "s": {
+            "kwh": 16.4,
+            "loss": 1.6,
+            "chg": 0,
+            "dis": 4
+          }
+        },
+        {
+          "id": "t1",
+          "type": "hot-water-tap",
+          "name": "Kitchen tap",
+          "s": {
+            "kind": "basin"
+          }
+        },
+        {
+          "id": "t2",
+          "type": "hot-water-tap",
+          "name": "Shower",
+          "s": {
+            "kind": "shower"
+          }
+        }
+      ],
+      "pipes": [
+        {
+          "id": "p1",
+          "a": {
+            "u": "hp"
+          },
+          "b": {
+            "u": "pump"
+          }
+        },
+        {
+          "id": "p2",
+          "a": {
+            "u": "pump"
+          },
+          "b": {
+            "u": "tank"
+          }
+        },
+        {
+          "id": "p3",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t1"
+          }
+        },
+        {
+          "id": "p4",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t2"
+          }
+        }
+      ]
+    },
+    "params": {}
+  },
+  "cap30_hys3_sensor10": {
+    "drawing": {
+      "name": "Heat-pump hot-water loop",
+      "units": [
+        {
+          "id": "hp",
+          "type": "air-to-water-heat-pump",
+          "name": "Air-to-water heat pump",
+          "s": {
+            "cap": 3.5
+          }
+        },
+        {
+          "id": "pump",
+          "type": "circulator-pump",
+          "name": "Charge pump",
+          "s": {}
+        },
+        {
+          "id": "tank",
+          "type": "hot-water-cylinder",
+          "name": "Hot-water cylinder",
+          "s": {
+            "kwh": 30,
+            "loss": 1.6,
+            "chg": 0,
+            "dis": 0,
+            "hys": 3,
+            "sensor": 10
+          }
+        },
+        {
+          "id": "t1",
+          "type": "hot-water-tap",
+          "name": "Kitchen tap",
+          "s": {
+            "kind": "basin"
+          }
+        },
+        {
+          "id": "t2",
+          "type": "hot-water-tap",
+          "name": "Shower",
+          "s": {
+            "kind": "shower"
+          }
+        }
+      ],
+      "pipes": [
+        {
+          "id": "p1",
+          "a": {
+            "u": "hp"
+          },
+          "b": {
+            "u": "pump"
+          }
+        },
+        {
+          "id": "p2",
+          "a": {
+            "u": "pump"
+          },
+          "b": {
+            "u": "tank"
+          }
+        },
+        {
+          "id": "p3",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t1"
+          }
+        },
+        {
+          "id": "p4",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t2"
+          }
+        }
+      ]
+    },
+    "params": {}
+  },
+  "standby": {
+    "drawing": {
+      "name": "Heat-pump hot-water loop",
+      "units": [
+        {
+          "id": "hp",
+          "type": "air-to-water-heat-pump",
+          "name": "Air-to-water heat pump",
+          "s": {
+            "cap": 3.5,
+            "sb": 50
+          }
+        },
+        {
+          "id": "pump",
+          "type": "circulator-pump",
+          "name": "Charge pump",
+          "s": {
+            "sbp": 5
+          }
+        },
+        {
+          "id": "tank",
+          "type": "hot-water-cylinder",
+          "name": "Hot-water cylinder",
+          "s": {
+            "kwh": 16.4,
+            "loss": 1.6,
+            "chg": 0,
+            "dis": 0
+          }
+        },
+        {
+          "id": "t1",
+          "type": "hot-water-tap",
+          "name": "Kitchen tap",
+          "s": {
+            "kind": "basin"
+          }
+        },
+        {
+          "id": "t2",
+          "type": "hot-water-tap",
+          "name": "Shower",
+          "s": {
+            "kind": "shower"
+          }
+        }
+      ],
+      "pipes": [
+        {
+          "id": "p1",
+          "a": {
+            "u": "hp"
+          },
+          "b": {
+            "u": "pump"
+          }
+        },
+        {
+          "id": "p2",
+          "a": {
+            "u": "pump"
+          },
+          "b": {
+            "u": "tank"
+          }
+        },
+        {
+          "id": "p3",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t1"
+          }
+        },
+        {
+          "id": "p4",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t2"
+          }
+        }
+      ]
+    },
+    "params": {}
+  },
+  "legacy_vol": {
+    "drawing": {
+      "name": "Heat-pump hot-water loop",
+      "units": [
+        {
+          "id": "hp",
+          "type": "air-to-water-heat-pump",
+          "name": "Air-to-water heat pump",
+          "s": {
+            "cap": 3.5
+          }
+        },
+        {
+          "id": "pump",
+          "type": "circulator-pump",
+          "name": "Charge pump",
+          "s": {}
+        },
+        {
+          "id": "tank",
+          "type": "hot-water-cylinder",
+          "name": "Hot-water cylinder",
+          "s": {
+            "kwh": "",
+            "loss": 1.6,
+            "chg": 0,
+            "dis": 0,
+            "vol": 450
+          }
+        },
+        {
+          "id": "t1",
+          "type": "hot-water-tap",
+          "name": "Kitchen tap",
+          "s": {
+            "kind": "basin"
+          }
+        },
+        {
+          "id": "t2",
+          "type": "hot-water-tap",
+          "name": "Shower",
+          "s": {
+            "kind": "shower"
+          }
+        }
+      ],
+      "pipes": [
+        {
+          "id": "p1",
+          "a": {
+            "u": "hp"
+          },
+          "b": {
+            "u": "pump"
+          }
+        },
+        {
+          "id": "p2",
+          "a": {
+            "u": "pump"
+          },
+          "b": {
+            "u": "tank"
+          }
+        },
+        {
+          "id": "p3",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t1"
+          }
+        },
+        {
+          "id": "p4",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t2"
+          }
+        }
+      ]
+    },
+    "params": {}
+  },
+  "second_hp": {
+    "drawing": {
+      "name": "Heat-pump hot-water loop",
+      "units": [
+        {
+          "id": "hp",
+          "type": "air-to-water-heat-pump",
+          "name": "Air-to-water heat pump",
+          "s": {
+            "cap": 3.5
+          }
+        },
+        {
+          "id": "pump",
+          "type": "circulator-pump",
+          "name": "Charge pump",
+          "s": {}
+        },
+        {
+          "id": "tank",
+          "type": "hot-water-cylinder",
+          "name": "Hot-water cylinder",
+          "s": {
+            "kwh": 16.4,
+            "loss": 1.6,
+            "chg": 0,
+            "dis": 0
+          }
+        },
+        {
+          "id": "t1",
+          "type": "hot-water-tap",
+          "name": "Kitchen tap",
+          "s": {
+            "kind": "basin"
+          }
+        },
+        {
+          "id": "t2",
+          "type": "hot-water-tap",
+          "name": "Shower",
+          "s": {
+            "kind": "shower"
+          }
+        },
+        {
+          "id": "hp2",
+          "type": "air-to-water-heat-pump",
+          "name": "hp2",
+          "s": {
+            "cap": 7
+          }
+        },
+        {
+          "id": "pump2",
+          "type": "circulator-pump",
+          "name": "pump2",
+          "s": {
+            "pw": 0.2
+          }
+        }
+      ],
+      "pipes": [
+        {
+          "id": "p1",
+          "a": {
+            "u": "hp"
+          },
+          "b": {
+            "u": "pump"
+          }
+        },
+        {
+          "id": "p2",
+          "a": {
+            "u": "pump"
+          },
+          "b": {
+            "u": "tank"
+          }
+        },
+        {
+          "id": "p3",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t1"
+          }
+        },
+        {
+          "id": "p4",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t2"
+          }
+        },
+        {
+          "id": "p5",
+          "a": {
+            "u": "hp2"
+          },
+          "b": {
+            "u": "pump2"
+          }
+        },
+        {
+          "id": "p6",
+          "a": {
+            "u": "pump2"
+          },
+          "b": {
+            "u": "tank"
+          }
+        }
+      ]
+    },
+    "params": {}
+  },
+  "return_pump": {
+    "drawing": {
+      "name": "Heat-pump hot-water loop",
+      "units": [
+        {
+          "id": "hp",
+          "type": "air-to-water-heat-pump",
+          "name": "Air-to-water heat pump",
+          "s": {
+            "cap": 3.5
+          }
+        },
+        {
+          "id": "pump",
+          "type": "circulator-pump",
+          "name": "Charge pump",
+          "s": {}
+        },
+        {
+          "id": "tank",
+          "type": "hot-water-cylinder",
+          "name": "Hot-water cylinder",
+          "s": {
+            "kwh": 16.4,
+            "loss": 1.6,
+            "chg": 0,
+            "dis": 0
+          }
+        },
+        {
+          "id": "t1",
+          "type": "hot-water-tap",
+          "name": "Kitchen tap",
+          "s": {
+            "kind": "basin"
+          }
+        },
+        {
+          "id": "t2",
+          "type": "hot-water-tap",
+          "name": "Shower",
+          "s": {
+            "kind": "shower"
+          }
+        },
+        {
+          "id": "pump2",
+          "type": "circulator-pump",
+          "name": "pump2",
+          "s": {
+            "pw": 0.12
+          }
+        }
+      ],
+      "pipes": [
+        {
+          "id": "p1",
+          "a": {
+            "u": "hp"
+          },
+          "b": {
+            "u": "pump"
+          }
+        },
+        {
+          "id": "p2",
+          "a": {
+            "u": "pump"
+          },
+          "b": {
+            "u": "tank"
+          }
+        },
+        {
+          "id": "p3",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t1"
+          }
+        },
+        {
+          "id": "p4",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t2"
+          }
+        },
+        {
+          "id": "p5",
+          "a": {
+            "u": "hp"
+          },
+          "b": {
+            "u": "pump2"
+          }
+        },
+        {
+          "id": "p6",
+          "a": {
+            "u": "pump2"
+          },
+          "b": {
+            "u": "tank"
+          }
+        }
+      ]
+    },
+    "params": {
+      "climate": "mild"
+    }
+  },
+  "two_cylinders": {
+    "drawing": {
+      "name": "Heat-pump hot-water loop",
+      "units": [
+        {
+          "id": "hp",
+          "type": "air-to-water-heat-pump",
+          "name": "Air-to-water heat pump",
+          "s": {
+            "cap": 3.5
+          }
+        },
+        {
+          "id": "pump",
+          "type": "circulator-pump",
+          "name": "Charge pump",
+          "s": {}
+        },
+        {
+          "id": "tank",
+          "type": "hot-water-cylinder",
+          "name": "Hot-water cylinder",
+          "s": {
+            "kwh": 16.4,
+            "loss": 1.6,
+            "chg": 0,
+            "dis": 0
+          }
+        },
+        {
+          "id": "t1",
+          "type": "hot-water-tap",
+          "name": "Kitchen tap",
+          "s": {
+            "kind": "basin"
+          }
+        },
+        {
+          "id": "t2",
+          "type": "hot-water-tap",
+          "name": "Shower",
+          "s": {
+            "kind": "shower"
+          }
+        },
+        {
+          "id": "hpB",
+          "type": "air-to-water-heat-pump",
+          "name": "hpB",
+          "s": {
+            "cap": 3.5
+          }
+        },
+        {
+          "id": "pumpB",
+          "type": "circulator-pump",
+          "name": "pumpB",
+          "s": {}
+        },
+        {
+          "id": "tankB",
+          "type": "hot-water-cylinder",
+          "name": "tankB",
+          "s": {
+            "kwh": 8
+          }
+        },
+        {
+          "id": "t3",
+          "type": "hot-water-tap",
+          "name": "t3",
+          "s": {
+            "kind": "shower"
+          }
+        }
+      ],
+      "pipes": [
+        {
+          "id": "p1",
+          "a": {
+            "u": "hp"
+          },
+          "b": {
+            "u": "pump"
+          }
+        },
+        {
+          "id": "p2",
+          "a": {
+            "u": "pump"
+          },
+          "b": {
+            "u": "tank"
+          }
+        },
+        {
+          "id": "p3",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t1"
+          }
+        },
+        {
+          "id": "p4",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t2"
+          }
+        },
+        {
+          "id": "p5",
+          "a": {
+            "u": "hpB"
+          },
+          "b": {
+            "u": "pumpB"
+          }
+        },
+        {
+          "id": "p6",
+          "a": {
+            "u": "pumpB"
+          },
+          "b": {
+            "u": "tankB"
+          }
+        },
+        {
+          "id": "p7",
+          "a": {
+            "u": "tankB"
+          },
+          "b": {
+            "u": "t3"
+          }
+        }
+      ]
+    },
+    "params": {
+      "climate": "cold"
+    }
+  },
+  "loose_hp": {
+    "drawing": {
+      "name": "Heat-pump hot-water loop",
+      "units": [
+        {
+          "id": "hp",
+          "type": "air-to-water-heat-pump",
+          "name": "Air-to-water heat pump",
+          "s": {
+            "cap": 3.5
+          }
+        },
+        {
+          "id": "pump",
+          "type": "circulator-pump",
+          "name": "Charge pump",
+          "s": {}
+        },
+        {
+          "id": "tank",
+          "type": "hot-water-cylinder",
+          "name": "Hot-water cylinder",
+          "s": {
+            "kwh": 16.4,
+            "loss": 1.6,
+            "chg": 0,
+            "dis": 0
+          }
+        },
+        {
+          "id": "t1",
+          "type": "hot-water-tap",
+          "name": "Kitchen tap",
+          "s": {
+            "kind": "basin"
+          }
+        },
+        {
+          "id": "t2",
+          "type": "hot-water-tap",
+          "name": "Shower",
+          "s": {
+            "kind": "shower"
+          }
+        },
+        {
+          "id": "hpX",
+          "type": "air-to-water-heat-pump",
+          "name": "hpX",
+          "s": {}
+        }
+      ],
+      "pipes": [
+        {
+          "id": "p1",
+          "a": {
+            "u": "hp"
+          },
+          "b": {
+            "u": "pump"
+          }
+        },
+        {
+          "id": "p2",
+          "a": {
+            "u": "pump"
+          },
+          "b": {
+            "u": "tank"
+          }
+        },
+        {
+          "id": "p3",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t1"
+          }
+        },
+        {
+          "id": "p4",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t2"
+          }
+        }
+      ]
+    },
+    "params": {}
+  },
+  "extra_draws": {
+    "drawing": {
+      "name": "Heat-pump hot-water loop",
+      "units": [
+        {
+          "id": "hp",
+          "type": "air-to-water-heat-pump",
+          "name": "Air-to-water heat pump",
+          "s": {
+            "cap": 3.5
+          }
+        },
+        {
+          "id": "pump",
+          "type": "circulator-pump",
+          "name": "Charge pump",
+          "s": {}
+        },
+        {
+          "id": "tank",
+          "type": "hot-water-cylinder",
+          "name": "Hot-water cylinder",
+          "s": {
+            "kwh": 16.4,
+            "loss": 1.6,
+            "chg": 0,
+            "dis": 0
+          }
+        },
+        {
+          "id": "t1",
+          "type": "hot-water-tap",
+          "name": "Kitchen tap",
+          "s": {
+            "kind": "basin"
+          }
+        },
+        {
+          "id": "t2",
+          "type": "hot-water-tap",
+          "name": "Shower",
+          "s": {
+            "kind": "shower"
+          }
+        }
+      ],
+      "pipes": [
+        {
+          "id": "p1",
+          "a": {
+            "u": "hp"
+          },
+          "b": {
+            "u": "pump"
+          }
+        },
+        {
+          "id": "p2",
+          "a": {
+            "u": "pump"
+          },
+          "b": {
+            "u": "tank"
+          }
+        },
+        {
+          "id": "p3",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t1"
+          }
+        },
+        {
+          "id": "p4",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t2"
+          }
+        }
+      ]
+    },
+    "params": {
+      "extra": [
+        {
+          "tap": "t1",
+          "s": 100,
+          "d": 30
+        },
+        {
+          "tap": "t2",
+          "s": 1430,
+          "d": 25
+        }
+      ]
+    }
+  },
+  "two_taps_same_kind": {
+    "drawing": {
+      "name": "Heat-pump hot-water loop",
+      "units": [
+        {
+          "id": "hp",
+          "type": "air-to-water-heat-pump",
+          "name": "Air-to-water heat pump",
+          "s": {
+            "cap": 3.5
+          }
+        },
+        {
+          "id": "pump",
+          "type": "circulator-pump",
+          "name": "Charge pump",
+          "s": {}
+        },
+        {
+          "id": "tank",
+          "type": "hot-water-cylinder",
+          "name": "Hot-water cylinder",
+          "s": {
+            "kwh": 16.4,
+            "loss": 1.6,
+            "chg": 0,
+            "dis": 0
+          }
+        },
+        {
+          "id": "t1",
+          "type": "hot-water-tap",
+          "name": "Kitchen tap",
+          "s": {
+            "kind": "basin"
+          }
+        },
+        {
+          "id": "t2",
+          "type": "hot-water-tap",
+          "name": "Shower",
+          "s": {
+            "kind": "shower"
+          }
+        },
+        {
+          "id": "t3",
+          "type": "hot-water-tap",
+          "name": "t3",
+          "s": {
+            "kind": "shower"
+          }
+        }
+      ],
+      "pipes": [
+        {
+          "id": "p1",
+          "a": {
+            "u": "hp"
+          },
+          "b": {
+            "u": "pump"
+          }
+        },
+        {
+          "id": "p2",
+          "a": {
+            "u": "pump"
+          },
+          "b": {
+            "u": "tank"
+          }
+        },
+        {
+          "id": "p3",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t1"
+          }
+        },
+        {
+          "id": "p4",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t2"
+          }
+        },
+        {
+          "id": "p5",
+          "a": {
+            "u": "tank"
+          },
+          "b": {
+            "u": "t3"
+          }
+        }
+      ]
+    },
+    "params": {}
+  }
+}

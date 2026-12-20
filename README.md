@@ -97,3 +97,16 @@ git switch -c my-change
 python3 -m unittest discover -s tests -t .
 git push -u origin my-change     # and open a pull request
 ```
+
+The JavaScript side has its own optional dev tools (the app still needs no build step):
+
+```bash
+npm install              # ESLint, Prettier and the Node test runner
+npm test                 # app/js/live.js against tests/golden.json
+npm run lint             # ESLint
+npm run format:check     # Prettier
+```
+
+`tests/js` runs the browser scripts in a Node `vm` and compares `liveModel()` / `liveSim()` with the browser
+results in `tests/golden.json`. It reads the same drawings as the Python tests from `tests/cases.json`
+(regenerate it with `python3 -m tests.cases` when you change `tests/cases.py`).

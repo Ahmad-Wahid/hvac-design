@@ -49,3 +49,12 @@ CASES = {
     "extra_draws": {"drawing": S, "params": {"extra": [{"tap": "t1", "s": 100, "d": 30}, {"tap": "t2", "s": 1430, "d": 25}]}},
     "two_taps_same_kind": {"drawing": with_units(S, None, [_u("t3", TAP, kind="shower")], [("tank", "t3")]), "params": {}},
 }
+
+if __name__ == "__main__":
+    # The JavaScript tests (tests/js) read the same drawings from cases.json.
+    import json
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cases.json")
+    with open(path, "w") as f:
+        json.dump(CASES, f, indent=2)
+        f.write("\n")

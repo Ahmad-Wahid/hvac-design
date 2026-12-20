@@ -1,0 +1,8 @@
+# The app is hand-formatted: reformatting it is not part of this change. New files should be Prettier-clean.
+app/
+# Generated fixtures
+tests/golden.json
+tests/cases.json
+package-lock.json
+node_modules/
+examples/starter.json

@@ -10,11 +10,11 @@ permissions:
 jobs:
   test:
     name: test (Python ${{ matrix.python }})
-    runs-on: ubuntu-24.04      # ubuntu-latest (26.04) has no Python 3.9 build
+    runs-on: ubuntu-24.04 # ubuntu-latest (26.04) has no Python 3.9 build
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.9", "3.12", "3.14"]
+        python: ['3.9', '3.12', '3.14']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,3 +24,20 @@ jobs:
         run: python -m unittest discover -s tests -t . -v
       - name: Command line smoke test
         run: python -m hvacdesign --json > /dev/null
+
+  javascript:
+    name: javascript
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Unit tests (browser engine against tests/golden.json)
+        run: npm test
+      - name: Lint
+        run: npm run lint
+      - name: Format check
+        run: npm run format:check

@@ -8,7 +8,7 @@ addParts([
 ['Air filter','A','filter','',{p:'L50:a=in>in,R50:a=out>out',w:34,h:46,grp:'Distribution'}],
 ['Air main duct (trunk)','A','trunk','MAIN',{p:'R50:a=main>bi,L50:a=end>bi,B10:a=b1>bi,B26:a=b2>bi,B42:a=b3>bi,B58:a=b4>bi,B74:a=b5>bi,B90:a=b6>bi',w:160,h:34,grp:'Distribution',com:true}],
 ['Air mixing box','A','duct','MIX',{p:'L25:a=oa>in,L75:a=ra>in,R50:a=out>out',w:60,h:30,grp:'Distribution'}],
-['Fresh-air intake','A','duct','OA',{p:'R50:a=out>out',w:44,h:30,grp:'Distribution'}],
+['Fresh-air intake','A','duct','OA',{p:'R50:a=out>out',w:44,h:30,d:[300,1000,600],grp:'Distribution'}],
 ['Exhaust-air outlet','A','duct','EA',{p:'L50:a=in>in',w:44,h:30,grp:'Distribution'}],
 ['Variable-air-volume box','A','duct','VAV',{p:'L50:a=in>in,R50:a=out>out',w:60,h:30,grp:'Distribution'}],
 ['Duct attenuator','A','duct','',{p:'L50:a=in>in,R50:a=out>out',w:50,h:28,grp:'Distribution'}],

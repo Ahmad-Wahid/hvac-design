@@ -67,7 +67,9 @@ function siteLayout0(com){
   onWalls(wR,[{ax:'x',c:wl,s:1,a:xr0+gap,b:xr1-gap},{ax:'y',c:xr1,s:-1,a:wl+700,b:Dh-wl-gap},{ax:'y',c:xr0,s:1,a:wl+700,b:Dh-wl-gap}]);   // rooms: front wall (radiators under the windows), the far end wall, the wall to the plant room
   /* outdoors: air units on the side wall next to the plant room (300 mm clear of the wall, on a 150 mm plinth); meter boxes on the front wall 500 mm up */
   let oy=Dh-300,ox=-300; const meters=['grid','gasgrid','ev'];
-  by.outdoor.filter(u=>!meters.includes(defOf(u).glyph)).forEach(u=>{const f=fp(u);if(oy-f.W<300&&oy<Dh-300){oy=Dh-300;ox-=2500;}
+  const isIn=u=>/^fresh-air intake$/i.test(defOf(u).name); let iy=Dh-wl-700;
+  by.outdoor.filter(isIn).forEach(u=>{const f=fp(u); out[u.id]={X:-f.W,Y:iy-f.D,Z:1200,W:f.W,D:f.D,H:f.H,ex:f.W,or:{r:0,m:0},wall:1}; iy-=f.D+400;});   // a fresh-air intake is a louvre fixed flat on the outside of the plant room's end wall, its duct passing through the wall
+  by.outdoor.filter(u=>!meters.includes(defOf(u).glyph)&&!isIn(u)).forEach(u=>{const f=fp(u);if(oy-f.W<300&&oy<Dh-300){oy=Dh-300;ox-=2500;}
     out[u.id]={X:ox-f.D,Y:oy-f.W,Z:150,W:f.W,D:f.D,H:f.H,ex:f.D,or:{r:1,m:0}}; oy-=f.W+600;});   // turned so its long side runs along the wall
   let mx=wl+300; by.outdoor.filter(u=>meters.includes(defOf(u).glyph)).forEach(u=>{const f=fp(u);const ev=defOf(u).glyph==='ev';   // the EV post stands on the drive in front of the house
     out[u.id]={X:mx,Y:ev?-1500-f.fd:-f.fd,Z:ev?0:500,W:f.W,D:f.D,H:f.H,ex:f.fw,or:{r:0,m:0}};mx+=f.fw+300;});

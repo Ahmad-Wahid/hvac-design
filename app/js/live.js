@@ -312,8 +312,12 @@ function liveSim(M){
           pp,pw:sumPump,sb:sumSb,q:sumQ,p:sumP,fk:sumF,eel:Eel,fuel:Fuel,qb:Qb,qc:Qc,vt:Vt,ed:Ed,starts:hsStarts.reduce((a,b)=>a+b,0)}); }
     }
   }
+  /* solar heat and what it saved: the heat pumps' running minutes and their average output while running give the hours that Qs would have taken them */
+  let solSavedH=0,hpH=0;
+  { const hpk=M.hps.map((h,k)=>k).filter(k=>!M.hps[k].boiler&&M.hps[k].kind!=='sol'&&M.hps[k].kind!=='elec'),on=hpk.reduce((a,k)=>a+tr.filter(r=>r.hp[k]&&r.hp[k].q>0).length,0),qh=hpk.reduce((a,k)=>a+tr.reduce((b,r)=>b+(r.hp[k]?r.hp[k].q:0),0),0)/60;
+    solSavedH=on>0&&qh>0?Qs/(qh/(on/60)):0; hpH=on/60; }
   const tops=tr.map(r=>r.store[N-1]);
-  LIVE.sum={eel:Eel,eelPump:EelPump,eelSb:EelSb,fuel:Fuel,qb:Qb,gasKwh:Gk,gasCost:Gc,gasCo2:Gco,qc:Qc,spf:Eel>0?(Qc-Qb-Qs)/Eel:0,dh:M.hps.some(h=>h.kind==='dh'),qs:Qs,esp:Esp,esd:Esd,sh:Esh,shd:Eshd,egen:Egen,vol:Vt,ed:Ed,starts:hsStarts.reduce((a,b)=>a+b,0),loss:Eloss,limChg,limDis,runH:runMin/60,minDel:minDel>90?null:minDel,luke:lukeMin,
+  LIVE.sum={solSavedH,hpH,eel:Eel,eelPump:EelPump,eelSb:EelSb,fuel:Fuel,qb:Qb,gasKwh:Gk,gasCost:Gc,gasCo2:Gco,qc:Qc,spf:Eel>0?(Qc-Qb-Qs)/Eel:0,dh:M.hps.some(h=>h.kind==='dh'),qs:Qs,esp:Esp,esd:Esd,sh:Esh,shd:Eshd,egen:Egen,vol:Vt,ed:Ed,starts:hsStarts.reduce((a,b)=>a+b,0),loss:Eloss,limChg,limDis,runH:runMin/60,minDel:minDel>90?null:minDel,luke:lukeMin,
     toutMin:Math.min(...tr.map(r=>r.tout)),toutMax:Math.max(...tr.map(r=>r.tout)),topMin:Math.min(...tops),topMax:Math.max(...tops)};
   return tr;
 }
@@ -928,7 +932,7 @@ function liveShowSummary(){
   e.innerHTML=`<h3>Day complete · 24 h summary</h3><div class="sg">
    <div><b>${lvf(s.eel,1)} kWh</b><span>electricity · pumps ${lvf(s.eelPump,2)} · standby ${lvf(s.eelSb,2)}</span></div>${s.fuel>0?`<div><b>${lvf(s.fuel,1)} kWh</b><span>${s.dh?'heat from the network':'fuel (gas, oil or pellets)'} · boiler heat ${lvf(s.qb,1)} kWh · ${lvf(s.fuel>0?s.qb/s.fuel*100:0,0)} % efficient</span></div>`:''}<div><b>${lvf(s.qc,1)} kWh</b><span>heat to tank</span></div>${s.gasKwh>0?`<div><b>${lvf(s.gasCost,2)}</b><span>cost of gas · ${lvf(s.gasKwh,1)} kWh from the gas grid</span></div><div><b>${lvf(s.gasCo2,1)} kg</b><span>CO₂ from gas</span></div>`:''}${s.qc-s.qb>0?`<div><b>${lvf(s.spf,2)}</b><span>daily COP${s.qb>0?', heat pump heat':', whole system'}</span></div>`:''}
    <div><b>${lvf(s.vol,0)} L</b><span>tap water</span></div><div><b>${s.starts}</b><span>starts (compressor or burner)</span></div><div><b>${lvf(s.runH,1)} h</b><span>heat-source running time</span></div>
-   <div><b>${lvf(s.loss,1)} kWh</b><span>tank losses</span></div><div><b>${s.minDel==null?'–':lvf(s.minDel,1)+' °C'}</b><span>coldest tap water</span></div><div><b>${lvf(s.toutMin,0)}…${lvf(s.toutMax,0)} °C</b><span>outdoor range</span></div></div>
+   ${s.qs>0.005?`<div><b>${lvf(s.qs,1)} kWh</b><span>solar collector heat (${lvf(s.qc>0?s.qs/s.qc*100:0,0)} % of the heat to the tank)</span></div><div><b>about ${lvf(s.solSavedH,1)} h</b><span>heat-pump running time it saved · pumps ran ${lvf(s.hpH,1)} h</span></div>`:''}<div><b>${lvf(s.loss,1)} kWh</b><span>tank losses</span></div><div><b>${s.minDel==null?'–':lvf(s.minDel,1)+' °C'}</b><span>coldest tap water</span></div><div><b>${lvf(s.toutMin,0)}…${lvf(s.toutMax,0)} °C</b><span>outdoor range</span></div></div>
    ${lvPvSummary()}${lvXSummary()}
    ${s.limChg?`<p class="lw">⚠ A cylinder’s charge limit held the heat pumps back for ${s.limChg} min.</p>`:''}${s.limDis?`<p class="lw">⚠ A cylinder’s discharge limit cut tap flow for ${s.limDis} tap-minute${s.limDis===1?'':'s'}.</p>`:''}${s.luke?`<p class="lw">⚠ ${s.luke} tap-minute${s.luke===1?'':'s'} with lukewarm water — try a larger cylinder, a higher set-point or a bigger heat pump.</p>`:'<p class="ok">✔ Hot water available at every draw-off.</p>'}
    <div class="sb"><button class="lvb pri" id="lsRe">↻ Run again</button><button class="lvb" id="lsX">Close</button></div>`;

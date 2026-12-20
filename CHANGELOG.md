@@ -4,6 +4,9 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 
 ## Unreleased
 
+- Split and VRF cooling: outdoor and indoor units with an EER that falls as the air warms, a room load, and charts and summary for cooling, electricity and COP (#9).
+- Solar hot-water starter: collector heat in the summary, with the heat-pump running time it saved (#7).
+- Ground-source hot-water starter to compare with the air-source loop in the same climate (#6).
 - Fix: a radiator piped to a tap cylinder no longer stops the simulation from drawing; the warning now counts the radiators in one line.
 - One heat source can now charge several tanks. It serves the hot-water cylinder first, then the heating buffer, and the stored-heat gauge of a heating-only tank counts heat above 22 °C.
 - The heat-network and solar-assisted heat-pump starters now call their heating-only tank a "Buffer vessel" instead of "Hot-water cylinder".

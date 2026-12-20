@@ -31,6 +31,14 @@ addStarter({name:'Heat pump with separate hot-water and heating tanks',desc:'One
  u:[['hp','Air-to-water heat pump',0,0.1],['p1','Circulator pump',1,-0.5,'Hot-water pump'],['p2','Circulator pump',1,0.8,'Heating pump'],['tank','Hot-water cylinder',2,-0.5],['buf','Buffer vessel',2,0.8],['t1','Hot-water tap',3,-0.5,'Kitchen tap'],['r1','Wall radiator',3,0.5],['r2','Wall radiator',3,1.2]],
  p:[['hp','p1'],['p1','tank'],['hp','p2'],['p2','buf'],['tank','t1'],['buf','r1'],['buf','r2']]});
 
+/* Starters: split and VRF cooling. The indoor units ask for their rated output in occupied hours on warm days; the outdoor unit's output and EER fall as the outdoor air warms. */
+addStarter({name:'Split cooling, two rooms',climate:'summer',desc:'Multi-split outdoor unit with two indoor units on refrigerant pipes. Rated 7 kW and EER 3.2 at 35 °C outdoor; the room load follows occupancy and the outdoor temperature. The charts show cooling, electricity and the EER through the day',
+ u:[['i1','Multi-split indoor unit',0,-0.4,'Living room',{s:{cap:3.5},mir:true}],['i2','Multi-split indoor unit',0,0.6,'Bedroom',{s:{cap:2.5},mir:true}],['odu','Multi-split outdoor unit',1.6,0.1,null,{s:{cap:7,cop:3.2}}]],
+ p:[['odu.liq','i1.liq','r'],['odu.gas','i2.gas','r']]});
+addStarter({name:'VRF cooling, four zones',climate:'summer',desc:'Variable-refrigerant-flow outdoor unit with four indoor units. The inverter compressor runs at part load most of the day, so its EER stays higher than a fixed split unit of the same size',
+ u:[['i1','Multi-split indoor unit',0,-0.8,'Office 1',{s:{cap:4},mir:true}],['i2','Multi-split indoor unit',0,0,'Office 2',{s:{cap:4},mir:true}],['i3','Multi-split indoor unit',0,0.8,'Meeting room',{s:{cap:5},mir:true}],['i4','Multi-split indoor unit',0,1.6,'Reception',{s:{cap:3},mir:true}],['odu','Variable-refrigerant-flow (VRF) outdoor unit',1.8,0.4,null,{s:{cap:22,cop:3.6}}]],
+ p:[['odu.liq','i1.liq','r'],['odu.gas','i2.gas','r'],['i2.liq','i3.liq','r'],['i3.gas','i4.gas','r']]});
+
 /* How the live demo runs these parts: role, kind and default ratings */
 simParts({
   'Radiator heating circuit':{r:'hcirc',k:'rad',d:{ua:0.15,room:21,fmax:55,fmin:25}},
@@ -41,6 +49,7 @@ simParts({
   'Active chilled beam':{r:'cload',k:'beam',d:{cap:2}},
   'IT rack':{r:'cload',k:'it',d:{cap:8}},
   'Swimming pool':{r:'store',k:'pool',d:{kwh:2700,loss:130,sp:28,hys:1}},
+  'Multi-split indoor unit':{r:'idu',d:{cap:2.5}},
   'Occupied space':{r:'zone'},
   'Zone (mixed ventilation)':{r:'zone'},
   'Zone (displacement ventilation)':{r:'zone'},

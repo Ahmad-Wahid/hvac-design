@@ -4,5 +4,6 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 
 ## Unreleased
 
+- The heat-network and solar-assisted heat-pump starters now call their heating-only tank a "Buffer vessel" instead of "Hot-water cylinder".
 - Hot water and heating no longer share a tank: a radiator piped to a tap cylinder gets no heat and Simulate warns to add a buffer tank. New starter with a hot-water cylinder and a heating buffer on one heat pump.
 - 3D model view of the system, with realistic parts, wall routing and live gauges.

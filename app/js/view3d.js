@@ -29,20 +29,16 @@ const WALL3=['inv','rect','bat','acbus','dcbus','hbus','panel','ctrl','emeter','
 const LOC3={plant:'Plant room',room:'In a room (living space)',outdoor:'Outdoors',roof:'Rooftop',buried:'Underground / buried'};
 const LOC_BY_GLYPH={outdoor:['ashp','tower','chiller','gen','xfmr','grid','gasgrid','ev','intake','green','turb'],roof:['pv','pvt','col'],
   buried:['bhe','ground','well','subsea','pool'],room:['dhw','rad','panelrad','coolbeam','idu','fc','diff','grille','load','zone','heater','humid']};
-/* the building (toolbar): a house, or a commercial building (offices, a data hall, a plant) with a flat roof, taller storeys and a bigger plant room */
-function bldgType3(){ return CFG.bldg3==='commercial'?'commercial':'house'; }
+/* the building is a commercial building (offices, a data hall, a plant) with a flat roof, 4 m storeys and a plant room */
 function locOf(u){ if(u.loc&&LOC3[u.loc]) return u.loc; const d=defOf(u),g=d.glyph;
   if(g==='chiller'&&!/air-cooled/i.test(d.name)) return 'plant';   // a water-cooled chiller is an indoor machine
-  if(['tower','chiller','ashp'].includes(g)&&_comm3()) return 'roof';   // on a commercial building the heat-rejection plant stands on the flat roof
+  if(['tower','chiller','ashp'].includes(g)) return 'roof';   // the heat-rejection plant stands on the flat roof
   for(const k in LOC_BY_GLYPH) if(LOC_BY_GLYPH[k].includes(g)) return k; return 'plant'; }
-const SITE={wall:250,storey:2700,pitch:35*Math.PI/180,com:false};
-let _commC=null; const _comm3=()=>_commC!=null?_commC:bldgType3()==='commercial';
+const SITE={wall:250,storey:4000,pitch:0,com:true};
 /* height of a part's underside in its room: radiators 150 mm off the floor, taps at worktop height, wall boxes at eye level */
 const Z_IN={bat:300,hbus:1200,header:600,exp:1200,panel:600,rad:150,panelrad:150,dhw:900,idu:2050,coolbeam:2350,diff:2450,grille:2350,load:1400,inv:1100,rect:1100,ctrl:1300,emeter:1300,meter:1300,sensor:1500,dcbus:1500,acbus:1500,boiler:400};
-function siteLayout(){
-  const com=bldgType3()==='commercial'; _commC=com; try{ return siteLayout0(com); } finally{ _commC=null; } }
+function siteLayout(){ return siteLayout0(true); }
 function siteLayout0(com){
-  Object.assign(SITE,com?{storey:4000,pitch:0,com:true}:{storey:2700,pitch:35*Math.PI/180,com:false});
   const wl=SITE.wall,gap=400,out={},fp=u=>{const e=dimsOf(defOf(u)),W=u.W||e[0],D=u.D||e[1],H=u.H||e[2];return {W,D,H,fw:W,fd:D};};   // the schematic's rotation does not turn a part on site: its nozzles are turned to their pipes below
   const by={plant:[],room:[],outdoor:[],roof:[],buried:[]}; S.units.forEach(u=>by[locOf(u)].push(u));
   /* shelf packing against a wall: rows along X, the first row against the back wall, the next rows in front of it */
@@ -241,7 +237,7 @@ function areaMsg(u){
   const inHouse=Math.min(b.x1,h.W)-Math.max(b.x0,0)>t&&Math.min(b.y1,h.D)-Math.max(b.y0,0)>t&&b.z0<h.ridge;
   if(L==='plant') return inside(h.W-wl-h.Wp,h.W-wl,wl,h.D-wl,0,h.H)?'':'is outside the plant room';
   if(L==='room') return inside(wl,h.W-2*wl-h.Wp,wl,h.D-wl,0,h.H)?'':'is outside the living space';
-  if(L==='outdoor') return b.z0<-t?'is below ground':inHouse?'is inside the house':'';
+  if(L==='outdoor') return b.z0<-t?'is below ground':inHouse?'is inside the building':'';
   if(L==='roof') return b.x0>=-t&&b.x1<=h.W+t&&b.y0>=-t&&b.y1<=h.D+t&&b.z0>=h.H-50?'':'is not on the roof';
   if(L==='buried') return b.z1<=t?'':'is above ground';
   return '';
@@ -326,7 +322,6 @@ function init3D(){
   ['outW','c3arrows','c3axes','c3dims','c3udims','c3runs','c3clash','c3bld'].forEach(id=>$('#'+id).addEventListener('input',()=>{if(id==='outW'){T3.outW=+$('#outW').value;$('#outV').textContent=T3.outW.toFixed(1)+' px';}build3D();}));
   if(CFG.mode3d==='dimension') CFG.mode3d='site';   // Dimensioned placement is now part of Site: a moved part keeps its X/Y/Z
   $('#bg3').value=BG3[CFG.bg3]?CFG.bg3:'light'; $('#bg3').onchange=e=>{CFG.bg3=e.target.value;saveCfg();applyBg3();build3D();}; applyBg3();
-  $('#bld3').value=bldgType3(); $('#bld3').onchange=e=>{CFG.bldg3=e.target.value;saveCfg();renderAll();};
   $('#pipe3').value=CFG.pipes3||'hidden'; $('#pipe3').onchange=e=>{CFG.pipes3=e.target.value;saveCfg();renderAll();};
   $('#sel3d').value=CFG.mode3d; $('#sel3d').onchange=e=>{CFG.mode3d=e.target.value;saveCfg();renderAll();};
   new ResizeObserver(()=>resize3D()).observe($('#v3'));
@@ -368,16 +363,6 @@ function drawHouse(g){
     if(S.units.some(u=>locOf(u)==='roof')) addLabel('Roof plant',V(h.W-1500,h.D-400,h.H+1400),'zlbl');
     if(S.units.some(u=>locOf(u)==='outdoor'&&!['grid','gasgrid','ev'].includes(defOf(u).glyph))) addLabel('Outdoors',V(h.W+1400,h.D+500,0),'zlbl');
     return true; }
-  // pitched roof, ridge along the house, the front slope faces south
-  const R=h.ridge,pts=[[0,0,h.H],[h.W,0,h.H],[h.W,h.D/2,R],[0,h.D/2,R],[0,h.D,h.H],[h.W,h.D,h.H]];
-  const idx=[0,1,2,0,2,3, 3,2,5,3,5,4, 0,3,4, 1,5,2];
-  const rg=new THREE.BufferGeometry(); rg.setAttribute('position',new THREE.Float32BufferAttribute(pts.flatMap(p=>p.map(v=>v*M3)),3)); rg.setIndex(idx); rg.computeVertexNormals();
-  g.add(new THREE.Mesh(rg,glass(0xb5584a,.26))); g.add(outline(rg,0x8a4a40,1));
-  addLabel('Plant room',V(h.W-wl-h.Wp/2,wl+400,h.H+150),'zlbl'); addLabel('Living space',V((h.W-h.Wp)/2,wl+400,h.H+150),'zlbl');
-  addLabel('South ↓',V(h.W/2,-900,0),'zlbl');
-  if(S.units.some(u=>locOf(u)==='outdoor'&&!['grid','gasgrid','ev'].includes(defOf(u).glyph))) addLabel('Outdoors',V(h.W+1400,h.D+500,0),'zlbl');
-  if(h.buried){ const bs=S.units.filter(u=>locOf(u)==='buried').map(box3),x0=Math.min(...bs.map(q=>q.x0))-600,x1=Math.max(...bs.map(q=>q.x1))+600,y0=Math.min(...bs.map(q=>q.y0))-600,y1=Math.max(...bs.map(q=>q.y1))+600,z0=Math.min(...bs.map(q=>q.z0))-300;
-    shell(new THREE.BoxGeometry((x1-x0)*M3,(y1-y0)*M3,-z0*M3),0x9b7b55,.12,V((x0+x1)/2,(y0+y1)/2,z0/2),0xa08a6a); addLabel('Underground',V((x0+x1)/2,y0,-200),'zlbl'); }
   return true;
 }
 function fit3D(){

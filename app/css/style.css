@@ -460,3 +460,5 @@ table.tb tr.sepr td{border-top:1px solid var(--line)}
 body.v3 #liveClock{top:auto;bottom:calc(var(--dock-h,0px) + 12px)}   /* in 3D the toolbar keeps the top; the clock sits at the bottom right */
 .zlbl{position:absolute;font:600 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#5b6573;pointer-events:none;transform:translate(-50%,-50%);white-space:nowrap;text-shadow:0 0 3px #fbfaf6,0 0 3px #fbfaf6}
 .statusline span.warn{border-color:#e8590c;color:#a63c06}
+#liveSum.wide{width:760px}
+#liveSum .tb th,#liveSum .tb td{padding:3px 8px;text-align:right;white-space:nowrap}#liveSum .tb th:first-child,#liveSum .tb td:first-child{text-align:left}

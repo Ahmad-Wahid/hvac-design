@@ -14,6 +14,9 @@ addParts([
 addStarter({name:'Chilled-water plant with dry cooler',climate:'summer',desc:'Water chiller rejecting heat to a dry air cooler and serving an air handler coil, fan and zone',
  u:[['coil','Chilled-water coil',1,0],['fan','Air fan',2,0],['z','Zone (mixed ventilation)',3,0],['pe','Circulator pump',0.2,1.3,'Chilled pump'],['ch','Water chiller',1.3,1.3,'Water chiller',{s:{cap:45}}],['pc','Circulator pump',2.5,1.3,'Condenser pump'],['dc','Dry air cooler',3.4,1.3]],
  p:[['coil','fan','a'],['fan','z','a'],['ch.chw_out','pe','c'],['pe','coil.w_in','c'],['coil.w_out','ch.chw_in','c'],['ch.cw_out','pc','w'],['pc','dc.in','w'],['dc.out','ch.cw_in','w']]});
+addStarter({name:'Chilled-water loop with buffer tank',climate:'summer',desc:'Air-cooled water chiller feeding a buffer tank and two chilled beams. The chiller holds the supply at 7 °C and modulates with the load. The charts show supply and return temperature and the chiller electricity and COP',
+ u:[['ch','Air-cooled water chiller',0,0.4,null,{s:{cap:16,cop:3.5}}],['pe','Circulator pump',1.4,0.4,'Chilled pump'],['buf','Chilled-water buffer tank',2.6,0.4,null,{s:{kwh:20}}],['b1','Active chilled beam',4,-0.2,'Beam 1',{s:{cap:7}}],['b2','Active chilled beam',4,1,'Beam 2',{s:{cap:5}}]],
+ p:[['ch.chw_out','pe','c'],['pe','buf.top_in','c'],['buf.top_out','b1','c'],['buf.mid_out','b2','c'],['b1','ch.chw_in','c'],['b2','ch.chw_in','c']]});
 addStarter({name:'Server-hall cooling loop',desc:'IT racks cooled by a computer-room air handler on a chilled loop with chiller and dry cooler',
  u:[['rk','IT rack',0,0],['cr','Computer-room air handler',1,0],['pe','Circulator pump',1.2,1.2,'Chilled pump'],['ch','Water chiller',2.3,1.2],['pc','Circulator pump',3.4,1.2,'Reject pump'],['dc','Dry air cooler',3.4,0]],
  p:[['rk','cr','a'],['cr.w_out','pe','c'],['pe','ch.chw_in','c'],['ch.chw_out','cr.w_in','c'],['ch.cw_out','pc','w'],['pc','dc.in','w'],['dc.out','ch.cw_in','w']]});

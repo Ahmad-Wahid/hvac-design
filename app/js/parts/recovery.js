@@ -1,5 +1,6 @@
 /* Heat recovery and humidity control: parts in the library. They can be placed, wired and rated; the live demo runs the parts listed in simParts at the end. */
 addParts([
+['Heat recovery ventilator (HRV)','A','wheelhx','HRV',{p:'L25:a=oa_in>in,L75:a=ra_out>in,R25:a=sa_out>out,R75:a=ra_in>out',w:60,h:60,grp:'Converters'}],
 ['Rotary recovery wheel','A','wheelhx','RHW',{p:'L25:a=oa_in>in,L75:a=ra_out>in,R25:a=sa_out>out,R75:a=ra_in>out',w:60,h:60,grp:'Converters'}],
 ['Counter-flow plate recuperator','A','wheelhx','CF',{p:'L25:a=oa_in>in,L75:a=ra_out>in,R25:a=sa_out>out,R75:a=ra_in>out',w:60,h:60,grp:'Converters'}],
 ['Enthalpy recovery ventilator','A','wheelhx','ERV',{p:'L25:a=oa_in>in,L75:a=ra_out>in,R25:a=sa_out>out,R75:a=ra_in>out',w:60,h:60,grp:'Converters'}],
@@ -23,12 +24,17 @@ addStarter({name:'Recovery ventilation with earth duct',desc:'Earth-to-air pre-c
  u:[['ed','Earth-to-air duct',0,0],['rw','Rotary recovery wheel',1,0],['sf','Air fan',2,0,'Supply fan'],['z','Zone (displacement ventilation)',3,0],['ef','Air fan',2,1.2,'Extract fan']],
  p:[['ed','rw','a'],['rw','sf','a'],['sf','z','a'],['z','ef','a'],['ef','rw','a']]});
 
+addStarter({name:'Heat recovery ventilator',desc:'A heat recovery ventilator between the outdoor air and one room, with supply and extract fans of 300 m³/h and 80 % effectiveness. The charts show outdoor, supply, extract and exhaust air; the Psychrometric chart plots the same states. Swap in an enthalpy ventilator to see humidity recovered too',
+ u:[['oa','Fresh-air intake',0,0.6],['hrv','Heat recovery ventilator (HRV)',1,0.6,null,{s:{eff:80}}],['sf','Air fan',2.2,0.3,'Supply fan',{s:{flow:300}}],['z','Zone (displacement ventilation)',3.4,0.6],['ef','Air fan',2.2,1.5,'Extract fan',{s:{flow:300}}]],
+ p:[['oa','hrv.oa_in','a'],['hrv.sa_out','sf','a'],['sf','z','a'],['z','ef','a'],['ef','hrv.ra_in','a']]});
+
 /* How the live demo runs these parts: role, kind and default ratings */
 simParts({
   'Adiabatic humidifier':{r:'apass'},
   'Steam-injection humidifier':{r:'apass'},
   'Direct evaporative pad':{r:'apass'},
   'Dehumidifier unit':{r:'apass'},
+  'Heat recovery ventilator (HRV)':{r:'arec',d:{eff:80}},
   'Rotary recovery wheel':{r:'arec',d:{eff:75}},
   'Counter-flow plate recuperator':{r:'arec',d:{eff:85}},
   'Enthalpy recovery ventilator':{r:'arec',d:{eff:70}},

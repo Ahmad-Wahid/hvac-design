@@ -6,7 +6,7 @@
    The day is worked out minute by minute after the heat day, from the same outdoor temperature. It never changes the heat day.
    Every simulated part also gets a badge on the drawing: a pill with what it does this minute and a line under it (lvBadges). */
 const LV_RHOCP=1.2*1.006/3600;      // kW per (m³/h · K) for air
-const LV_ZONE_T=21, LV_SUP_T=19;    // room air (the extract side of a recovery unit) and the supply temperature a duct heater holds
+const LV_ZONE_T=21, LV_ZONE_RH=50, LV_SUP_T=19;    // room air (the extract side of a recovery unit) and the supply temperature a duct heater holds
 function lvCoolModel(role,adj,cold){
   const R=u=>role(u),liq=p=>['w','c','y'].includes(p.f),fl=(uid,pid)=>{const u=unit(uid),q=u&&findPort(u,pid);return q?q.fluid:'';};
   /* air systems: everything joined by air ducts */
@@ -56,21 +56,22 @@ function lvCoolAir(M,tr,pv){
   const occ=h=>h>=8&&h<18?1:.2,coolProf=(h,Tout)=>occ(h)*Math.min(1.2,Math.max(0,(Tout-16)/14));      // a terminal's own load: occupied hours, warmer days
   const coilQ={};      // cooling load of each coil in an air system, per minute
   const comps=C.comps.map(c=>{
-    const o={on:Z(),Tin:Z(),Ts:Z(),rec:Z(),heat:Z(),fan:Z(),coil:Z(),V:c.V};
+    const o={on:Z(),Tin:Z(),Ts:Z(),rec:Z(),heat:Z(),fan:Z(),coil:Z(),V:c.V,Wo:Z(),Wr:Z(),Tr:Z(),Ws:Z(),Tx:Z(),Wx:Z(),hasRec:c.recs.length>0};
     c.coils.forEach(u=>coilQ[u.id]=Z());
     const eff=c.recs.length?1-c.recs.reduce((a,u)=>a*(1-Math.min(.95,Math.max(0,+lvRating(u,'eff')||0)/100)),1):0;
+    const latF=u=>/enthalpy|desiccant/i.test(defOf(u).name)?.8:/rotary/i.test(defOf(u).name)?.6:0,lat=c.recs.length?1-c.recs.reduce((a,u)=>a*(1-latF(u)*Math.min(.95,Math.max(0,+lvRating(u,'eff')||0)/100)),1):0,Wex=Psy.W(LV_ZONE_T,LV_ZONE_RH,ps.P);      // moisture moved by a wheel or an enthalpy core: a share of the sensible effectiveness
     const mcp=LV_RHOCP*c.V,heatCap=c.heats.filter(u=>simOf(defOf(u)).k==='elec').reduce((a,u)=>a+cap(u),0),sunCap=c.heats.filter(u=>simOf(defOf(u)).k==='sun').reduce((a,u)=>a+cap(u),0);
     const fanKw=c.fans.reduce((a,u)=>a+specVal(u,'flow',ps.flow)/3600*(+lvRating(u,'sfp')||1.2),0);      // specific fan power 1.2 kW per m³/s
     for(let m=0;m<1440;m++){ const h=m/60,Tout=tr[m].tout,on=c.run24||(h>=6&&h<22); o.on[m]=on?1:0;
       const sun=h<=rise||h>=set?0:peak*Math.pow(Math.sin(Math.PI*(h-rise)/(set-rise)),LV_SUN_SHAPE);
       let Ti=Tout; if(c.ducts.length) Ti=Tout+.6*(10-Tout);      // an earth duct brings the air 60 % of the way to the ground's 10 °C
       if(sunCap>0) Ti+=sunCap*sun/.9/mcp;
-      const Ts=Ti+eff*(LV_ZONE_T-Ti); o.Tin[m]=Ti; if(!on){o.Ts[m]=Ti; continue;}      // stopped: no air moves, the temperatures are what it would take in
-      o.rec[m]=mcp*(Ts-Ti); let Tc=Ts;
+      const Ts=Ti+eff*(LV_ZONE_T-Ti),Wo=Psy.W(Tout,ps.RH,ps.P),Wr=Wo+lat*(Wex-Wo); o.Tin[m]=Ti; o.Wo[m]=Wo; o.Wr[m]=Wr; o.Tr[m]=Ts; o.Ws[m]=Wo; o.Tx[m]=LV_ZONE_T-(Ts-Ti); o.Wx[m]=Wex-(Wr-Wo); if(!on){o.Ts[m]=Ti; continue;}      // stopped: no air moves, the temperatures are what it would take in
+      o.rec[m]=mcp*(Ts-Ti); let Tc=Ts,Wc=Wr;
       if(c.crah){ const q=c.itKw; c.coils.forEach(u=>coilQ[u.id][m]=q/c.coils.length); o.coil[m]=q; }
-      else c.coils.forEach(u=>{ const Tl=specVal(u,'Tl',13),Wi=Psy.W(Tout,ps.RH,ps.P),Wl=Math.min(Wi,Psy.W(Tl,specVal(u,'RHl',95),ps.P));      // leaving state set on the coil; the air keeps the outdoor moisture until the coil
-        if(Tc>Tl){ const rho=1/Psy.v(Tc,Wi,ps.P),q=Math.max(0,rho*c.V/3600*(Psy.h(Tc,Wi)-Psy.h(Tl,Wl))); coilQ[u.id][m]=q; o.coil[m]+=q; Tc=Tl; } });
-      const hq=Math.min(heatCap,mcp*Math.max(0,LV_SUP_T-Tc)); o.heat[m]=hq; o.Ts[m]=Tc+hq/mcp;
+      else c.coils.forEach(u=>{ const Tl=specVal(u,'Tl',13),Wi=Wc,Wl=Math.min(Wi,Psy.W(Tl,specVal(u,'RHl',95),ps.P));      // leaving state set on the coil; the air keeps the outdoor moisture until the coil
+        if(Tc>Tl){ const rho=1/Psy.v(Tc,Wi,ps.P),q=Math.max(0,rho*c.V/3600*(Psy.h(Tc,Wi)-Psy.h(Tl,Wl))); coilQ[u.id][m]=q; o.coil[m]+=q; Tc=Tl; Wc=Wl; } });
+      const hq=Math.min(heatCap,mcp*Math.max(0,LV_SUP_T-Tc)); o.heat[m]=hq; o.Ts[m]=Tc+hq/mcp; o.Ws[m]=Wc;
       o.fan[m]=fanKw+(c.crah&&!c.fans.length?.04*c.itKw:0);
       T.fan+=o.fan[m]/60; T.heater+=hq/60; T.coil+=o.coil[m]/60; if(o.rec[m]>0) T.rec+=o.rec[m]/60; else T.recC-=o.rec[m]/60; }
     return o;});
@@ -89,7 +90,7 @@ function lvCoolAir(M,tr,pv){
     const sp=7,mass=L.stores.reduce((a,id)=>a+Math.max(1,+lvRating(unit(id),'kwh')||10)/(LV_CPW*10),0)+150*L.chillers.length;      // litres: cold stores at a 10 K swing, plus the pipes
     const ch=L.chillers.map(u=>{const sm=simOf(defOf(u)),k=sm.k||'water',rej=u.rej?simOf(defOf(u.rej)).dT:null;
       return {u,k,cap:Math.max(1,cap(u)||20),cop:Math.max(.1,+lvRating(u,'cop')||5),dT:k==='air'?15:rej!=null?rej+5:10,on:false,onFor:0,q:Z(),p:Z(),eer:Z(),run:Z()};});
-    const o={Tl:Z(),L:Z(),Q:Z(),pump:Z(),ch};
+    const o={Tl:Z(),Tr:Z(),L:Z(),Q:Z(),pump:Z(),ch},capAll=ch.reduce((a,c)=>a+c.cap,0)||1;
     let Tl=sp+.5;
     for(let m=0;m<1440;m++){ const h=m/60,Tout=tr[m].tout;
       let Ld=0; L.loads.forEach(id=>{const u=unit(id); Ld+=coilQ[id]?coilQ[id][m]:cap(u)*(simOf(defOf(u)).k==='it'?1:coolProf(h,Tout));});
@@ -101,7 +102,7 @@ function lvCoolAir(M,tr,pv){
           const eer=c.k==='abs'?c.cop:Math.max(1.5,Math.min(9,.5*(Te+273.15)/Math.max(6,Tc-Te)*c.cop/(.5*275.15/43)));      // Carnot-based, set against the rated value at 2 °C evaporating and 45 °C condensing
           c.q[m]=q; c.eer[m]=eer; c.p[m]=c.k==='abs'?.02*q:q/eer; c.run[m]=1;
           T.chEl+=c.p[m]/60; T.rej+=c.u.rej?(q+c.p[m])*.02/60:0; if(c.k==='abs') T.heatIn+=q/c.cop/60; } });
-      Tl+=(Ld-Q)/60/(mass*LV_CPW); o.Tl[m]=Tl; o.L[m]=Ld; o.Q[m]=Q; if(Tl>12) T.unmet++;
+      Tl+=(Ld-Q)/60/(mass*LV_CPW); o.Tl[m]=Tl; o.Tr[m]=Tl+(Ld>0?Math.min(8,5*Ld/capAll+.5):0); o.L[m]=Ld; o.Q[m]=Q; if(Tl>12) T.unmet++;
       const pw=(Ld>0||Q>0)?L.pumps.reduce((a,id)=>a+Math.max(0,+lvRating(unit(id),'pw')||0),0):0; o.pump[m]=pw;
       ch.forEach(c=>{ if(c.run[m]) o.pump[m]+=c.u.cpumps.reduce((a,id)=>a+Math.max(0,+lvRating(unit(id),'pw')||0),0); });
       T.pump+=o.pump[m]/60; T.cool+=Q/60; T.load+=Ld/60; }
@@ -183,13 +184,23 @@ LV_CHARTS.push(
   {id:'cCool',group:'sources',title:'Cooling  kW',label:'Cooling load and chiller output',show:()=>!!(LIVE.cx&&LIVE.cx.loops.length),
    draw:c=>{const L=LIVE.cx.loops,sum=k=>Array.from({length:1440},(_,i)=>L.reduce((a,o)=>a+o[k][i],0)),ld=sum('L'),q=sum('Q'),mx=Math.max(1,...ld,...q)*1.1,Y=v=>c.p.y0+c.p.h*(1-v/mx);
      c.axis(Y,mx,[0,mx/2,mx]); c.line(ld,Y,'#8ea0b8',1.4); c.line(q,Y,'#2b6fd6',1.8); c.leg([['load','#8ea0b8'],['chillers','#2b6fd6']],104);}},
-  {id:'cLoop',group:'storage',title:'Chilled water  °C',label:'Chilled-water temperature',show:()=>!!(LIVE.cx&&LIVE.cx.loops.some(o=>!o.split)),
+  {id:'cLoop',group:'storage',title:'Chilled water  °C',label:'Chilled-water supply and return temperature',show:()=>!!(LIVE.cx&&LIVE.cx.loops.some(o=>!o.split)),
    draw:c=>{const L=LIVE.cx.loops.filter(o=>!o.split),Y=v=>c.p.y0+c.p.h*(1-Math.min(20,Math.max(0,v))/20); c.axis(Y,20,[0,7,12,20]);
-     L.forEach((o,j)=>c.line(Array.from(o.Tl),Y,lvCol(j),lvW(j))); c.leg([['loop','#e07c10'],['set 7 °C','#9aa7ba']],104);}},
+     L.forEach((o,j)=>{c.line(Array.from(o.Tl),Y,lvCol(j),lvW(j)); c.line(Array.from(o.Tr),Y,lvCol(j),1.2,[4,3]);}); c.leg([['supply','#e07c10'],['return (dashed)','#e07c10'],['set 7 °C','#9aa7ba']],104);}},
+  {id:'cChEl',group:'sources',title:'Chiller electricity  kW',label:'Chiller electricity and COP',show:()=>!!(LIVE.cx&&LIVE.cx.loops.some(o=>!o.split)),
+   draw:c=>{const L=LIVE.cx.loops.filter(o=>!o.split),el=Array.from({length:1440},(_,i)=>L.reduce((a,o)=>a+o.ch.reduce((b,x)=>b+x.p[i],0),0)),q=Array.from({length:1440},(_,i)=>L.reduce((a,o)=>a+o.Q[i],0)),
+     cop=el.map((e,i)=>e>0?q[i]/e:0),mx=Math.max(1,...el)*1.15,cm=Math.max(6,...cop)*1.1,Y=v=>c.p.y0+c.p.h*(1-v/mx),Yc=v=>c.p.y0+c.p.h*(1-v/cm);
+     c.axis(Y,mx,[0,mx/2,mx]); c.line(cop,Yc,'#9aa7ba',1.2); c.line(el,Y,'#2b6fd6',1.8); c.leg([['electricity kW','#2b6fd6'],['COP (own scale)','#9aa7ba']],104);}},
   {id:'cEer',group:'sources',title:'EER of split / VRF units',label:'Split and VRF efficiency (EER) and outdoor temperature',show:()=>!!(LIVE.cx&&LIVE.cx.loops.some(o=>o.split&&o.Q.some(v=>v>0))),
    draw:c=>{const S_=LIVE.cx.loops.filter(o=>o.split),mx=Math.max(4,...S_.map(o=>Math.max(...o.ch[0].eer)))*1.15,Y=v=>c.p.y0+c.p.h*(1-v/mx),Yt=v=>c.p.y0+c.p.h*(1-Math.min(45,Math.max(0,v))/45);
      c.axis(Y,mx,[0,mx/2,mx]); c.line(c.tr.map(r=>r.tout),Yt,'#c9d1dc',1.2); S_.forEach((o,j)=>c.line(Array.from(o.ch[0].eer),Y,lvCol(j),lvW(j))); c.leg([['EER','#2b6fd6'],['outdoor (0–45 °C)','#c9d1dc']],104);}},
-  {id:'cAir',group:'distribution',title:'Air  °C',label:'Outdoor, intake and supply air',show:()=>!!(LIVE.cx&&LIVE.cx.comps.length),
+  {id:'cAir',group:'distribution',title:'Air  °C',label:'Outdoor, intake, supply, extract and exhaust air',show:()=>!!(LIVE.cx&&LIVE.cx.comps.length),
    draw:c=>{const o=LIVE.cx.comps[0],tr=c.tr,Y=v=>c.p.y0+c.p.h*(1-(Math.min(40,Math.max(-10,v))+10)/50); c.axis(Y,40,[-10,0,20,40]);
-     c.line(tr.map(r=>r.tout),Y,'#8ea0b8',1.2); c.line(Array.from(o.Tin),Y,'#f0932b',1.4); c.line(Array.from(o.Ts),Y,'#1a9a4a',1.8); c.leg([['outdoor','#8ea0b8'],['intake','#f0932b'],['supply','#1a9a4a']],104);}}
+     c.line(tr.map(r=>r.tout),Y,'#8ea0b8',1.2); c.line(Array.from(o.Tin),Y,'#f0932b',1.4); c.line(Array.from(o.Ts),Y,'#1a9a4a',1.8);
+     if(o.hasRec){ c.line(Array.from(o.Tx),Y,'#7d52d8',1.4,'4 3'); c.leg([['outdoor','#8ea0b8'],['intake','#f0932b'],['supply','#1a9a4a'],['exhaust (dashed)','#7d52d8']],104); } else c.leg([['outdoor','#8ea0b8'],['intake','#f0932b'],['supply','#1a9a4a']],104);}},
+  {id:'cAirW',group:'distribution',title:'Air humidity  %',label:'Outdoor, supply, extract and exhaust air humidity',show:()=>!!(LIVE.cx&&LIVE.cx.comps.length),
+   draw:c=>{const o=LIVE.cx.comps[0],tr=c.tr,Y=v=>c.p.y0+c.p.h*(1-Math.min(100,Math.max(0,v))/100); c.axis(Y,100,[0,50,100]);
+     c.line(tr.map((r,i)=>Psy.RH(r.tout,o.Wo[i])),Y,'#8ea0b8',1.2); c.line(Array.from(o.Ts,(T,i)=>Psy.RH(T,o.Ws[i])),Y,'#1a9a4a',1.8); c.line(tr.map(()=>LV_ZONE_RH),Y,'#2b6fd6',1.2);
+     if(o.hasRec) c.line(Array.from(o.Tx,(T,i)=>Psy.RH(T,o.Wx[i])),Y,'#7d52d8',1.4,'4 3');
+     c.leg([['outdoor','#8ea0b8'],['supply','#1a9a4a'],['extract','#2b6fd6']].concat(o.hasRec?[['exhaust (dashed)','#7d52d8']]:[]),104);}}
 );

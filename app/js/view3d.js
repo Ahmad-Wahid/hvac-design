@@ -319,7 +319,7 @@ function init3D(){
     else if(c==='proj'){T3.ortho_on=!T3.ortho_on;T3.cam=T3.ortho_on?T3.ortho:T3.persp;b.classList.toggle('on',T3.ortho_on);}
     if(c!=='proj') fit3D();
     updateCam();draw3D();});
-  ['outW','c3arrows','c3axes','c3dims','c3udims','c3runs','c3clash','c3bld'].forEach(id=>$('#'+id).addEventListener('input',()=>{if(id==='outW'){T3.outW=+$('#outW').value;$('#outV').textContent=T3.outW.toFixed(1)+' px';}build3D();}));
+  ['outW','c3arrows','c3axes','c3dims','c3udims','c3runs','c3clash','c3bld','c3iw'].forEach(id=>$('#'+id).addEventListener('input',()=>{if(id==='outW'){T3.outW=+$('#outW').value;$('#outV').textContent=T3.outW.toFixed(1)+' px';}build3D();}));
   if(CFG.mode3d==='dimension') CFG.mode3d='site';   // Dimensioned placement is now part of Site: a moved part keeps its X/Y/Z
   $('#bg3').value=BG3[CFG.bg3]?CFG.bg3:'light'; $('#bg3').onchange=e=>{CFG.bg3=e.target.value;saveCfg();applyBg3();build3D();}; applyBg3();
   $('#pipe3').value=CFG.pipes3||'hidden'; $('#pipe3').onchange=e=>{CFG.pipes3=e.target.value;saveCfg();renderAll();};
@@ -353,6 +353,7 @@ function drawHouse(g){
   // floor, walls and the wall between the plant room and the living space
   shell(new THREE.BoxGeometry(h.W*M3,h.D*M3,.05),0xd9d4c7,.5,V(h.W/2,h.D/2,-25));
   shell(new THREE.BoxGeometry(h.W*M3,h.D*M3,h.H*M3),0xe9eef5,.10,V(h.W/2,h.D/2,h.H/2));
+  const iw=$('#c3iw').checked;   // the walls between rooms can be hidden; the wall to the plant room always shows
   shell(new THREE.BoxGeometry(wl*M3,(h.D-2*wl)*M3,h.H*M3),0xdfe5ee,.22,V(h.W-wl*1.5-h.Wp,h.D/2,h.H/2));
   if(h.com){   // commercial: flat roof slab with a parapet, window bands on the long sides
     shell(new THREE.BoxGeometry(h.W*M3,h.D*M3,.25),0x9aa3ae,.28,V(h.W/2,h.D/2,h.H+125));
@@ -370,10 +371,23 @@ function drawHouse(g){
     const lwid=Math.min(2400,Math.max(600,h.Wp-1200)),px=h.W-wl-h.Wp/2;   // plant-room louvres: a grille with slats
     shell(box(lwid,60,1500),0xb8c0cc,.3,V(px,-3,2100),fr);
     for(let i=0;i<7;i++){const m=new THREE.Mesh(box(lwid-100,90,40),glass(0x6b7686,.7));m.position.copy(V(px,-30,1450+i*200));g.add(m);}
+    /* rooms: a hall wall splits a front strip (reception, meeting room) from the open office. Each wall is moved to the nearest line no part stands on, and is left out when there is none. */
+    {const pb=S.units.filter(u=>locOf(u)==='room').map(box3),ox0=wl,ox1=lw,oy0=wl,oy1=h.D-wl,t=100,clear=250,free=(x0,y0,x1,y1)=>!pb.some(q=>q.x0<x1+clear&&q.x1>x0-clear&&q.y0<y1+clear&&q.y1>y0-clear);
+     const pick=(c0,lo,hi,ok)=>{for(let d=0;d<=hi-lo;d+=250)for(const c of [c0+d,c0-d]) if(c>=lo&&c<=hi&&ok(c)) return c; return null;};
+     const hy=pick(oy0+(oy1-oy0)*.35,oy0+2500,oy1-4500,c=>free(ox0,c-t/2,ox1,c+t/2));
+     const wall=(x0,y0,x1,y1)=>iw&&shell(box(x1-x0,y1-y0,h.H),0xdfe5ee,.22,V((x0+x1)/2,(y0+y1)/2,h.H/2));
+     const door=(a,b,c)=>{const dw=Math.min(1000,b-a-400),m=(a+b)/2; wall(a,c-t/2,m-dw/2,c+t/2); wall(m+dw/2,c-t/2,b,c+t/2);};   // a hall wall segment with a door gap in the middle
+     if(hy!=null){
+       const ok=c=>free(c-t/2,oy0,c+t/2,hy),xd=(xc+1500<=ox1-3000?pick(xc+2600,xc+1500,ox1-3000,ok):null)??(xc-1500>=ox0+3000?pick(xc-2600,ox0+3000,xc-1500,ok):null);   // the divider keeps clear of the entrance door
+       if(xd!=null){ door(ox0,xd,hy); door(xd,ox1,hy); wall(xd-t/2,oy0,xd+t/2,hy);
+         const west=xc<xd; addLabel(west?'Reception':'Meeting room',V((ox0+xd)/2,(oy0+hy)/2,h.H+1400),'zlbl'); addLabel(west?'Meeting room':'Reception',V((xd+ox1)/2,(oy0+hy)/2,h.H+1400),'zlbl'); }
+       else { door(ox0,ox1,hy); addLabel('Reception',V((ox0+ox1)/2,(oy0+hy)/2,h.H+1400),'zlbl'); }
+       addLabel('Open office',V((ox0+ox1)/2,(hy+oy1)/2,h.H+1400),'zlbl'); }
+     else addLabel('Offices',V((ox0+ox1)/2,wl+400,h.H+1400),'zlbl'); }
     shell(box(h.W+120,h.D+120,300),0x8d96a3,.25,V(h.W/2,h.D/2,150));   // plinth
     const ob=S.units.filter(u=>locOf(u)==='outdoor').map(box3),px0=-1500,py0=-3500,px1=Math.max(h.W+1500,...ob.map(q=>q.x1+800)),py1=Math.max(h.D+1500,...ob.map(q=>q.y1+800));
     shell(box(px1-px0,py1-py0,60),0xdfe3d6,.4,V((px0+px1)/2,(py0+py1)/2,-60),0xb9bfae);   // paved apron
-    addLabel('Plant room',V(h.W-wl-h.Wp/2,wl+400,h.H+1400),'zlbl'); addLabel('Offices',V((h.W-h.Wp)/2,wl+400,h.H+1400),'zlbl'); addLabel('South ↓',V(h.W/2,-900,0),'zlbl');
+    addLabel('Plant room',V(h.W-wl-h.Wp/2,wl+400,h.H+1400),'zlbl'); addLabel('South ↓',V(h.W/2,-900,0),'zlbl');
     if(S.units.some(u=>locOf(u)==='roof')) addLabel('Roof plant',V(h.W-1500,h.D-400,h.H+1400),'zlbl');
     if(S.units.some(u=>locOf(u)==='outdoor'&&!['grid','gasgrid','ev'].includes(defOf(u).glyph))) addLabel('Outdoors',V(h.W+1400,h.D+500,0),'zlbl');
     if(h.buried){ const bs=S.units.filter(u=>locOf(u)==='buried').map(box3),x0=Math.min(...bs.map(q=>q.x0))-600,x1=Math.max(...bs.map(q=>q.x1))+600,y0=Math.min(...bs.map(q=>q.y0))-600,y1=Math.max(...bs.map(q=>q.y1))+600,z0=Math.min(...bs.map(q=>q.z0))-300;

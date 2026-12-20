@@ -4,7 +4,7 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 
 ## Unreleased
 
-- 3D building: framed windows on three sides, an entrance door under a canopy, plant-room louvres, a plinth, a paved apron and the underground box for buried parts.
+- 3D building: rooms (reception, meeting room, open office, plant room) with a hall wall and doors (Show > Internal walls hides the walls between rooms, not the plant-room wall), framed windows on three sides, an entrance door under a canopy, plant-room louvres, a plinth, a paved apron and the underground box for buried parts.
 
 - 3D model: the house is gone; every system sits in the commercial building (flat roof, 4 m storeys, plant on the roof). The Building selector is removed.
 

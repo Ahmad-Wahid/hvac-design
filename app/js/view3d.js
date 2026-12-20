@@ -67,8 +67,12 @@ function siteLayout0(com){
   onWalls(wR,[{ax:'x',c:wl,s:1,a:xr0+gap,b:xr1-gap},{ax:'y',c:xr1,s:-1,a:wl+700,b:Dh-wl-gap},{ax:'y',c:xr0,s:1,a:wl+700,b:Dh-wl-gap}]);   // rooms: front wall (radiators under the windows), the far end wall, the wall to the plant room
   /* outdoors: air units on the side wall next to the plant room (300 mm clear of the wall, on a 150 mm plinth); meter boxes on the front wall 500 mm up */
   let oy=Dh-300,ox=-300; const meters=['grid','gasgrid','ev'];
-  const isIn=u=>/^fresh-air intake$/i.test(defOf(u).name); let iy=Dh-wl-700;
-  by.outdoor.filter(isIn).forEach(u=>{const f=fp(u); out[u.id]={X:-f.W,Y:iy-f.D,Z:1200,W:f.W,D:f.D,H:f.H,ex:f.W,or:{r:0,m:0},wall:1}; iy-=f.D+400;});   // a fresh-air intake is a louvre fixed flat on the outside of the plant room's end wall, its duct passing through the wall
+  const isIn=u=>/^fresh-air intake$/i.test(defOf(u).name),used={e:[],f:[],b:[]};
+  by.outdoor.filter(isIn).forEach(u=>{ const f=fp(u);      // a fresh-air intake is a louvre fixed flat on the outside of the plant room's wall nearest to the part it feeds (end wall, front or back wall), its duct passing through the wall
+    const ps=S.pipes.filter(p=>p.a.u===u.id||p.b.u===u.id),oth=ps.map(p=>out[p.a.u===u.id?p.b.u:p.a.u]).find(Boolean),c=oth?{x:oth.X+(oth.or&&oth.or.r%2?oth.D:oth.W)/2,y:oth.Y+(oth.or&&oth.or.r%2?oth.W:oth.D)/2}:{x:wl+Wp/2,y:Dh-wl-1500};
+    const ds={e:c.x,f:c.y,b:Dh-c.y},w=Object.keys(ds).sort((a,b)=>ds[a]-ds[b]||(a==='e'?-1:1))[0],lo=wl+gap,hi=w==='e'?Dh-wl-gap:wl+Wp-gap,len=f.D;
+    let t=Math.max(lo,Math.min(hi-len,(w==='e'?c.y:c.x)-len/2)); used[w].forEach(r=>{ if(t<r[1]+400&&t+len>r[0]-400) t=r[1]+400; }); used[w].push([t,t+len]);   // along the wall, level with the part it feeds; a second intake goes beside the first
+    out[u.id]=w==='e'?{X:-f.W,Y:t,Z:1200,W:f.W,D:f.D,H:f.H,ex:f.W,or:{r:0,m:0},wall:1}:w==='f'?{X:t,Y:-f.W,Z:1200,W:f.W,D:f.D,H:f.H,ex:f.D,or:{r:1,m:0},wall:1}:{X:t,Y:Dh,Z:1200,W:f.W,D:f.D,H:f.H,ex:f.D,or:{r:3,m:0},wall:1}; });
   by.outdoor.filter(u=>!meters.includes(defOf(u).glyph)&&!isIn(u)).forEach(u=>{const f=fp(u);if(oy-f.W<300&&oy<Dh-300){oy=Dh-300;ox-=2500;}
     out[u.id]={X:ox-f.D,Y:oy-f.W,Z:150,W:f.W,D:f.D,H:f.H,ex:f.D,or:{r:1,m:0}}; oy-=f.W+600;});   // turned so its long side runs along the wall
   let mx=wl+300; by.outdoor.filter(u=>meters.includes(defOf(u).glyph)).forEach(u=>{const f=fp(u);const ev=defOf(u).glyph==='ev';   // the EV post stands on the drive in front of the house

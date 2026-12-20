@@ -108,7 +108,9 @@ function liveModel(){
   const ems=pick('emit').filter(u=>!cold.has(u.id)).map(u=>{const sm=simOf(defOf(u));const e={u,id:u.id,kind:sm.k||'rad',cap:Math.max(.1,+lvRating(u,'cap')||1),...route(u)};
     if(e.tank>=0){const A=flood(u.id),B=flood(tkU[e.tank].id); e.pumpIds=pmU.filter(m=>A.has(m.id)&&B.has(m.id)).map(m=>m.id);} else e.pumpIds=[]; return e;});   // lead / lag order on a shared cylinder
   /* a cylinder serves hot-water taps or space heating, never both: tap water is held hot (50 °C and up) while radiators want a low flow temperature. An emitter piped to a tap cylinder gets no heat; it needs its own buffer tank, or a heating circuit piped to the source. */
-  const warns=[]; ems.forEach(e=>{ if(e.tank>=0&&taps.some(t=>t.tank===e.tank)){ warns.push((e.u.name||'A radiator')+' shares a cylinder with a hot-water tap — give heating its own buffer tank'); e.shared=true; e.tank=-1; e.pumpIds=[]; } });
+  const warns=[],shared=ems.filter(e=>e.tank>=0&&taps.some(t=>t.tank===e.tank));
+  shared.forEach(e=>{ e.shared=true; e.tank=-1; e.pumpIds=[]; e.pipes=[]; e.ids=[e.u.id]; });   // no supply: it draws nothing and no water is drawn on its pipes
+  if(shared.length) warns.push((shared.length>1?shared.length+' radiators share':(shared[0].u.name||'A radiator')+' shares')+' a cylinder with a hot-water tap — give heating its own buffer tank');
   /* heating circuits (radiators, underfloor): piped to heat sources directly or through pumps and heat buses; they take heat from every source they reach, after that source's cylinder */
   const routesTo=(u,goal)=>{const prev={[u.id]:null},q=[u.id],out=[];
     while(q.length){const id=q.shift();

@@ -4,6 +4,7 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 
 ## Unreleased
 
+- Psychrometric chart with state points: automatic points along the air path (fans, coils, heaters, mixing boxes, room), points on an air pipe (Inspect, + State point) and chart-only points; an editable table with processes, chart range, value table, SVG/PNG download at a set width, and optional labels and process tint on the air pipes (#95).
 - 3D building: rooms (reception, meeting room, open office, plant room) with fixed walls and doors that always show (pipes and wires run inside them, over or under doors and windows, or below the floor), framed windows on three sides, an entrance door under a canopy, plant-room louvres, a plinth, a paved apron and the underground box for buried parts.
 - 3D model: the house is gone; every system sits in the commercial building (flat roof, 4 m storeys, plant on the roof). The Building selector is removed.
 - Hot water and heating no longer share a tank: a radiator piped to a tap cylinder gets no heat and Simulate warns to add a buffer tank. New starter with a hot-water cylinder and a heating buffer on one heat pump.

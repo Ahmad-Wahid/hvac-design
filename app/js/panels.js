@@ -114,7 +114,7 @@ function renderSelection(){
     const p=pipeById(SEL.id); b.className='';
     b.innerHTML=`<div style="margin-bottom:8px"><b>${p.id}</b> · ${p.f==='p'||p.f==='d'?FLUIDS[p.f].name+' wire':FLUIDS[p.f].name+' pipe'}</div>
     <div class="small">${esc(p.a.u)}.${esc(p.a.p)} → ${esc(p.b.u)}.${esc(p.b.p)}</div>
-    <div class="fieldrow"><button class="btn" data-act="reverse">Reverse direction</button><button class="btn" data-act="delete">Delete</button></div>`;
+    <div class="fieldrow"><button class="btn" data-act="reverse">Reverse direction</button><button class="btn" data-act="delete">Delete</button></div>${p.f==='a'?`<div class="fieldrow"><button class="btn" data-act="psypt">+ State point</button></div><div class="small muted">Adds a point on this air pipe to the Psychro chart.</div>`:''}`;
   } else { b.className='boxin muted'; b.textContent=EMPTY_SEL; }
 }
 function initSelection(){
@@ -133,6 +133,7 @@ function initSelection(){
     const a=e.target.closest('[data-act]')?.dataset.act; if(!a) return;
     const u=SEL.kind==='unit'?unit(SEL.id):null;
     if(a==='delete'){ if(u)removeUnit(u.id); else if(SEL.kind==='pipe')S.pipes=S.pipes.filter(p=>p.id!==SEL.id); clearSel(); changed(); }
+    else if(a==='psypt'&&SEL.kind==='pipe'){psyAddPipePoint(SEL.id);}
     else if(a==='reverse'){const p=pipeById(SEL.id);[p.a,p.b]=[p.b,p.a];changed();}
     else if(!u) return;
     else if(a==='rotL'){turnUnit(u,3);}

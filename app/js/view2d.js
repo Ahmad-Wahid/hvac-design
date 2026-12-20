@@ -51,10 +51,10 @@ function arrowsFollowFlow(){
 }
 function pipesSVG(o={}){
   const routes={};S.pipes.forEach(p=>routes[p.id]=routePipe(p));
-  const arr=S.pipes; let out='';
+  const arr=S.pipes; let out=''; const tags=psyDrawTags()||{};
   arr.forEach((p,i)=>{
     const pts=routes[p.id]; if(pts.length<2) return;
-    const f=FLUIDS[p.f]||FLUIDS.w, col=f.color;
+    const f=FLUIDS[p.f]||FLUIDS.w, tg=tags[p.id], col=(tg&&tg.color)||f.color;
     const d=hopPath(pts,arr.slice(0,i).map(q=>routes[q.id]));
     const sel=!o.exp&&SEL.kind==='pipe'&&SEL.id===p.id;
     out+=`<g class="pp" data-pipe="${p.id}">`+(o.exp?'':`<path class="pipe-hit" d="${d}"/>`)+`<path class="pipe${sel?' sel':''}" d="${d}" stroke="${col}" stroke-width="1.5"${f.dash?` stroke-dasharray="${f.dash}"`:''}/>`;
@@ -64,6 +64,8 @@ function pipesSVG(o={}){
         const tri=(cx,cy,ax,ay,cls,on)=>`<polygon class="${cls}" style="${on?'':'display:none'}" points="${cx+ax*4},${cy+ay*4} ${cx-ax*2-ay*3},${cy-ay*2+ax*3} ${cx-ax*2+ay*3},${cy-ay*2-ax*3}" fill="${col}" stroke="none"/>`;
         out+=`<g class="parr" data-pipe-arrow="${p.id}" data-m="${m}">`+tri(mx,my,dx,dy,'mf',m==='f')+tri(mx,my,-dx,-dy,'mb',m==='b')+tri(mx+dx*3.5,my+dy*3.5,dx,dy,'mx',m==='bi')+tri(mx-dx*3.5,my-dy*3.5,-dx,-dy,'mx',m==='bi')+`</g>`;}
     }
+    if(tg&&tg.label){ let bi=1,bl=0;for(let k=1;k<pts.length;k++){const l=Math.abs(pts[k].x-pts[k-1].x)+Math.abs(pts[k].y-pts[k-1].y);if(l>bl){bl=l;bi=k;}}
+      const a=pts[bi-1],b=pts[bi]; out+=`<text x="${(a.x+b.x)/2}" y="${(a.y+b.y)/2-6}" font-size="10" font-weight="700" text-anchor="middle" fill="#1d2430" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none">${tg.label}</text>`; }
     out+='</g>';
   });
   return {svg:out,routes};

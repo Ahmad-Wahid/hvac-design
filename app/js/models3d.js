@@ -167,14 +167,15 @@ function model3(u,W,D,H){
     if(has(/steam/)) Bz(W*.3,D*.6,H*.3,'white',0,y0-D*.3,zt); }
   else if(g==='wheelhx') { if(has(/rotary/)) { Bz(W,D,H,'galv',0,0,z0); P(mn(W,H)*.85,mn(W,H)*.85,'wheel','-y',0,fy-.002,0); }
     else { Bz(W,D,H,'white',0,0,z0); P(W*.8,H*.8,'xflow','-y',0,fy-.002,0); [x0+W*.1,x1-W*.1].forEach(x=>B(.02,.02,.1,'dkgrey',x,fy-.01,0)); } }
+  else if(g==='trunk') { Bz(W,D,H,'galv',0,0,z0); for(let x=1;x<8;x++) Bz(.04,D*1.05,H*1.05,'dkgrey',x0+W*x/8,0,z0-H*.025); }
   else if(g==='duct') { ductSec(); if(has(/attenuator/)) P(W*.85,H*.85,'perf','-y',0,fy-.002,0);
-    else if(has(/fresh-air|intake/)) P(D*.9,H*.9,'louvre','-x',x0-.03,0,0);
+    else if(has(/fresh-air|intake|exhaust/)) P(D*.9,H*.9,'louvre','-x',x0-.03,0,0);
     else if(has(/variable|vav/)) { C(mn(D,H)*.3,W*.2,'galv','x',x0-W*.05,0,0,24); Bz(W*.25,.08,H*.35,'dkgrey',x0+W*.25,y0-.04,-H*.15); }
     else if(has(/mixing/)) P(W*.6,D*.7,'louvre','+z',0,0,zt+.002); }
   else if(g==='damper') { [y1-.015].forEach(y=>B(W,.03,H,'galv',0,y,0)); [z0+.015,zt-.015].forEach(z=>B(W,D,.03,'galv',0,0,z));
     const n=mx(2,Math.round(H/.12)); for(let i=0;i<n;i++){const b=B(W*.12,D-.06,.006,'galv',0,0,z0+H*(i+.5)/n);b.rotation.y=.6;} Bz(.08,.06,.12,'dkgrey',0,y1+.03,-.06); }
   else if(g==='filter') { ductSec(); P(W*.8,H*.8,'pleat','-y',0,fy-.002,0); B(.12,.02,.02,'dkgrey',0,fy-.012,H*.35); }
-  else if(g==='ahu') { [y0+D*.1,y1-D*.1].forEach(y=>Bz(W,.08,.1,'dark',0,y,z0)); const bh=H-.1; Bz(W,D,bh,'white',0,0,z0+.1);
+  else if(g==='ahu'||g==='ahuc') { [y0+D*.1,y1-D*.1].forEach(y=>Bz(W,.08,.1,'dark',0,y,z0)); const bh=H-.1; Bz(W,D,bh,'white',0,0,z0+.1);
     const n=mx(2,Math.round(W/.9)); for(let i=0;i<n;i++){const cx=x0+W*(i+.5)/n,dw=W/n; B(dw-.04,.006,bh-.08,'grey',cx,fy,z0+.1+bh/2); B(.03,.02,.12,'dkgrey',cx+dw*.35,fy-.012,z0+.1+bh*.55);}
     C(mn(bh,W/n)*.18,.01,'glass','y',x0+W*(n-.5)/n,fy-.008,z0+.1+bh*.72,24); }
   else if(g==='grille') { Bz(W*.9,D*.8,H*.9,'galv',0,D*.1,z0+H*.05); B(W,.02,H,'white',0,y0+.01,0); P(W*.9,H*.85,'louvre','-y',0,y0-.002,0); }

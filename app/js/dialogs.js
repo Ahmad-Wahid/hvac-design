@@ -32,6 +32,7 @@ function fillOptions(el){
   <h5 style="margin-top:4px">Canvas</h5>
   ${ck('showGrid','Dot grid')}${ck('showLabels','Part names')}${ck('flowArrows','Flow arrows on pipes')}${ck('colorFill','Tint symbols by part type')}${ck('hops','Hop over crossing pipes')}${ck('guides','Alignment guides while dragging')}
   <div class="row">Pipe routing <select class="f" id="optRoute"><option value="shortest">Shortest</option><option value="balanced">Balanced</option><option value="fewBends">Fewest bends</option></select></div>
+  <div class="row">Building type <select class="f" id="optBt" title="Commercial buildings add parts such as the air-handling unit to the library"><option value="house">House</option><option value="commercial">Commercial</option></select></div>
   <h5>Simulate</h5>
   ${ck('calmMotion','Calm mode — still pipes, fan and pump')}${ck('pyEngine','Calculate the day in the Python engine when the server offers it')}
   <h5>3D model</h5>
@@ -40,6 +41,7 @@ function fillOptions(el){
   <div class="row"><button class="btn" id="optReset">Reset to the heat-pump example</button></div>
   <div class="row"><button class="btn" id="optWipe">Forget saved settings and backups</button></div>`;
   el.querySelectorAll('[data-c]').forEach(i=>i.onchange=()=>{CFG[i.dataset.c]=i.checked;saveCfg();applyCfg();renderAll();});
+  const bt=el.querySelector('#optBt'); bt.value=S.bt||'house'; bt.onchange=()=>{S.bt=bt.value;changed();renderPalette();};
   const rt=el.querySelector('#optRoute'); rt.value=CFG.route; rt.onchange=()=>{CFG.route=rt.value;saveCfg();render2D();};
   el.querySelector('#optTidy3').onclick=()=>{CFG.mode3d='site';saveCfg();const s=$('#sel3d');if(s)s.value='site';tidy3D();toast('3D units separated',true);changed();};
   el.querySelector('#optReset').onclick=()=>{if(S.units.length&&!confirm('Replace the current drawing with the heat-pump example?'))return;if(liveOn())liveStop();loadTemplate(TPL[0]);el.style.display='none';renderAll();fitView2D();toast('Example restored',true);};

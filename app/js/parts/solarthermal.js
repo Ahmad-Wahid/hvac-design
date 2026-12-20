@@ -10,8 +10,8 @@ addParts([
 
 
 /* Starter: needs the heat pump, emitter and solar thermal families */
-addStarter({name:'Solar-assisted heat pump',desc:'Hybrid PV-thermal panel warming the source of a water-loop heat pump, which charges a cylinder that feeds a radiant panel',
- u:[['pvt','Hybrid PV-thermal panel',0,0.4],['pc','Circulator pump',1,0.4,'Collector pump'],['hp','Water-loop heat pump',2,0.4],['tank','Hot-water cylinder',3,0.4],['ph','Circulator pump',4,0.4,'Emitter pump'],['rp','Hydronic radiant panel',5,0.4]],
+addStarter({name:'Solar-assisted heat pump',desc:'Hybrid PV-thermal panel warming the source of a water-loop heat pump, which charges a buffer vessel that feeds a radiant panel',
+ u:[['pvt','Hybrid PV-thermal panel',0,0.4],['pc','Circulator pump',1,0.4,'Collector pump'],['hp','Water-loop heat pump',2,0.4],['tank','Buffer vessel',3,0.4],['ph','Circulator pump',4,0.4,'Emitter pump'],['rp','Hydronic radiant panel',5,0.4]],
  p:[['pvt','pc','y'],['pc','hp','y'],['hp','tank','w'],['tank','ph','w'],['ph','rp','w']]});
 
 /* Starter: the heat-pump hot-water loop with a flat-plate collector on its cylinder. The collector pump runs when the collector is hotter than the cylinder's bottom, and the heat enters the lower layer. */

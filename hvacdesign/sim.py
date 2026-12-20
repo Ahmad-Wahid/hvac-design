@@ -8,21 +8,24 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from .constants import (CLIMATES, CPW, DRAWS, LAYERS, OUTLETS, T_AMB)
+from .constants import (CLIMATES, CP_KJ, CPW, DRAWS, LAYERS, OUTLETS, PHYSICS, T_AMB)
 from .model import Model
 
 
 def outdoor(hour: float, climate: dict) -> float:
     """Outdoor air temperature, C, at a given hour of the day."""
-    return climate["mean"] + climate["amp"] * math.cos(2 * math.pi * (hour - 15) / 24) + 0.8 * math.sin(hour * 1.3 + 1)
+    o = PHYSICS["outdoor"]
+    return (climate["mean"] + climate["amp"] * math.cos(2 * math.pi * (hour - o["peak_hour"]) / 24)
+            + o["ripple_amp_c"] * math.sin(hour * o["ripple_rate"] + o["ripple_phase"]))
 
 
 def hp_perf(t_out: float, t_water: float, cap_rated: float):
     """Heating output (kW) and COP of an air-to-water heat pump at outdoor and storage-water temperature."""
-    tc, te = t_water + 5, t_out - 6
-    cap = (cap_rated * min(1.25, max(0.5, 1 + 0.028 * (t_out - 7)))
-           * min(1.1, max(0.7, 1 - 0.008 * (t_water - 40))))
-    cop = min(5.0, max(1.3, 0.42 * (tc + 273.15) / max(8.0, tc - te)))
+    p, a, w, c = PHYSICS["heat_pump"], PHYSICS["heat_pump"]["capacity_air"], PHYSICS["heat_pump"]["capacity_water"], PHYSICS["heat_pump"]["cop"]
+    tc, te = t_water + p["condenser_approach_k"], t_out - p["evaporator_approach_k"]
+    cap = (cap_rated * min(a["max_factor"], max(a["min_factor"], 1 + a["slope_per_c"] * (t_out - a["reference_c"])))
+           * min(w["max_factor"], max(w["min_factor"], 1 - w["slope_per_c"] * (t_water - w["reference_c"]))))
+    cop = min(c["max"], max(c["min"], c["factor"] * (tc + 273.15) / max(c["lift_floor_k"], tc - te)))
     return cap, cop
 
 
@@ -80,8 +83,8 @@ class _Tank:
         self.UA = t.UA
         self.ci = min(n - 1, max(0, math.floor(n * t.sensor / 100)))
         self.hys = t.hys
-        self.T = [48.0] * n
-        self.Tw = 48.0
+        self.T = [float(PHYSICS["tank"]["initial_c"])] * n
+        self.Tw = float(PHYSICS["tank"]["initial_c"])
         self.hps = [k for k, h in enumerate(hps) if h.tank == i]
 
 
@@ -99,6 +102,7 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
         raise ValueError("cannot simulate: " + model.why)
     C = CLIMATES[climate]
     N, Tm, cp, Tamb = LAYERS, C["mains"], CPW, T_AMB
+    CT, DF, TK = PHYSICS["control"], PHYSICS["defrost"], PHYSICS["tank"]
     nT, nH, nP = len(model.tanks), len(model.hps), len(model.taps)
     tot_vol = sum(t.vol for t in model.tanks) or 1
     tk = [_Tank(t, i, model.hps) for i, t in enumerate(model.tanks)]
@@ -109,7 +113,7 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
         oi = next((i for i, o in enumerate(OUTLETS) if o["kind"] == p.kind), 0)
         for s, d, o in DRAWS:
             if o == oi:
-                ev.append(((s + p.rank * 11) % 1440, max(1, _round(d * demand)), k))
+                ev.append(((s + p.rank * PHYSICS["taps"]["stagger_min"]) % 1440, max(1, _round(d * demand)), k))
     for e in extra:
         k = next((i for i, t in enumerate(model.taps) if t.id == e["tap"]), -1)
         if k >= 0:
@@ -148,7 +152,7 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
                     act.append((k, t, sp, frac, top0[t] if frac >= 1 else sp["T"]))
             ask = [0.0] * nT
             for k, t, sp, frac, td_ in act:
-                ask[t] += sp["flow"] * frac * 4.186 / 60 * max(0.0, top0[t] - Tm)
+                ask[t] += sp["flow"] * frac * CP_KJ / 60 * max(0.0, top0[t] - Tm)
             dlim = [T.dis / ask[t] if (T.dis > 0 and ask[t] > T.dis) else 1.0 for t, T in enumerate(model.tanks)]
             for k, t, sp, frac, Td in act:
                 q = sp["flow"] * dlim[t]
@@ -160,7 +164,7 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
                     vt += q
                     ed += q * cp * (Td - Tm)
                     min_del = min(min_del, Td)
-                    if Td < sp["T"] - 3:
+                    if Td < sp["T"] - PHYSICS["taps"]["lukewarm_k"]:
                         lukemin += 1
                     if dlim[t] < 1:
                         lim_dis += 1
@@ -169,16 +173,18 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
             qth, pel, cop, dfr = [0.0] * nH, [0.0] * nH, [0.0] * nH, [False] * nH
             for t in tk:
                 ctrl = t.T[t.ci]
-                t.Tw = (t.T[0] + t.T[1] + t.T[2] + t.T[3]) / 4
+                t.Tw = sum(t.T[:TK["heat_layers"]]) / TK["heat_layers"]
                 for stage, k in enumerate(t.hps):
                     s = hs[k]
                     if s.on:
                         s.on_for += 1
-                        if s.on_for >= 8 and (ctrl >= setpoint - 3 * stage or t.T[0] >= setpoint + 3 or t.T[0] >= 59):
+                        if s.on_for >= CT["min_on_min"] and (ctrl >= setpoint - CT["stop_stage_k"] * stage
+                                                             or t.T[0] >= setpoint + CT["bottom_stop_offset_c"]
+                                                             or t.T[0] >= CT["bottom_stop_c"]):
                             s.on, s.off_for, s.def_left, s.run_acc = False, 0, 0, 0
                     else:
                         s.off_for += 1
-                        if s.off_for >= 3 and ctrl < setpoint - t.hys - 4 * stage:
+                        if s.off_for >= CT["min_off_min"] and ctrl < setpoint - t.hys - CT["start_stage_k"] * stage:
                             s.on, s.on_for = True, 0
                             if rec:
                                 hs_starts[k] += 1
@@ -186,14 +192,14 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
                         cap_k, cop_k = hp_perf(t_out, t.Tw, model.hps[k].cap)
                         Q, Pe = cap_k, cap_k / cop_k
                         cop[k] = cop_k
-                        if t_out < 5:
+                        if t_out < DF["below_c"]:
                             s.run_acc += 1
-                            if s.run_acc >= 45:
-                                s.def_left, s.run_acc = 4, 0
+                            if s.run_acc >= DF["after_run_min"]:
+                                s.def_left, s.run_acc = DF["duration_min"], 0
                         if s.def_left > 0:
                             s.def_left -= 1
                             dfr[k] = True
-                            Q, Pe = 0.0, 0.22 * model.hps[k].cap
+                            Q, Pe = 0.0, DF["power_fraction_of_rated"] * model.hps[k].cap
                         qth[k], pel[k] = Q, Pe
                         if rec:
                             run_min += 1
@@ -214,21 +220,21 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
                     if rec:
                         lim_chg += 1
 
-            # physics, 4 sub-steps of a quarter minute per storage
-            dt = 0.25
+            # physics, TK["substeps_per_minute"] sub-steps per minute per storage
+            dt = 1 / TK["substeps_per_minute"]
             loss_kw = [0.0] * nT
             for ti, t in enumerate(tk):
                 T, m = t.T, t.m
                 Qt = sum(qth[k] for k in t.hps)
-                for _ in range(4):
+                for _ in range(TK["substeps_per_minute"]):
                     f = qhT[ti] * dt / m
                     if f > 0:
                         for k in range(N - 1, 0, -1):
                             T[k] += f * (T[k - 1] - T[k])
                         T[0] += f * (Tm - T[0])
                     if Qt > 0:
-                        dT = Qt * dt / 60 / 4 / (m * cp)
-                        for k in range(4):
+                        dT = Qt * dt / 60 / TK["heat_layers"] / (m * cp)
+                        for k in range(TK["heat_layers"]):
                             T[k] += dT
                     loss_e = 0.0
                     for k in range(N):
@@ -238,14 +244,14 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
                     loss_kw[ti] += loss_e * 60
                     if rec:
                         eloss += loss_e
-                    for _it in range(6):                    # mix any inversion
+                    for _it in range(TK["mix_passes"]):                    # mix any inversion
                         for k in range(N - 1):
                             if T[k] > T[k + 1] + 1e-9:
                                 a = (T[k] + T[k + 1]) / 2
                                 T[k] = T[k + 1] = a
                     for k in range(N):
-                        if T[k] > 62:
-                            T[k] = 62.0
+                        if T[k] > TK["max_c"]:
+                            T[k] = float(TK["max_c"])
 
             if rec:
                 pp = [pi.pw if any(hs[k].on for k in pi.ks) else 0.0 for pi in model.pumps]
@@ -261,7 +267,7 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
                 qc += sum_q / 60
                 store = [sum(t.T[k] * model.tanks[ti].vol for ti, t in enumerate(tk)) / tot_vol for k in range(N)]
                 tq = [{"chg": sum(qth[k] for k in t.hps),
-                       "dis": qhT[ti] * 4.186 / 60 * max(0.0, top0[ti] - Tm),
+                       "dis": qhT[ti] * CP_KJ / 60 * max(0.0, top0[ti] - Tm),
                        "loss": loss_kw[ti],
                        "chg_lim": any(chg_lim[k] for k in t.hps),
                        "dis_lim": dlim[ti] < 1} for ti, t in enumerate(tk)]
@@ -270,7 +276,7 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
                     w = tk[hh.tank].Tw if hh.tank >= 0 else None
                     hp_rec.append({"on": hs[k].on, "defrost": dfr[k], "q": qth[k], "p": pel[k], "cop": cop[k],
                                    "starts": hs_starts[k], "limited": chg_lim[k],
-                                   "supply_c": (w + 8 if hs[k].on else w) if w is not None else 20.0})
+                                   "supply_c": (w + TK["supply_offset_c"] if hs[k].on else w) if w is not None else 20.0})
                 tr.append({"minute": i, "outdoor": t_out, "store": store, "tk": [list(t.T) for t in tk],
                            "draw_lpm": qhT, "tq": tq, "hp": hp_rec,
                            "taps": [{"flow": fl[j], "temp": td[j], "target": tgt[j]} for j in range(nP)],

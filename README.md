@@ -7,7 +7,7 @@ tap draw-offs, animated on the schematic and charted underneath. The run ends by
 **Try it: https://ahmad-wahid.github.io/hvac-design/** (runs entirely in your browser; the Python engine is used when you run `serve.py` locally).
 
 - 4 parts: air-to-water heat pump, circulator pump, hot-water cylinder, hot-water tap
-- **The Live demo simulates whatever is drawn**: every heat pump, cylinder, pump and tap takes part. The pipes decide which heat pump charges which cylinder and which tap draws from which. A second heat pump on the same cylinder works as a lag unit. Ratings (heat-pump kW, cylinder kWh, losses and limits, tap profile) are set per part in the Inspect panel. To make a new part type simulable, give its glyph a role in `LV_ROLE` in `js/live.js`.
+- **The Live demo simulates whatever is drawn**: every heat pump, cylinder, pump and tap takes part. The pipes decide which heat pump charges which cylinder and which tap draws from which. A second heat pump on the same cylinder works as a lag unit. Ratings (heat-pump kW, cylinder kWh, losses and limits, tap profile) are set per part in the Inspect panel. To make a new part type simulable, give its glyph a role in `roles_by_glyph` in `hvacdesign/physics.json` (then run `python3 tools/generate_physics.py`).
 - Moving parts move: the charge pump's impeller and the heat pump's outdoor fan turn while they run, faster under load, and stop when they stop. Rotors are drawn by `lvRotor()` in `js/live.js`, so a wind turbine or fan coil is one registry entry. Calm mode (Options) freezes all motion.
 - Any storage can show a stored-heat gauge (tick "Show stored-heat gauge" in the Inspect panel; off by default): a bar beside it that rises and falls, plus kWh and % (0 % = all water at mains temperature, 100 % = all of it at the set-point). `lvStore()` in `js/live.js` is the one place that defines it, so any future storage gets the same gauge.
 - Electricity is for the whole system: each heat pump's compressor (and defrost) plus every circulator pump, which draws its own rated power (Inspect panel, default 50 W) while a heat pump in its circuit runs. Daily COP is therefore a whole-system figure.
@@ -36,7 +36,8 @@ app/
   js/templates.js   the starter system
   js/core.js        model, routing, history
   js/view2d.js      schematic view
-  js/live.js        24 h live simulation    js/panels.js   parts library + inspector
+  js/live.js        24 h live simulation    js/physics.js  generated physics data (from hvacdesign/physics.json)
+  js/panels.js      parts library + inspector
   js/dialogs.js     options, air chart, guide, starter popup
   js/main.js        start-up, welcome, shortcuts
 ```
@@ -72,7 +73,7 @@ port of `app/js/live.js` and is checked against it: `tests/golden.json` holds th
 python3 -m unittest discover -s tests -t .
 ```
 
-If you change the physics in `app/js/live.js`, port the change to `hvacdesign/sim.py` and regenerate `tests/golden.json`.
+The fixed data and physics coefficients live in one place, `hvacdesign/physics.json` (see `docs/physics.md` for why). Python reads it directly; `python3 tools/generate_physics.py` writes the same values to `app/js/physics.js`, which the page loads before `live.js`. To change a number, edit the JSON file, run the generator, and run the tests. Structural changes to the minute loop still need a mirrored edit in `app/js/live.js` and `hvacdesign/sim.py`, checked against `tests/golden.json`.
 
 ### The app uses it
 

@@ -169,7 +169,7 @@ function model3(u,W,D,H){
     else { Bz(W,D,H,'white',0,0,z0); P(W*.8,H*.8,'xflow','-y',0,fy-.002,0); [x0+W*.1,x1-W*.1].forEach(x=>B(.02,.02,.1,'dkgrey',x,fy-.01,0)); } }
   else if(g==='trunk') { Bz(W,D,H,'galv',0,0,z0); for(let x=1;x<8;x++) Bz(.04,D*1.05,H*1.05,'dkgrey',x0+W*x/8,0,z0-H*.025); }
   else if(g==='duct') { ductSec(); if(has(/attenuator/)) P(W*.85,H*.85,'perf','-y',0,fy-.002,0);
-    else if(has(/fresh-air|intake/)) P(D*.9,H*.9,'louvre','-x',x0-.03,0,0);
+    else if(has(/fresh-air|intake|exhaust/)) P(D*.9,H*.9,'louvre','-x',x0-.03,0,0);
     else if(has(/variable|vav/)) { C(mn(D,H)*.3,W*.2,'galv','x',x0-W*.05,0,0,24); Bz(W*.25,.08,H*.35,'dkgrey',x0+W*.25,y0-.04,-H*.15); }
     else if(has(/mixing/)) P(W*.6,D*.7,'louvre','+z',0,0,zt+.002); }
   else if(g==='damper') { [y1-.015].forEach(y=>B(W,.03,H,'galv',0,y,0)); [z0+.015,zt-.015].forEach(z=>B(W,D,.03,'galv',0,0,z));

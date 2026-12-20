@@ -9,6 +9,7 @@ addParts([
 ['Air main duct (trunk)','A','trunk','MAIN',{p:'R50:a=main>bi,L50:a=end>bi,B10:a=b1>bi,B26:a=b2>bi,B42:a=b3>bi,B58:a=b4>bi,B74:a=b5>bi,B90:a=b6>bi',w:160,h:34,grp:'Distribution',com:true}],
 ['Air mixing box','A','duct','MIX',{p:'L25:a=oa>in,L75:a=ra>in,R50:a=out>out',w:60,h:30,grp:'Distribution'}],
 ['Fresh-air intake','A','duct','OA',{p:'R50:a=out>out',w:44,h:30,grp:'Distribution'}],
+['Exhaust-air outlet','A','duct','EA',{p:'L50:a=in>in',w:44,h:30,grp:'Distribution'}],
 ['Variable-air-volume box','A','duct','VAV',{p:'L50:a=in>in,R50:a=out>out',w:60,h:30,grp:'Distribution'}],
 ['Duct attenuator','A','duct','',{p:'L50:a=in>in,R50:a=out>out',w:50,h:28,grp:'Distribution'}],
 ['Ceiling air diffuser','T','diff','',{p:'T50:a=in>in',w:44,h:34,grp:'Loads and draw-off'}],
@@ -40,11 +41,11 @@ addStarter({name:'Dehumidifying air handler',climate:'summer',desc:'Fresh air, c
  u:[['fa','Fresh-air intake',0,0],['cc','Chilled-water coil',1,0],['rh','Electric duct heater',2,0,'Reheater',{s:{cap:6}}],['fan','Air fan',3,0],['sp','Occupied space',4,0],['ch','Water chiller',1,1.5,'Water chiller',{s:{cap:45}}],['bf','Buffer vessel',2.3,1.5,'Chilled buffer']],
  p:[['fa','cc','a'],['cc','rh','a'],['rh','fan','a'],['fan','sp','a'],['ch.chw_out','bf','c'],['bf','cc.w_in','c'],['cc.w_out','ch.chw_in','c']]});
 
-addStarter({name:'Commercial air-handling unit',climate:'summer',bt:'commercial',desc:'One commercial AHU on a summer day: mixing box with a dry-bulb economizer, filters, heating and cooling coils, supply and return fans, a supply main and a return main in the ceiling, a VAV box and ceiling diffuser for each of two zones, a return grille, a heat wheel, and a chiller for the cooling coil. Charts: air temperatures, coil loads and the outdoor-air share. Switch the economizer to enthalpy, or the climate to mild or winter, to see free cooling and heating',
- u:[['oa','Fresh-air intake',0,0],['ahu','Commercial air-handling unit',1.3,0.6,null,{s:{wheel:60}}],['sm','Air main duct (trunk)',2.4,0,'Supply main',{loc:'room',X:450,Y:7550,Z:3500}],['rm','Air main duct (trunk)',2.4,1.1,'Return main',{loc:'room',X:4063,Y:8950,Z:3500}],
+addStarter({name:'Commercial air-handling unit',climate:'summer',bt:'commercial',desc:'One commercial AHU on a summer day: mixing box with a dry-bulb economizer, filters, heating and cooling coils, supply and return fans, a supply main and a return main in the ceiling, a VAV box and ceiling diffuser for each of two zones, a return grille, an exhaust outlet, a heat wheel, and a chiller for the cooling coil. Charts: air temperatures, coil loads and the outdoor-air share. Switch the economizer to enthalpy, or the climate to mild or winter, to see free cooling and heating',
+ u:[['oa','Fresh-air intake',0,0],['ex','Exhaust-air outlet',0,2.2,null,{loc:'roof',X:19600,Y:11300}],['ahu','Commercial air-handling unit',1.3,0.6,null,{s:{wheel:60}}],['sm','Air main duct (trunk)',2.4,0,'Supply main',{loc:'room',X:450,Y:7550,Z:3500}],['rm','Air main duct (trunk)',2.4,1.1,'Return main',{loc:'room',X:4063,Y:8950,Z:3500}],
   ['v1','Variable-air-volume box',3.8,0,'VAV box 1',{loc:'room',X:1000,Y:8300,Z:2800}],['v2','Variable-air-volume box',3.8,0.5,'VAV box 2',{loc:'room',X:6900,Y:8300,Z:2800}],
   ['z1','Zone (displacement ventilation)',5,0,'Zone 1',{loc:'room',X:2000,Y:7000}],['z2','Zone (displacement ventilation)',5,1,'Zone 2',{loc:'room',X:8000,Y:7000}],['ch','Water chiller',0.2,2.2,'Water chiller',{s:{cap:60}}],['bf','Buffer vessel',1.6,2.4,'Chilled buffer']],
- p:[['oa','ahu.oa_in','a'],['ahu.sa_out','sm.main','a'],['sm.b1','v1.in','a'],['v1.out','z1.supply','a'],['sm.b5','v2.in','a'],['v2.out','z2.supply','a'],['z1.return','rm.b1','a'],['z2.return','rm.b5','a'],['rm.main','ahu.ra_in','a'],['ch.chw_out','bf','c'],['bf','ahu.chw_in','c'],['ahu.chw_out','ch.chw_in','c']]});
+ p:[['oa','ahu.oa_in','a'],['ahu.sa_out','sm.main','a'],['ahu.ea_out','ex','a'],['sm.b1','v1.in','a'],['v1.out','z1.supply','a'],['sm.b5','v2.in','a'],['v2.out','z2.supply','a'],['z1.return','rm.b1','a'],['z2.return','rm.b5','a'],['rm.main','ahu.ra_in','a'],['ch.chw_out','bf','c'],['bf','ahu.chw_in','c'],['ahu.chw_out','ch.chw_in','c']]});
 
 /* How the live demo runs these parts: role, kind and default ratings */
 simParts({
@@ -65,4 +66,5 @@ simParts({
   'Ceiling air diffuser':{r:'apass'},
   'Extract grille':{r:'apass'},
   'Fresh-air intake':{r:'apass'},
+  'Exhaust-air outlet':{r:'apass'},
   'Electric duct heater':{r:'aheat',k:'elec',d:{cap:3}}});

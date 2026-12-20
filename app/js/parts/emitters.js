@@ -27,7 +27,7 @@ addStarter({name:'Pool heating by heat pump',desc:'Air-to-water heat pump, plate
 addStarter({name:'Heat pump with radiators and hot water',desc:'Air-to-water heat pump on a heat bus feeding a cylinder with a tap and a radiator circuit on a weather-compensated heat curve',
  u:[['hp','Air-to-water heat pump',0,0],['p1','Circulator pump',1,0,'Heat pump pump'],['hb','Heat bus',2,0],['tank','Hot-water cylinder',3,-0.5],['t1','Hot-water tap',4,-0.5,'Kitchen tap'],['rc','Radiator heating circuit',3,0.9]],
  p:[['hp','p1'],['p1','hb'],['hb','tank'],['tank','t1'],['hb','rc']]});
-addStarter({name:'Heat pump with separate hot-water and heating tanks',desc:'One air-to-water heat pump charges two tanks through their own pumps: a hot-water cylinder for the taps and a buffer vessel for the radiators. A radiator piped to a tap cylinder gets no heat, because tap water and heating water are not stored together',
+addStarter({name:'Heat pump with separate hot-water and heating tanks',desc:'One air-to-water heat pump charges two tanks through their own pumps, hot water first: a cylinder for the taps and a buffer vessel for the radiators. A radiator piped to a tap cylinder gets no heat, because tap water and heating water are not stored together',
  u:[['hp','Air-to-water heat pump',0,0.1],['p1','Circulator pump',1,-0.5,'Hot-water pump'],['p2','Circulator pump',1,0.8,'Heating pump'],['tank','Hot-water cylinder',2,-0.5],['buf','Buffer vessel',2,0.8],['t1','Hot-water tap',3,-0.5,'Kitchen tap'],['r1','Wall radiator',3,0.5],['r2','Wall radiator',3,1.2]],
  p:[['hp','p1'],['p1','tank'],['hp','p2'],['p2','buf'],['tank','t1'],['buf','r1'],['buf','r2']]});
 

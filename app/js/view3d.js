@@ -167,8 +167,22 @@ function routeScore(pts,f,obst,done){
     done.forEach(d=>{ const tol=pipeRad3(f)+pipeRad3(d.f)+40;
       for(let j=1;j<d.pts.length-2;j++){ const m=segMeet(a,b,d.pts[j],d.pts[j+1],tol);
         if(m==='overlap'){s+=4000;cr++;} else if(m==='cross'){ s+=f===d.f?3000:1500; cr++; } } }); }   // two runs that touch where they cross: worst between runs of the same kind
-  return {s:s+len+(pts.length-2)*120,cr};
+  const h=CFG.pipes3!=='exposed'&&house3(); let inner=0;
+  if(h){ const {op,sol}=blockBoxes3(h);
+    for(let i=1;i<pts.length-1;i++) op.forEach(bx=>{ if(segHitsBox(pts[i],pts[i+1],bx)) s+=20000; });
+    for(let i=0;i<pts.length-1;i++) if(!innerSeg3(h,pts[i],pts[i+1])) sol.forEach(bx=>{ if(segHitsBox(pts[i],pts[i+1],bx)) s+=20000; });
+    for(let i=1;i<pts.length;i++) if(pts[i].z<0&&pts[i-1].z<0){ const l=Math.abs(pts[i].x-pts[i-1].x)+Math.abs(pts[i].y-pts[i-1].y); s+=l*(l>2500?1.5:.2); } }   // below the floor costs extra: a short dip under a door is fine, a long run under the floor only when the walls have no way   // a leg across a room may not go through a wall between rooms: only through a door gap   // a run in a wall must not go through a door or a window: it passes over or under it   // runs inside the walls between rooms score as shorter, so pipes and wires use them too
+  if(h) for(let i=1;i<pts.length-2;i++) if(innerSeg3(h,pts[i],pts[i+1])) inner+=Math.abs(pts[i+1].x-pts[i].x)+Math.abs(pts[i+1].y-pts[i].y);
+  let open=0; if(h) for(let i=1;i<pts.length-2;i++) if(!segHidden3(pts[i],pts[i+1])) open+=Math.abs(pts[i+1].x-pts[i].x)+Math.abs(pts[i+1].y-pts[i].y)+Math.abs(pts[i+1].z-pts[i].z);   // a run out in a room (not in a wall) costs three times its length: pipes come out of the wall only beside their part
+  let bends=0,high=0; for(let i=1;i<pts.length-1;i++) if(segAxis(pts[i-1],pts[i])!==segAxis(pts[i],pts[i+1])) bends++;   // only real bends count, not a point on a straight run
+  if(h) for(let i=1;i<pts.length-2;i++) if(pts[i].z>2000&&pts[i+1].z>2000) high+=Math.abs(pts[i+1].x-pts[i].x)+Math.abs(pts[i+1].y-pts[i].y);   // runs low in the wall first, as heating pipes are laid; up over the doors only when that is shorter
+  return {s:s+len-inner*.75+open*2+high*.2+bends*120,cr};
 }
+const _bb3={};
+function blockBoxes3(h){ const k=hkey3(h); if(_bb3[k]) return _bb3[k]; const R=roomWalls3(h);   // the doors and windows a run must not pass through, and the solid walls between rooms
+  return _bb3[k]={op:openings3(h).map(o=>o.f==='y'?{x0:o.lo,x1:o.hi,y0:o.v-150,y1:o.v+150,z0:o.z0,z1:o.z1}:{x0:o.v-150,x1:o.v+150,y0:o.lo,y1:o.hi,z0:o.z0,z1:o.z1}),
+    sol:R.pieces.map(q=>q.f==='y'?{x0:q.a,x1:q.b,y0:q.v-R.t/2+20,y1:q.v+R.t/2-20,z0:0,z1:h.H}:{x0:q.v-R.t/2+20,x1:q.v+R.t/2-20,y0:q.a,y1:q.b,z0:0,z1:h.H})}; }
+function innerSeg3(h,a,b){ return WDEP3.some(dp=>wallLines3(h,dp).slice(5).some(L=>onLine3(L,a)&&onLine3(L,b))); }
 function routeOne(p,done){
   const ua=unit(p.a.u),ub=unit(p.b.u); if(!ua||!ub) return null;
   const pa=findPort(ua,p.a.p),pb=findPort(ub,p.b.p); if(!pa||!pb) return null;
@@ -177,8 +191,8 @@ function routeOne(p,done){
   const obst=S.units.filter(u=>u.id!==ua.id&&u.id!==ub.id&&!['zone','green'].includes(defOf(u).glyph)).map(u=>shrinkBox(box3(u),20));
   const walk=(steps)=>{let cur={...S0};const pts=[{...A.p},{...S0}];steps.forEach(([ax,v])=>{if(Math.abs(cur[ax]-v)>.5){cur={...cur,[ax]:v};pts.push({...cur});}});
     ['x','y','z'].forEach(ax=>{if(Math.abs(cur[ax]-S1[ax])>.5){cur={...cur,[ax]:S1[ax]};pts.push({...cur});}}); pts.push({...B.p}); return pts;};
-  const cands=[]; const hs=CFG.pipes3!=='exposed'&&house3();
-  if(hs) hiddenCands(hs,A,B,S0,S1).forEach(c=>cands.push(c));   // in the walls: across to the nearest wall, along inside the walls, out beside the other part
+  const cands=[]; let hs=CFG.pipes3!=='exposed'&&house3(),hc=hs?hiddenCands(hs,A,B,S0,S1):[]; if(!hc.length) hs=false;
+  if(hs) hc.forEach(c=>cands.push(c));   // in the walls: across to the nearest wall, along inside the walls, out beside the other part
   else [['x','y','z'],['x','z','y'],['y','x','z'],['y','z','x'],['z','x','y'],['z','y','x']].forEach(o=>cands.push(walk(o.map(ax=>[ax,S1[ax]]))));
   /* other routes: run at another height, and/or in another lane beside the direct line */
   if(!hs){ const zMin=Math.min(S0.z,S1.z)<0?Math.min(S0.z,S1.z):60,zTop=Math.max(S0.z,S1.z),zs=[S0.z,S1.z];
@@ -193,8 +207,29 @@ function routeOne(p,done){
 /* runs in the walls (site placement): a pipe or cable leaves its part, goes across to the nearest wall, runs inside the walls
    (outer walls and the plant-room wall) at one height, and comes out again beside the other part; the part inside a wall shows see-through */
 const WDEP3=[0,85,-85];   // depths inside a wall (it is 250 mm thick), so a riser and a run in the same wall pass each other
-function wallLines3(h,d=0){ const wl=SITE.wall,x0=wl/2+d,x1=h.W-wl/2-d,y0=wl/2+d,y1=h.D-wl/2-d,xp=h.W-wl*1.5-h.Wp+d;
-  return [{f:'y',v:y0,lo:x0,hi:x1},{f:'y',v:y1,lo:x0,hi:x1},{f:'x',v:x0,lo:y0,hi:y1},{f:'x',v:x1,lo:y0,hi:y1},{f:'x',v:xp,lo:y0,hi:y1}]; }
+/* the walls between rooms, fixed by the building's size: a hall wall across the front strip (35 % of the depth) with a door in each room, and a divider that keeps clear of the entrance door
+   (reception beside the door, the meeting room next to it). A piece is a straight run: f = 'y' runs along x at y = v, f = 'x' runs along y at x = v, from a to b. */
+function roomWalls3(h){ const wl=SITE.wall,t=200,ox0=wl,ox1=h.W-h.Wp-3*wl,oy0=wl,oy1=h.D-wl,xc=(ox0+ox1)/2,hy=Math.round(oy0+(oy1-oy0)*.35);
+  const xd=xc+1500<=ox1-3000?xc+2600:xc-1500>=ox0+3000?xc-2600:null,pieces=[],rooms=[];
+  const doors=[],hall=(a,b)=>{const m=(a+b)/2,g=Math.min(500,(b-a)/2-200); pieces.push({f:'y',v:hy,a,b:m-g},{f:'y',v:hy,a:m+g,b}); doors.push({f:'y',v:hy,lo:m-g,hi:m+g,z0:0,z1:2100});};   // a hall-wall run with a 1 m door in the middle
+  if(xd!=null){ hall(ox0,xd); hall(xd,ox1); pieces.push({f:'x',v:xd,a:oy0,b:hy+t/2});
+    const west=xc<xd; rooms.push({name:west?'Reception':'Meeting room',x0:ox0,x1:xd,y0:oy0,y1:hy},{name:west?'Meeting room':'Reception',x0:xd,x1:ox1,y0:oy0,y1:hy}); }
+  else { hall(ox0,ox1); rooms.push({name:'Reception',x0:ox0,x1:ox1,y0:oy0,y1:hy}); }
+  rooms.push({name:'Open office',x0:ox0,x1:ox1,y0:hy,y1:oy1});
+  return {t,pieces,rooms,doors}; }
+/* every opening a run cannot pass through: the doors between rooms, the entrance door and the windows (the same sizes as drawn in drawHouse) */
+const _op3={}; const openings3=h=>_op3[hkey3(h)]||(_op3[hkey3(h)]=openings3_(h));
+function openings3_(h){ const wl=SITE.wall,lw=h.W-h.Wp-3*wl,xc=(wl+lw)/2,out=[...roomWalls3(h).doors],zw0=h.H/2+200-800,zw1=h.H/2+200+800;
+  out.push({f:'y',v:wl/2,lo:xc-900,hi:xc+900,z0:0,z1:2400});
+  [wl/2,h.D-wl/2].forEach((v,k)=>{for(let x=wl+600;x+1800<lw;x+=2400){ if(k===0&&Math.abs(x+900-xc)<1900) continue; out.push({f:'y',v,lo:x,hi:x+1800,z0:zw0,z1:zw1}); }});
+  for(let y=wl+1200;y+1800<h.D-wl;y+=2400) out.push({f:'x',v:wl/2,lo:y,hi:y+1800,z0:zw0,z1:zw1});
+  return out; }
+const _wl3={}; const hkey3=h=>h.W+'|'+h.D+'|'+h.Wp+'|'+h.H;   // the walls depend only on the building's size: worked out once per size
+function wallLines3(h,d=0){ const k=hkey3(h)+'|'+d; return _wl3[k]||(_wl3[k]=wallLines3_(h,d)); }
+function wallLines3_(h,d=0){ const wl=SITE.wall,x0=wl/2+d,x1=h.W-wl/2-d,y0=wl/2+d,y1=h.D-wl/2-d,xp=h.W-wl*1.5-h.Wp+d;
+  const ox1=h.W-h.Wp-3*wl,G={}; roomWalls3(h).pieces.forEach(q=>{const k=q.f+q.v,g=G[k]||(G[k]={f:q.f,v:q.v+d,lo:1e9,hi:-1e9,inner:true}); g.lo=Math.min(g.lo,q.a<=wl+1?wl/2+d:q.a); g.hi=Math.max(g.hi,q.f==='y'&&q.b>=ox1-1?xp:q.b);});   // one line per wall (door gaps stay on it: a run passes over or under them); ends reach the outer walls
+  const inner=Object.values(G);   // the fixed walls between rooms: runs may follow them too, ending in the outer walls
+  return [{f:'y',v:y0,lo:x0,hi:x1},{f:'y',v:y1,lo:x0,hi:x1},{f:'x',v:x0,lo:y0,hi:y1},{f:'x',v:x1,lo:y0,hi:y1},{f:'x',v:xp,lo:y0,hi:y1},...inner]; }
 const onLine3=(L,q)=>{const o=L.f==='x'?'y':'x';return Math.abs(q[L.f]-L.v)<1&&q[o]>=L.lo-1&&q[o]<=L.hi+1;};
 function wallSnap3(h,q,slide,nth,dp){   // the nth-nearest wall to q (0 = nearest), the point slid along it
   return wallLines3(h,dp).map(L=>{const o=L.f==='x'?'y':'x',t=Math.max(L.lo,Math.min(L.hi,q[o]+(slide||0))),c={[L.f]:L.v,[o]:t};return {c,d:Math.hypot(c.x-q.x,c.y-q.y)};}).sort((a,b)=>a.d-b.d)[nth||0].c; }
@@ -202,16 +237,23 @@ function wallPath3(h,p,q,dp){   // shortest way from p to q along the wall lines
   const Ls=wallLines3(h,dp),nodes=[p,q]; Ls.forEach(L=>{const o=L.f==='x'?'y':'x';[L.lo,L.hi].forEach(t=>nodes.push({[L.f]:L.v,[o]:t}));});
   Ls.forEach((L,i)=>Ls.forEach((M,j)=>{if(j<=i||L.f===M.f)return;const c={[L.f]:L.v,[M.f]:M.v};if(onLine3(L,c)&&onLine3(M,c))nodes.push(c);}));
   const adj=nodes.map(()=>[]); Ls.forEach(L=>{const o=L.f==='x'?'y':'x',on=nodes.map((n,i)=>i).filter(i=>onLine3(L,nodes[i])).sort((a,b)=>nodes[a][o]-nodes[b][o]);
-    for(let k=0;k<on.length-1;k++){const a=on[k],b=on[k+1],w=Math.abs(nodes[a][o]-nodes[b][o]);adj[a].push([b,w]);adj[b].push([a,w]);}});
+    for(let k=0;k<on.length-1;k++){const a=on[k],b=on[k+1],w=Math.abs(nodes[a][o]-nodes[b][o]);const wt=w*(L.inner?.3:1);adj[a].push([b,wt]);adj[b].push([a,wt]);}});
   const dist=nodes.map(()=>1e18),prev=nodes.map(()=>-1),done=new Set(); dist[0]=0;
   for(;;){let u=-1;dist.forEach((d,i)=>{if(!done.has(i)&&d<1e18&&(u<0||d<dist[u]))u=i;}); if(u<0||u===1)break; done.add(u); adj[u].forEach(([v,w])=>{if(dist[u]+w<dist[v]){dist[v]=dist[u]+w;prev[v]=u;}});}
-  if(dist[1]>=1e18) return [p,q]; const out=[]; for(let i=1;i>=0;i=prev[i]){out.unshift(nodes[i]); if(i===0)break;} return out; }
+  if(dist[1]>=1e18) return null; const out=[]; for(let i=1;i>=0;i=prev[i]){out.unshift(nodes[i]); if(i===0)break;} return out; }
+/* a run along a wall at a low height that meets a door: only that part dips below the floor, and the run comes back up in the wall after it */
+function dipUnder3(h,a,b){ if(a.z!==b.z||a.z<0) return []; const ax=Math.abs(a.x-b.x)>.5?'x':Math.abs(a.y-b.y)>.5?'y':null; if(!ax) return [];
+  const f=ax==='x'?'y':'x',lo=Math.min(a[ax],b[ax]),hi=Math.max(a[ax],b[ax]),dir=b[ax]>a[ax]?1:-1,out=[];
+  openings3(h).filter(o=>o.f===f&&Math.abs(o.v-a[f])<200&&o.z0<=0&&a.z<o.z1&&o.hi>lo&&o.lo<hi).sort((p,q)=>dir*(p.lo-q.lo)).forEach(o=>{
+    const e0=dir>0?o.lo-150:o.hi+150,e1=dir>0?o.hi+150:o.lo-150; if((e0-lo)*(e0-hi)>0||(e1-lo)*(e1-hi)>0) return;   // the opening must lie inside the run
+    out.push({...a,[ax]:e0},{...a,[ax]:e0,z:-400},{...a,[ax]:e1,z:-400},{...a,[ax]:e1}); });
+  return out; }
 function hiddenCands(h,A,B,S0,S1){
-  const out=[],zs=[]; for(let k=0;k<3;k++){zs.push(h.H-250-200*k,250+200*k);}   // run heights: under the ceiling or just above the skirting
+  const out=[],zs=[]; for(let k=0;k<3;k++){zs.push(h.H-250-200*k,250+200*k);} zs.push(-400);   // run heights: under the ceiling or just above the skirting
   const offs=[[0,0]]; [150,-150,300,-300].forEach(o=>offs.push([o,0],[0,o]));   // slide where it enters the wall, so two never share a chase
-  WDEP3.forEach(dp=>[[0,0],[1,0],[0,1],[1,1]].forEach(([n0,n1])=>offs.forEach(([o0,o1])=>{ const r0=wallSnap3(h,S0,o0,n0,dp),r1=wallSnap3(h,S1,o1,n1,dp),path=wallPath3(h,r0,r1,dp);
+  WDEP3.forEach(dp=>[[0,0],[1,0],[0,1],[1,1],[2,0],[0,2],[2,1],[1,2],[2,2],[3,3]].forEach(([n0,n1])=>offs.forEach(([o0,o1])=>{ const r0=wallSnap3(h,S0,o0,n0,dp),r1=wallSnap3(h,S1,o1,n1,dp),path=wallPath3(h,r0,r1,dp); if(!path) return;
     zs.forEach(z=>{ const pts=[{...A.p},{...S0},{x:r0.x,y:S0.y,z:S0.z},{x:r0.x,y:r0.y,z:S0.z},{x:r0.x,y:r0.y,z}];   // across to the wall in two straight legs
-      path.slice(1).forEach(n=>pts.push({x:n.x,y:n.y,z}));
+      path.slice(1).forEach(n=>{ dipUnder3(h,pts[pts.length-1],{x:n.x,y:n.y,z}).forEach(q=>pts.push(q)); pts.push({x:n.x,y:n.y,z}); });
       pts.push({x:r1.x,y:r1.y,z:S1.z},{x:r1.x,y:S1.y,z:S1.z},{...S1},{...B.p}); out.push(pts); }); })));
   return out;
 }
@@ -358,10 +400,31 @@ function drawHouse(g){
     shell(new THREE.BoxGeometry(h.W*M3,h.D*M3,.25),0x9aa3ae,.28,V(h.W/2,h.D/2,h.H+125));
     [[h.W/2,wl/2,h.W,wl],[h.W/2,h.D-wl/2,h.W,wl]].forEach(([x,y,w,d])=>shell(new THREE.BoxGeometry(w*M3,d*M3,1),0xc9ced5,.3,V(x,y,h.H+250+500)));
     [[wl/2,h.D/2],[h.W-wl/2,h.D/2]].forEach(([x,y])=>shell(new THREE.BoxGeometry(wl*M3,(h.D-2*wl)*M3,1),0xc9ced5,.3,V(x,y,h.H+250+500)));
-    const lw=h.W-h.Wp-3*wl; [-2,h.D+2].forEach(y=>{for(let x=wl+600;x+1800<lw;x+=2400){const m=new THREE.Mesh(new THREE.PlaneGeometry(1.8,1.6),glass(0x5b8fc7,.35));m.rotation.x=Math.PI/2;m.position.copy(V(x+900,y,h.H/2+200));g.add(m);}});
-    addLabel('Plant room',V(h.W-wl-h.Wp/2,wl+400,h.H+1400),'zlbl'); addLabel('Offices',V((h.W-h.Wp)/2,wl+400,h.H+1400),'zlbl'); addLabel('South ↓',V(h.W/2,-900,0),'zlbl');
+    /* facade: framed windows on three sides, a glazed entrance door under a canopy, louvres on the plant room, a plinth and a paved apron */
+    const lw=h.W-h.Wp-3*wl,xc=(wl+lw)/2,fr=0x3a4a5e,box=(w,d,ht)=>new THREE.BoxGeometry(w*M3,d*M3,ht*M3);
+    const win=(x,y,z,w,d,ht,c)=>{const geo=box(w,d,ht),m=new THREE.Mesh(geo,glass(c||0x5b8fc7,.38)),e=outline(geo,fr,1.4);m.position.copy(V(x,y,z));e.position.copy(V(x,y,z));g.add(m);g.add(e);};
+    [-2,h.D+2].forEach(y=>{for(let x=wl+600;x+1800<lw;x+=2400){ if(y<0&&Math.abs(x+900-xc)<1900) continue; win(x+900,y,h.H/2+200,1800,40,1600); }});
+    for(let y=wl+1200;y+1800<h.D-wl;y+=2400) win(-2,y+900,h.H/2+200,40,1800,1600);   // the west end wall
+    win(xc,-2,1200,1800,50,2400,0x2f6f9f);   // entrance door
+    shell(box(3200,1600,150),0x9aa3ae,.5,V(xc,-800,2800));   // canopy on two posts
+    [-1500,1500].forEach(dx=>shell(box(100,100,2800),0x9aa3ae,.5,V(xc+dx,-1450,1400)));
+    shell(box(2600,1800,150),0xcfc9bb,.6,V(xc,-900,-75));   // landing at the door
+    const lwid=Math.min(2400,Math.max(600,h.Wp-1200)),px=h.W-wl-h.Wp/2;   // plant-room louvres: a grille with slats
+    shell(box(lwid,60,1500),0xb8c0cc,.3,V(px,-3,2100),fr);
+    for(let i=0;i<7;i++){const m=new THREE.Mesh(box(lwid-100,90,40),glass(0x6b7686,.7));m.position.copy(V(px,-30,1450+i*200));g.add(m);}
+    /* rooms: fixed walls (they depend only on the building, never on where parts stand) */
+    {const R=roomWalls3(h),t=R.t;
+     R.pieces.forEach(q=>{ const [x0,y0,x1,y1]=q.f==='y'?[q.a,q.v-t/2,q.b,q.v+t/2]:[q.v-t/2,q.a,q.v+t/2,q.b];
+       shell(box(x1-x0,y1-y0,h.H),0xdfe5ee,.22,V((x0+x1)/2,(y0+y1)/2,h.H/2)); });
+     R.rooms.forEach(r=>addLabel(r.name,V((r.x0+r.x1)/2,(r.y0+r.y1)/2,h.H+1400),'zlbl')); }
+    shell(box(h.W+120,h.D+120,300),0x8d96a3,.25,V(h.W/2,h.D/2,150));   // plinth
+    const ob=S.units.filter(u=>locOf(u)==='outdoor').map(box3),px0=-1500,py0=-3500,px1=Math.max(h.W+1500,...ob.map(q=>q.x1+800)),py1=Math.max(h.D+1500,...ob.map(q=>q.y1+800));
+    shell(box(px1-px0,py1-py0,60),0xdfe3d6,.4,V((px0+px1)/2,(py0+py1)/2,-60),0xb9bfae);   // paved apron
+    addLabel('Plant room',V(h.W-wl-h.Wp/2,wl+400,h.H+1400),'zlbl'); addLabel('South ↓',V(h.W/2,-900,0),'zlbl');
     if(S.units.some(u=>locOf(u)==='roof')) addLabel('Roof plant',V(h.W-1500,h.D-400,h.H+1400),'zlbl');
     if(S.units.some(u=>locOf(u)==='outdoor'&&!['grid','gasgrid','ev'].includes(defOf(u).glyph))) addLabel('Outdoors',V(h.W+1400,h.D+500,0),'zlbl');
+    if(h.buried){ const bs=S.units.filter(u=>locOf(u)==='buried').map(box3),x0=Math.min(...bs.map(q=>q.x0))-600,x1=Math.max(...bs.map(q=>q.x1))+600,y0=Math.min(...bs.map(q=>q.y0))-600,y1=Math.max(...bs.map(q=>q.y1))+600,z0=Math.min(...bs.map(q=>q.z0))-300;
+      shell(new THREE.BoxGeometry((x1-x0)*M3,(y1-y0)*M3,-z0*M3),0x9b7b55,.12,V((x0+x1)/2,(y0+y1)/2,z0/2),0xa08a6a); addLabel('Underground',V((x0+x1)/2,y0,-200),'zlbl'); }
     return true; }
   return true;
 }

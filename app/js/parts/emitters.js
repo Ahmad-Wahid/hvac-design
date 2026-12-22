@@ -1,13 +1,13 @@
 /* Heat emitters and building loads: parts in the library. They can be placed, wired and rated; the live demo runs the parts listed in simParts at the end. */
 addParts([
-['Wall radiator','T','rad','',{p:'L22:w=in>in,L78:w=out>in',w:56,h:44,grp:'Loads and draw-off'}],
-['Radiator heating circuit','T','rad','',{p:'L22:w=in>in,L78:w=out>in',w:56,h:44,grp:'Loads and draw-off'}],
+['Wall radiator','T','rad','',{p:'L22:w=in>in,L78:w=out>out',w:56,h:44,grp:'Loads and draw-off'}],
+['Radiator heating circuit','T','rad','',{p:'L22:w=in>in,L78:w=out>out',w:56,h:44,grp:'Loads and draw-off'}],
 ['Underfloor heating loop','T','panelrad','',{p:'L50:w=in>in,R50:w=out>out',w:70,h:36,grp:'Loads and draw-off'}],
 ['Hydronic radiant panel','T','panelrad','',{p:'L50:w=in>in,R50:w=out>out',w:70,h:36,grp:'Loads and draw-off'}],
 ['Active chilled beam','T','coolbeam','',{p:'L50:w=in>in,R50:w=out>out',w:76,h:26,grp:'Loads and draw-off'}],
-['Fan-coil terminal','A','box','FCU',{p:'L50:a=in>in,R50:a=out>out,T30:w=w_in>in,T70:w=w_out>in',w:56,h:44,grp:'Loads and draw-off'}],
-['Ceiling cassette','T','idu','CAS',{p:'L25:r=liq>in,L75:r=gas>in',w:70,h:34,grp:'Loads and draw-off'}],
-['Multi-split indoor unit','T','idu','IDU',{p:'L25:r=liq>in,L75:r=gas>in,B50:a=air>out',w:70,h:34,grp:'Loads and draw-off'}],
+['Fan-coil terminal','A','box','FCU',{p:'L50:a=in>in,R50:a=out>out,T30:w=w_in>in,T70:w=w_out>out',w:56,h:44,grp:'Loads and draw-off'}],
+['Ceiling cassette','T','idu','CAS',{p:'L25:r=liq>in,L75:r=gas>out',w:70,h:34,grp:'Loads and draw-off'}],
+['Multi-split indoor unit','T','idu','IDU',{p:'L25:r=liq>in,L75:r=gas>out,B50:a=air>out',w:70,h:34,grp:'Loads and draw-off'}],
 ['Occupied space','T','zone','Indoor',{p:'L50:a=supply>in,R50:a=return>out',w:120,h:80,grp:'Loads and draw-off'}],
 ['Zone (mixed ventilation)','T','zone','ZONE',{p:'L50:a=supply>in,R50:a=return>out',w:120,h:80,grp:'Loads and draw-off'}],
 ['Zone (displacement ventilation)','T','zone','ZONE',{p:'L50:a=supply>in,R50:a=return>out',w:120,h:80,grp:'Loads and draw-off'}],
@@ -21,23 +21,23 @@ addParts([
 
 /* Starter: needs this family and the heat exchanger family */
 addStarter({name:'Pool heating by heat pump',desc:'Air-to-water heat pump, plate exchanger and circulators keeping a pool at temperature',
- u:[['hp','Air-to-water heat pump',0,0],['p1','Circulator pump',1,0,'Primary pump'],['px','Brazed plate exchanger',2,0],['p2','Circulator pump',3,0,'Pool pump'],['pl','Swimming pool',4,0]],
- p:[['hp','p1'],['p1','px'],['px','p2'],['p2','pl']]});
+ u:[['hp','Air-to-water heat pump',0,0],['p1','Circulator pump',1,0,'Primary pump'],['px','Brazed plate exchanger',2,0.25],['p2','Circulator pump',3,0,'Pool pump'],['pl','Swimming pool',4,0]],
+ p:[['hp','p1'],['p1','px'],['px','p2'],['p2','pl'],['pl.out','px.b_in'],['px.a_out','hp.cond_in']]});
 
 addStarter({name:'Heat pump with radiators and hot water',desc:'Air-to-water heat pump on a heat bus feeding a cylinder with a tap and a radiator circuit on a weather-compensated heat curve',
- u:[['hp','Air-to-water heat pump',0,0],['p1','Circulator pump',1,0,'Heat pump pump'],['hb','Heat bus',2,0],['tank','Hot-water cylinder',3,-0.5],['t1','Hot-water tap',4,-0.5,'Kitchen tap'],['rc','Radiator heating circuit',3,0.9]],
- p:[['hp','p1'],['p1','hb'],['hb','tank'],['tank','t1'],['hb','rc']]});
+ u:[['hp','Air-to-water heat pump',0,0],['p1','Circulator pump',1,0,'Heat pump pump'],['hb','Heat bus',2,0],['tank','Hot-water cylinder',3,-0.9],['t1','Hot-water tap',4,-0.9,'Kitchen tap'],['rc','Radiator heating circuit',3,0.9]],
+ p:[['hp','p1'],['p1','hb'],['hb','tank'],['tank','t1'],['hb','rc'],['tank.bot_in','hp.cond_in'],['rc.out','hp.cond_in']]});
 addStarter({name:'Heat pump with separate hot-water and heating tanks',desc:'One air-to-water heat pump charges two tanks through their own pumps, hot water first: a cylinder for the taps and a buffer vessel for the radiators. A radiator piped to a tap cylinder gets no heat, because tap water and heating water are not stored together',
  u:[['hp','Air-to-water heat pump',0,0.1],['p1','Circulator pump',1,-0.5,'Hot-water pump'],['p2','Circulator pump',1,0.8,'Heating pump'],['tank','Hot-water cylinder',2,-0.5],['buf','Buffer vessel',2,0.8],['t1','Hot-water tap',3,-0.5,'Kitchen tap'],['r1','Wall radiator',3,0.5],['r2','Wall radiator',3,1.2]],
- p:[['hp','p1'],['p1','tank'],['hp','p2'],['p2','buf'],['tank','t1'],['buf','r1'],['buf','r2']]});
+ p:[['hp','p1'],['p1','tank'],['hp.cond_out','p2'],['p2','buf'],['tank','t1'],['buf','r1'],['buf','r2'],['tank.bot_in','hp.cond_in'],['buf.bot_in','hp.cond_in'],['r1.out','buf.bot_in2'],['r2.out','buf.bot_in2']]});
 
 /* Starters: split and VRF cooling. The indoor units ask for their rated output in occupied hours on warm days; the outdoor unit's output and EER fall as the outdoor air warms. */
 addStarter({name:'Split cooling, two rooms',climate:'summer',desc:'Multi-split outdoor unit with two indoor units on refrigerant pipes. Rated 7 kW and EER 3.2 at 35 °C outdoor; the room load follows occupancy and the outdoor temperature. The charts show cooling, electricity and the EER through the day',
  u:[['i1','Multi-split indoor unit',0,-0.4,'Living room',{s:{cap:3.5},mir:true}],['i2','Multi-split indoor unit',0,0.6,'Bedroom',{s:{cap:2.5},mir:true}],['odu','Multi-split outdoor unit',1.6,0.1,null,{s:{cap:7,cop:3.2}}]],
- p:[['odu.liq','i1.liq','r'],['odu.gas','i2.gas','r']]});
+ p:[['odu.liq','i1.liq','r'],['odu.liq','i2.liq','r'],['i1.gas','odu.gas','r'],['i2.gas','odu.gas','r']]});
 addStarter({name:'VRF cooling, four zones',climate:'summer',desc:'Variable-refrigerant-flow outdoor unit with four indoor units. The inverter compressor runs at part load most of the day, so its EER stays higher than a fixed split unit of the same size',
  u:[['i1','Multi-split indoor unit',0,-0.8,'Office 1',{s:{cap:4},mir:true}],['i2','Multi-split indoor unit',0,0,'Office 2',{s:{cap:4},mir:true}],['i3','Multi-split indoor unit',0,0.8,'Meeting room',{s:{cap:5},mir:true}],['i4','Multi-split indoor unit',0,1.6,'Reception',{s:{cap:3},mir:true}],['odu','Variable-refrigerant-flow (VRF) outdoor unit',1.8,0.4,null,{s:{cap:22,cop:3.6}}]],
- p:[['odu.liq','i1.liq','r'],['odu.gas','i2.gas','r'],['i2.liq','i3.liq','r'],['i3.gas','i4.gas','r']]});
+ p:[['odu.liq','i1.liq','r'],['odu.liq','i2.liq','r'],['odu.liq','i3.liq','r'],['odu.liq','i4.liq','r'],['i1.gas','odu.gas','r'],['i2.gas','odu.gas','r'],['i3.gas','odu.gas','r'],['i4.gas','odu.gas','r']]});
 
 /* How the live demo runs these parts: role, kind and default ratings */
 simParts({

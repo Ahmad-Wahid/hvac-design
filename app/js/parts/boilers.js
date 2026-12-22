@@ -8,8 +8,8 @@ addParts([
 
 /* Starter: needs the boiler, storage, pump and emitter families */
 addStarter({name:'Wood-pellet boiler with buffer',desc:'Pellet boiler, buffer vessel, expansion vessel and two radiator circuits',
- u:[['bo','Wood-pellet boiler',0,0],['p1','Circulator pump',1,0,'Boiler pump'],['buf','Buffer vessel',2,0],['xv','Pressure expansion vessel',1,1.2],['p2','Circulator pump',3,0,'Circuit pump'],['r1','Wall radiator',4,-0.4],['r2','Wall radiator',4,0.6]],
- p:[['bo','p1'],['p1','buf'],['buf','p2'],['p2','r1'],['buf','r2'],['xv','buf']]});
+ u:[['bo','Wood-pellet boiler',0,0],['p1','Circulator pump',1,0,'Boiler pump'],['buf','Buffer vessel',2,0],['xv','Pressure expansion vessel',1,1.2],['p2','Circulator pump',3,0,'Circuit pump'],['r1','Wall radiator',4,-0.7],['r2','Wall radiator',4,0.6]],
+ p:[['bo','p1'],['p1','buf'],['buf','p2'],['p2','r1'],['buf','r2'],['r1.out','buf.bot_in2'],['r2.out','buf.bot_in2'],['buf.bot_in','bo.ret'],['xv','buf']]});
 
 /* How the live demo runs these parts: role, kind and default ratings */
 simParts({

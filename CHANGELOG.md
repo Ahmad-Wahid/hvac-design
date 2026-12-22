@@ -4,6 +4,8 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 
 ## Unreleased
 
+- Return flows: every starter with a water, brine or refrigerant loop now draws the return as well as the supply, from the tank, radiators, pool or ground loop back to the heat source. Simulate shows the return moving, and the ground or collector side of a heat pump too. Results are unchanged.
+- Fix: nozzles named "out" or "in" point the right way on heat pumps, chillers, radiators, exchangers and recovery units; some starters were piped to the wrong nozzle.
 - 3D building: rooms (reception, meeting room, open office, plant room) with fixed walls and doors that always show (pipes and wires run inside them, over or under doors and windows, or below the floor), framed windows on three sides, an entrance door under a canopy, plant-room louvres, a plinth, a paved apron and the underground box for buried parts.
 - 3D model: the house is gone; every system sits in the commercial building (flat roof, 4 m storeys, plant on the roof). The Building selector is removed.
 - Hot water and heating no longer share a tank: a radiator piped to a tap cylinder gets no heat and Simulate warns to add a buffer tank. New starter with a hot-water cylinder and a heating buffer on one heat pump.

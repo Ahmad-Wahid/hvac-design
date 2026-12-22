@@ -50,6 +50,13 @@ function worldBounds(){
   S.units.forEach(u=>{const b=bbox(u);x0=Math.min(x0,b.x);y0=Math.min(y0,b.y-6);x1=Math.max(x1,b.x+b.w);y1=Math.max(y1,b.y+b.h+22);});
   return {x:x0,y:y0,w:x1-x0,h:y1-y0};
 }
+/* Which way does a pipe or wire carry its flow? 'f' = from its a end to its b end, 'b' = the other way, 'bi' = either way.
+   The nozzles decide: an 'out' nozzle pushes into the pipe, an 'in' nozzle pulls from it, and a nozzle with no stated direction
+   (house, grid, battery, buses, the bottom of a tank) can do either. During a simulation the actual flow decides (pipeModeNow in view2d.js). */
+function pipeModeStatic(pp){
+  const ua=unit(pp.a.u),ub=unit(pp.b.u),pa=ua&&findPort(ua,pp.a.p),pb=ub&&findPort(ub,pp.b.p); if(!pa||!pb) return 'bi';
+  const sc=d=>d==='out'?1:d==='in'?-1:0,n=sc(pa.dir)-sc(pb.dir); return n>0?'f':n<0?'b':'bi';
+}
 const snap2=(v,g=10)=>Math.round(v/g)*g;
 
 /* ---------- routing ---------- */

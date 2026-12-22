@@ -113,8 +113,20 @@
         "port": "in"
       },
       "medium": "water"
+    },
+    {
+      "id": "e5",
+      "from": {
+        "unit": "tank",
+        "port": "bot_in"
+      },
+      "to": {
+        "unit": "hp",
+        "port": "cond_in"
+      },
+      "medium": "water"
     }
   ],
   "next_unit_number": 1,
-  "next_pipe_number": 5
+  "next_pipe_number": 6
 }

@@ -4,6 +4,14 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 
 ## Unreleased
 
+- 3D: connected parts now stand close together. The plant room orders its floor parts by their connections, and wall parts, air splitters and roof plant take the free place nearest to what they serve. Over all starters, ducts are 13 % shorter, pipes 27 % and wires 24 %.
+- 3D: a fresh-air intake sits on the wall beside the unit it feeds, also after you move that unit.
+- 3D: slimmer lines. Air ducts are 250 mm across (was 384), water and refrigerant pipes 40 mm (was 60), wires 16 mm (was 24).
+- Commercial kitchen starter: the general exhaust unit and the make-up air unit stand on the plant-room floor instead of hanging under the ceiling.
+- 3D: a part added to a drawing no longer lands inside a part that was moved by hand.
+
+## v0.1.2 (2026-12-23)
+
 - Splitters and combiners: new parts under Distribution that split one line into many or join many into one, for air (3 or 4 ways), water (3 or 6 ways) and refrigerant (3 or 4 ways).
 - Starters: every nozzle now has one pipe, duct or wire. Lines that serve several parts go through a splitter, a combiner or an AC bus. The simulation results stay the same.
 - 3D: air splitters hang under the plant-room ceiling, water and refrigerant ones on the wall. Wires leave an AC bus at the top, and the bus hangs higher on the wall.

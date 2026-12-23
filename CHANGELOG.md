@@ -2,25 +2,17 @@
 
 Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page.
 
-## Unreleased
-
-- 3D: connected parts now stand close together. The plant room orders its floor parts by their connections, and wall parts, air splitters and roof plant take the free place nearest to what they serve. Over all starters, ducts are 13 % shorter, pipes 27 % and wires 24 %.
-- 3D: a fresh-air intake sits on the wall beside the unit it feeds, also after you move that unit.
-- 3D: slimmer lines. Air ducts are 250 mm across (was 384), water and refrigerant pipes 40 mm (was 60), wires 16 mm (was 24).
-- Commercial kitchen starter: the general exhaust unit and the make-up air unit stand on the plant-room floor instead of hanging under the ceiling.
-- 3D: a part added to a drawing no longer lands inside a part that was moved by hand.
-- 3D: wires and pipes to a part under the ceiling, such as a VAV box, run in the walls and come out just below it. They no longer rise out of the floor in the middle of a room.
-
 ## v0.1.2 (2026-12-23)
 
+- 3D: connected parts now stand close together. The plant room orders its floor parts by their connections, and wall parts, air splitters and roof plant take the free place nearest to what they serve. This keeps pipes, ducts and wires short.
+- 3D: a fresh-air intake sits on the wall beside the unit it feeds, also after you move that unit.
+- 3D: a part added to a drawing no longer lands inside a part that was moved by hand.
+- 3D: wires and pipes to a part under the ceiling, such as a VAV box, run in the walls and come out just below it.
 - Splitters and combiners: new parts under Distribution that split one line into many or join many into one, for air (3 or 4 ways), water (3 or 6 ways) and refrigerant (3 or 4 ways).
 - Starters: every nozzle now has one pipe, duct or wire. Lines that serve several parts go through a splitter, a combiner or an AC bus. The simulation results stay the same.
-- 3D: air splitters hang under the plant-room ceiling, water and refrigerant ones on the wall. Wires leave an AC bus at the top, and the bus hangs higher on the wall.
+- 3D: air splitters hang under the plant-room ceiling, water and refrigerant ones on the wall. Wires leave an AC bus at the top.
 - The AC, DC and heat bus are drawn thicker in the schematic.
-- 3D: ducts and pipes no longer run along the floor. They go up beside their part, run under the ceiling or inside a wall, and come down beside the next part; only short links between neighbouring parts in the plant room stay low. Branches on the same nozzle share one riser. A few parts moved in three starters to make room.
-
-## v0.1.1 (2026-12-23)
-
+- 3D: ducts and pipes no longer run along the floor. They go up beside their part, run under the ceiling or inside a wall, and come down beside the next part; only short links between neighbouring parts in the plant room stay low. Branches on the same nozzle share one riser.
 - Commercial systems (#117 to #122): 20 new parts and six starters, in the library only when the building type is Commercial. Every part can be placed, wired and simulated, has its own 3D model and has its ratings in Inspect.
   - Zones and VAV (#117): a Commercial zone with its own area, people, loads, hours and set-points, and VAV boxes with hot-water or electric reheat and a minimum airflow. The commercial air-handling unit can reset its supply-air temperature and its duct static pressure.
   - Dedicated outdoor-air system (#118): energy recovery wheel, and fresh air from people plus floor area (ASHRAE 62.1 style) or cut back by CO₂.
@@ -35,7 +27,7 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 - Schematic: every pipe and wire now has a line of its own, also when several start at the same nozzle: they share only a short stub in front of it, and a dot marks where they part. Pipes go around parts instead of through them and, where there is room, keep 10 units apart. While you drag a part its pipes follow on a quick path; all of them are laid out again when you let go. Fit and the preview on the welcome page include pipes that run outside the parts.
 - Starters: in the primary-secondary plant the grid wires leave from two sides of the grid connection, and in the commercial air-handling unit the exhaust-air outlet no longer sits behind the chiller.
 - 3D: a kitchen. A drawing with a kitchen hood, a zone named Kitchen or a part whose Room is set to Kitchen gets a separate kitchen in the back corner beside the plant room. The kitchen starter has a kitchen zone with its hood in it. A smoke-extract fan now stands on the roof unless you choose another place; in the starter it draws from the kitchen.
-- 3D: pipes have one size for each kind in every drawing: air ducts 384 mm, water and refrigerant pipes 60 mm, wires 24 mm across. Before, a duct's size followed the airflow, so it ranged from 140 to 384 mm in the starters. In five starters some parts moved to make room for the ducts.
+- 3D: pipes have one size for each kind in every drawing: air ducts 250 mm, water and refrigerant pipes 40 mm, wires 16 mm across. Before, a duct's size followed the airflow, so it ranged from 140 to 384 mm in the starters.
 - Schematic: every place where two pipes or wires cross without being joined now shows a jump (a small arch). Before, a crossing got one only when the level pipe was drawn after the upright one, about one in four in the starters. The moving flow of the simulation follows the jumps, and the flow arrows keep clear of them.
 - Faster 3D view (#135 to #141): dragging or nudging a part moves only that part and the pipes joined to it, and the whole model is built once when you let go. Show-menu boxes and selecting a part no longer rebuild anything. Parts share their geometry and pipes are drawn as instances, so there are fewer draw calls. Shadows are gone from the 3D view: they were only for looks. three.js goes from r128 to r188, loaded as ES modules, with three-mesh-bvh for picking. Pipe routes are worked out about ten times faster, with the same result, so the pause after each edit in 3D is gone.
 - 3D: new Show-menu option: Performance (build time, frame time, draw calls, triangles, meshes). Clicking a pipe selects it. Clicking a part without dragging it no longer fixes its position.

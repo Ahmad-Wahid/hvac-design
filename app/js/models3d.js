@@ -2,10 +2,27 @@
    model3(u,W,D,H) gives a THREE.Group in the part's own frame, in metres: x runs along its width (its L/R nozzles),
    y its depth (the front faces -y), z up, the origin at the centre of its box. view3d.js turns and mirrors it like its nozzles. */
 const MAT3={},TEX3={};
+const shared3=m=>{m.userData.shared=true;return m;};
+const glass3=(c,o,side=THREE.DoubleSide)=>{const k=`g${c}|${o}|${side}`; return MAT3[k]||(MAT3[k]=shared3(new THREE.MeshLambertMaterial({color:c,transparent:true,opacity:o,depthWrite:false,side})));};   // see-through: walls, windows, zones
+const ray3=()=>{const r=new THREE.Raycaster(); r.firstHitOnly=true; return r;};   // only the nearest hit of each mesh is ever used
 const MATDEF={white:[0xf2f3f4,.45,.05],cream:[0xebe6d6,.6,0],grey:[0xc9ced5,.5,.25],dkgrey:[0x5b636e,.5,.35],dark:[0x30353c,.6,.25],black:[0x17191c,.45,.15],
   steel:[0xbcc3cb,.3,.75],galv:[0xc6ccd2,.4,.6],alu:[0xd9dce0,.28,.7],copper:[0xb8733a,.3,.85],brass:[0xc9a446,.32,.8],blue:[0x2f62b3,.4,.25],red:[0xc0392b,.42,.2],
   green:[0x4d6b5a,.5,.2],yellow:[0xe2b332,.5,.1],concrete:[0xb4afa6,.95,0],pe:[0x1f2224,.6,0],porcelain:[0x8a4b2b,.3,0],
   glass:[0xa8d4ff,.08,.1,.3],water:[0x3d8fd6,.12,.1,.7],ledg:[0x22c55e,.4,0,1,0x22c55e],ledb:[0x38bdf8,.4,0,1,0x38bdf8],screen:[0x0f1c2e,.25,.2,1,0x1e40af]};
+/* Geometry is shared: each shape is made once at unit size, with a BVH for fast picking when it has 50 triangles or more, and a mesh sets its size with mesh.scale.
+   userData.shared keeps dispose3 (view3d.js) from freeing it. Axis: 'y' as three.js makes it, 'x' or 'z' turned. */
+const GEO3={};
+function geo3(key,make,bvh=true){ if(GEO3[key]) return GEO3[key]; const g=make(); g.userData.shared=true; g.computeBoundingBox(); if(bvh&&g.index.count>=150) g.computeBoundsTree(); return GEO3[key]=g; }
+const boxG=()=>geo3('box',()=>new THREE.BoxGeometry(1,1,1));
+const cylG=(seg,ax='y',k=1)=>geo3(`cyl|${seg}|${ax}|${k}`,()=>{const g=new THREE.CylinderGeometry(k,1,1,seg); if(ax==='z')g.rotateX(Math.PI/2); else if(ax==='x')g.rotateZ(-Math.PI/2); return g;});   // k: top radius over bottom radius
+const sphG=(a,b)=>geo3(`sph|${a}|${b}`,()=>new THREE.SphereGeometry(1,a,b));
+const domeG=dir=>geo3('dome|'+dir,()=>{const g=new THREE.SphereGeometry(1,28,10,0,Math.PI*2,0,Math.PI/2); g.rotateX(dir==='-z'?-Math.PI/2:dir==='+x'||dir==='-x'?0:Math.PI/2); if(dir==='+x')g.rotateZ(-Math.PI/2); if(dir==='-x')g.rotateZ(Math.PI/2); return g;});
+const torG=(k,ax)=>{ const q=Math.max(.001,Math.round(k*1000)/1000); return geo3(`tor|${q}|${ax}`,()=>{const g=new THREE.TorusGeometry(1,q,8,36); if(ax==='x')g.rotateY(Math.PI/2); else if(ax==='y')g.rotateX(Math.PI/2); return g;}); };   // k: tube radius over ring radius
+const planeG=face=>geo3('plane|'+face,()=>{const g=new THREE.PlaneGeometry(1,1); if(face==='-z')g.rotateX(Math.PI); else if(face!=='+z'){g.rotateX(Math.PI/2);g.rotateZ({'-y':0,'+x':Math.PI/2,'+y':Math.PI,'-x':-Math.PI/2}[face]);} return g;});
+const CAST3=.035;   // metres: a part thinner than this in two directions (a handle, a bolt, a wire) casts no shadow
+/* a mesh of a shared shape, sized; it casts a shadow unless it is small */
+function mesh3(ge,mat,sx,sy,sz){ const m=new THREE.Mesh(ge,mat),b=ge.boundingBox; m.scale.set(sx,sy,sz);
+  m.castShadow=[(b.max.x-b.min.x)*sx,(b.max.y-b.min.y)*sy,(b.max.z-b.min.z)*sz].sort((p,q)=>p-q)[1]>=CAST3; return m; }
 function mt(k){ if(MAT3[k]) return MAT3[k]; const d=MATDEF[k]||MATDEF.grey,o={color:d[0],roughness:d[1],metalness:d[2]};
   if(d[3]!=null&&d[3]<1){o.transparent=true;o.opacity=d[3];o.depthWrite=false;} if(d[4]){o.emissive=d[4];o.emissiveIntensity=.55;}
   const m=new THREE.MeshStandardMaterial(o); m.userData.shared=true; return MAT3[k]=m; }
@@ -54,19 +71,15 @@ function model3(u,W,D,H){
   const d=defOf(u),g=d.glyph,nm=(d.name+' '+(u.name||'')).toLowerCase(),has=re=>re.test(nm),mn=Math.min,mx=Math.max,PI=Math.PI;
   const G=new THREE.Group(),z0=-H/2,zt=H/2,x0=-W/2,x1=W/2,y0=-D/2,y1=D/2; let main=null;
   const M=k=>typeof k==='string'?(MATDEF[k]?mt(k):tmat(k)):k;
-  const add=m=>{m.castShadow=m.receiveShadow=true;G.add(m);return m;};
-  const B=(w,dd,h,k,x=0,y=0,z=0)=>{const m=add(new THREE.Mesh(new THREE.BoxGeometry(mx(w,.001),mx(dd,.001),mx(h,.001)),M(k)));m.position.set(x,y,z);return m;};
+  const add=(m,x,y,z)=>{m.receiveShadow=true;m.position.set(x,y,z);G.add(m);return m;};
+  const B=(w,dd,h,k,x=0,y=0,z=0)=>add(mesh3(boxG(),M(k),mx(w,.001),mx(dd,.001),mx(h,.001)),x,y,z);
   const Bz=(w,dd,h,k,x,y,zb)=>B(w,dd,h,k,x,y,zb+h/2);
-  const C=(r,h,k,ax,x=0,y=0,z=0,seg=24,rt)=>{const ge=new THREE.CylinderGeometry(rt==null?r:rt,r,mx(h,.001),seg);if(ax==='z')ge.rotateX(PI/2);else if(ax==='x')ge.rotateZ(-PI/2);
-    const m=add(new THREE.Mesh(ge,M(k)));m.position.set(x,y,z);return m;};
-  const Sph=(r,k,x,y,z)=>{const m=add(new THREE.Mesh(new THREE.SphereGeometry(r,20,14),M(k)));m.position.set(x,y,z);return m;};
-  const Dome=(r,k,x,y,z,s,dir)=>{const ge=new THREE.SphereGeometry(r,28,10,0,PI*2,0,PI/2);   // dir: +z -z +x -x
-    ge.rotateX(dir==='-z'?-PI/2:dir==='+x'||dir==='-x'?0:PI/2); if(dir==='+x')ge.rotateZ(-PI/2); if(dir==='-x')ge.rotateZ(PI/2);
-    const m=add(new THREE.Mesh(ge,M(k)));m.position.set(x,y,z);if(dir&&dir.endsWith('x'))m.scale.x=s;else m.scale.z=s;return m;};
-  const Tor=(R,r,k,ax,x,y,z)=>{const ge=new THREE.TorusGeometry(R,r,8,36);if(ax==='x')ge.rotateY(PI/2);else if(ax==='y')ge.rotateX(PI/2);const m=add(new THREE.Mesh(ge,M(k)));m.position.set(x,y,z);return m;};
-  const P=(w,h,k,face,x,y,z)=>{const ge=new THREE.PlaneGeometry(mx(w,.001),mx(h,.001)); if(face==='-z')ge.rotateX(PI); else if(face!=='+z'){ge.rotateX(PI/2);ge.rotateZ({'-y':0,'+x':PI/2,'+y':PI,'-x':-PI/2}[face]);}
-    const m=new THREE.Mesh(ge,M(k));m.position.set(x,y,z);m.receiveShadow=true;G.add(m);
-    if(k==='fan'||k==='wheel') m.userData.spin={x:0,y:0,z:1,'-z':[0,0,-1],'+z':[0,0,1],'-y':[0,-1,0],'+y':[0,1,0],'+x':[1,0,0],'-x':[-1,0,0]}[face]||[0,0,1];   // turns about its face while the part runs
+  const C=(r,h,k,ax,x=0,y=0,z=0,seg=24,rt)=>{const l=mx(h,.001);return add(mesh3(cylG(seg,ax,rt==null?1:Math.round(rt/r*1000)/1000),M(k),ax==='x'?l:r,ax==='y'?l:r,ax==='z'?l:r),x,y,z);};
+  const Sph=(r,k,x,y,z)=>add(mesh3(sphG(20,14),M(k),r,r,r),x,y,z);
+  const Dome=(r,k,x,y,z,s,dir='+z')=>{const ax=dir.endsWith('x');return add(mesh3(domeG(dir),M(k),ax?r*s:r,r,ax?r:r*s),x,y,z);};   // dir: +z -z +x -x
+  const Tor=(R,r,k,ax,x,y,z)=>add(mesh3(torG(r/R,ax),M(k),R,R,R),x,y,z);
+  const P=(w,h,k,face,x,y,z)=>{const a=mx(w,.001),b=mx(h,.001),f=face[1],m=add(mesh3(planeG(face),M(k),f==='x'?1:a,f==='x'?a:f==='y'?1:b,f==='z'?1:b),x,y,z); m.castShadow=false;
+    if(k==='fan'||k==='wheel') m.userData.spin={'-z':[0,0,-1],'+z':[0,0,1],'-y':[0,-1,0],'+y':[0,1,0],'+x':[1,0,0],'-x':[-1,0,0]}[face]||[0,0,1];   // turns about its face while the part runs
     return m;};
   const fy=y0-.003;   // just proud of the front
 
@@ -116,7 +129,7 @@ function model3(u,W,D,H){
     else B(mx(W*.6,.06),.014,.012,'red',W*.18,0,r*1.6+H*.12+.01); };
 
   /* ---- the parts ---- */
-  if(g==='zone') { const m=B(W,D,H,new THREE.MeshLambertMaterial({color:0x9ec5f0,transparent:true,opacity:.12,depthWrite:false})); m.castShadow=false; }
+  if(g==='zone') { const m=B(W,D,H,glass3(0x9ec5f0,.12,THREE.FrontSide)); m.castShadow=false; }
   else if(g==='green') { B(W,D,H,'glass'); [[x0,y0],[x1,y0],[x0,y1],[x1,y1]].forEach(([x,y])=>B(.05,.05,H,'alu',x,y,0)); [y0,y1].forEach(y=>B(W,.04,.04,'alu',0,y,zt)); B(W,.05,.05,'alu',0,0,zt); }
   else if(g==='ashp'||(g==='box'&&has(/outdoor unit/))) odu();
   else if(g==='chiller'&&has(/air-cooled/)||g==='tower'&&has(/dry|closed/)) topFans();
@@ -152,7 +165,7 @@ function model3(u,W,D,H){
     C(.02,W*.4,'copper','x',x0+W*.2,0,z0+H*.4,10); C(.015,W*.4,'copper','x',x1-W*.2,0,z0+H*.7,10); Bz(r*.8,r*.5,r*.5,'dkgrey',0,-r*.8,z0+H*.4); }
   else if(g==='turb') { if(has(/wind/)) { const r=mn(W,D)*.08; C(r,H*.82,'white','z',0,0,z0+H*.41,16,r*.7); Bz(W*.3,D*.6,H*.06,'white',0,.05,zt-H*.14);
       const hy=y0+D*.15,hz=zt-H*.11,bl=mx(mn(W,D)*.48,H*.22); Sph(mn(W,D)*.07,'white',0,hy,hz); const rot=new THREE.Group(); rot.position.set(0,hy,hz); rot.userData.spin=[0,1,0]; G.add(rot);   // the rotor turns about the nacelle axis
-      for(let i=0;i<3;i++){const b=B(.06,.01,bl,'white',0,hy,hz);b.geometry.translate(0,0,bl/2);rot.add(b);b.position.set(0,0,0);b.rotation.y=i*2.094;} }
+      for(let i=0;i<3;i++){const a=i*2.094,b=B(.06,.01,bl,'white');rot.add(b);b.position.set(Math.sin(a)*bl/2,0,Math.cos(a)*bl/2);b.rotation.y=a;} }
     else { cab('grey',{doors:1,screen:1,louvre:1}); C(mn(W,D)*.15,.3,'steel','z',x1-W*.25,D*.15,zt+.15,18); } }
   else if(g==='gen') { Bz(W,D,.07,'dark',0,0,z0); Bz(W,D*.96,H-.07,'grey',0,0,z0+.07); const n=mx(2,Math.round(W/.6));
     for(let i=1;i<n;i++) B(.008,.004,H*.8,'dark',x0+W*i/n,fy,z0+H*.5); for(let i=0;i<n;i++) B(.016,.02,.12,'dkgrey',x0+W*(i+1)/n-.05,fy-.008,z0+H*.5);
@@ -203,7 +216,8 @@ function model3(u,W,D,H){
     [x0+W*.15,x1-W*.15].forEach(x=>Bz(.04,D*.3,.06,'dkgrey',x,y1-D*.15,z0+H*.7)); [x0+.03,x1-.03].forEach(x=>{C(.012,H*.12,'steel','z',x,0,z0+H*.06,10);C(.02,.06,'white','z',x,0,z0+H*.1,12);}); }
   else if(g==='panelrad') { B(W,D,H,'white'); P(W*.96,H*.94,has(/underfloor/)?'loop':'slots','-y',0,fy-.001,0); }
   else if(g==='pv'||g==='pvt'||g==='col') { const k=g==='col'?(has(/vacuum|tube/)?'tubes':'collector'):'pv';
-    if(has(/trough/)) { const ge=new THREE.CylinderGeometry(mn(D,H)*.45,mn(D,H)*.45,W,24,1,true,PI/2,PI);ge.rotateZ(-PI/2);const m=add(new THREE.Mesh(ge,new THREE.MeshStandardMaterial({color:0xe8edf2,metalness:.9,roughness:.08,side:THREE.DoubleSide})));m.position.z=z0+mn(D,H)*.5;
+    if(has(/trough/)) { const r=mn(D,H)*.45; MAT3.trough=MAT3.trough||shared3(new THREE.MeshStandardMaterial({color:0xe8edf2,metalness:.9,roughness:.08,side:THREE.DoubleSide}));
+      add(mesh3(geo3('trough',()=>{const g=new THREE.CylinderGeometry(1,1,1,24,1,true,PI/2,PI);g.rotateZ(-PI/2);return g;}),MAT3.trough,W,r,r),0,0,z0+mn(D,H)*.5);
       C(.02,W,'black','x',0,0,z0+mn(D,H)*.5,10); [x0+.05,x1-.05].forEach(x=>Bz(.05,.05,mn(D,H)*.5,'alu',x,0,z0)); }
     else if(H<.3) panelMod(W,D,H,has(/unglazed|mat/)?'black':k,k==='pv');
     else rack(k,k==='pv');
@@ -227,7 +241,7 @@ function model3(u,W,D,H){
   else if(g==='ground') { if(has(/earth-to-air|duct/)) { C(mn(D,H)*.4,W,'pe','x',0,0,0,24); C(mn(D,H)*.3,H*.8,'pe','z',x0+.2,0,zt-H*.4,16); }
     else { const n=mx(2,Math.round(W/.4)); for(let i=0;i<n;i++){const x=x0+W*(i+.5)/n;C(.016,D*.9,'pe','y',x,0,0,8);if(i<n-1){const y=(i%2?-1:1)*D*.45;C(.016,W/n,'pe','x',x+W/n/2,y,0,8);}} } }
   else if(g==='pool') { const t=.15; Bz(W,D,.08,'concrete',0,0,z0); [[0,y0+t/2,W,t],[0,y1-t/2,W,t]].forEach(([x,y,w,dd])=>Bz(w,dd,H,'concrete',x,y,z0)); [[x0+t/2,0],[x1-t/2,0]].forEach(([x,y])=>Bz(t,D,H,'concrete',x,y,z0));
-    P(W-2*t,D-2*t,'tiles','+z',0,0,z0+.081); const w=B(W-2*t,D-2*t,H*.85,'water',0,0,z0+.08+H*.425); w.castShadow=false; Bz(W+.1,D+.1,.04,'white',0,0,zt-.02).scale.set(1,1,1);
+    P(W-2*t,D-2*t,'tiles','+z',0,0,z0+.081); const w=B(W-2*t,D-2*t,H*.85,'water',0,0,z0+.08+H*.425); w.castShadow=false; Bz(W+.1,D+.1,.04,'white',0,0,zt-.02);
     [-.25,.25].forEach(s=>C(.02,H*.9,'steel','z',x1-t-.1,s,z0+H*.5,8)); }
   else if(g==='subsea') { hvessel('yellow'); }
   else if(g==='intake') { Bz(W,D,H*.85,'concrete',0,0,z0); P(W*.8,D*.8,'perf','+z',0,0,z0+H*.85+.002); C(mn(D,H)*.2,W*.3,'pe','x',x1,0,z0+H*.3,16); }
@@ -235,7 +249,7 @@ function model3(u,W,D,H){
     else { Bz(W,D,H*.35,'white',0,0,z0); P(W*.75,D*.7,'steel','+z',0,0,z0+H*.35+.001); C(.012,H*.4,'steel','z',0,y1-D*.15,z0+H*.55,12); C(.01,D*.4,'steel','y',0,y1-D*.35,z0+H*.74,12); B(.05,.01,.008,'steel',.03,y1-D*.15,z0+H*.78); } }
   else cab('grey',{screen:1});
   /* a nozzle whose line misses the body gets a short pipe tail into the body, so the pipe meets the part square on */
-  if(g!=='zone'&&g!=='green'){ G.updateMatrixWorld(true); const ms=[]; G.traverse(o=>{if(o.isMesh)ms.push(o);}); const rc=new THREE.Raycaster(),seen=new Set();
+  if(g!=='zone'&&g!=='green'){ G.updateMatrixWorld(true); const ms=[]; G.traverse(o=>{if(o.isMesh)ms.push(o);}); const rc=ray3(),seen=new Set();
     (d.ports||[]).forEach(p=>{ const lr=p.side==='L'||p.side==='R'; const o=lr?new THREE.Vector3(p.side==='R'?x1:x0,0,H/2-H*p.pos):new THREE.Vector3((p.pos-.5)*W,0,p.side==='T'?zt:z0);
       const dir=lr?new THREE.Vector3(p.side==='R'?-1:1,0,0):new THREE.Vector3(0,0,p.side==='T'?-1:1),key=[o.x,o.z,p.side].map(v=>typeof v==='number'?v.toFixed(3):v).join(); if(seen.has(key)) return; seen.add(key);
       rc.set(o.clone().addScaledVector(dir,-.004),dir); rc.far=lr?W:H; if(rc.intersectObjects(ms,false).length) return;
@@ -246,7 +260,7 @@ function model3(u,W,D,H){
 /* a PV / collector module lying on the roof slope: frame, glass with its cells, backsheet */
 function panel3(u,W,L){ const d=defOf(u),g=d.glyph,nm=d.name.toLowerCase(); const G=new THREE.Group(),t=.04;
   const k=g==='col'?(/vacuum|tube/.test(nm)?'tubes':'collector'):'pv';
-  const fr=new THREE.Mesh(new THREE.BoxGeometry(W,L,t),mt('alu')); fr.castShadow=fr.receiveShadow=true; G.add(fr);
+  const fr=mesh3(boxG(),mt('alu'),W,L,t); fr.receiveShadow=true; G.add(fr);
   const rep=k==='pv'?[Math.max(1,Math.round(W/1.05)),Math.max(1,Math.round(L/1.75))]:null;
-  const top=new THREE.Mesh(new THREE.PlaneGeometry(W-.03,L-.03),rep?tmat(k,rep):tmat(k)); top.position.z=t/2+.002; G.add(top);
+  const top=mesh3(planeG('+z'),rep?tmat(k,rep):tmat(k),W-.03,L-.03,1); top.castShadow=false; top.position.z=t/2+.002; G.add(top);
   return G; }

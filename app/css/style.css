@@ -456,6 +456,7 @@ table.tb tr.sepr td{border-top:1px solid var(--line)}
 .dimlbl{position:absolute;font:600 11.5px Inter,sans-serif;pointer-events:none;background:rgba(255,255,255,.82);padding:0 3px;border-radius:3px;transform:translate(-50%,-50%);white-space:nowrap}
 .utag{position:absolute;font:600 10px Inter,sans-serif;pointer-events:none;transform:translate(-50%,-100%);white-space:nowrap;background:rgba(14,21,32,.86);color:#fff;padding:2px 6px;border-radius:5px}
 #center.live #v3 .legend3,#center.live #v3 .statusline,#center.live #v3 .gizmo{display:none}
+.vbar .perf3{display:none;margin-left:auto;background:rgba(14,21,32,.86);color:#e5e7eb;font:11.5px/1.55 var(--mono);white-space:pre;padding:6px 10px;border-radius:8px;pointer-events:none}
 #btnView{display:none}
 @media (max-width:720px){ #viewSeg{display:none} #btnView{display:flex} .vbar .tbg button{padding:0 8px} .statusline span:not(.warn){display:none} .gizmo{width:72px;height:72px} }
 body.v3 #liveClock{top:auto;bottom:calc(var(--dock-h,0px) + 12px)}   /* in 3D the toolbar keeps the top; the clock sits at the bottom right */

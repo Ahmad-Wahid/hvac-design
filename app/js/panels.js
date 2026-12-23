@@ -48,7 +48,7 @@ const EMPTY_SEL='Select a unit or a pipe to edit it. Click a part in the library
 /* ratings that the simulation reads from a part */
 function ratingRows(u){
   if(simOf(defOf(u)).r==='hcirc') return heatRows(u);
-  if(defOf(u).nosim&&defOf(u).glyph!=='ahuc') return '';   // a part the simulation does not simulate has no live rating
+  if(defOf(u).nosim&&defOf(u).glyph!=='ahuc'&&!isMixBox(u)) return '';   // a part the simulation does not simulate has no live rating
   const g0=defOf(u).glyph,tick=['ashp','boiler','tank','pv','bat'].includes(g0)?`<label class="c" style="margin-top:6px"><input type="checkbox" data-r="plot" ${u.s&&u.s.plot===false?'':'checked'}> Show in the live charts</label>`:'';   // off = this part's line is left out of the simulation's plots
   return tick+ratingRows0(u);
 }
@@ -94,6 +94,7 @@ function ratingRows0(u){
       `<div class="small muted" style="margin-top:6px">Sections</div>`+n('wheel','Heat wheel effectiveness (0 = none)','%',0,90,1)+n('hcap','Heating coil capacity','kW',0,500,1)+n('ccap','Cooling coil capacity','kW',0,500,1)+n('dpf','Filter bank pressure drop','Pa',20,500,5)+n('dpx','External duct pressure','Pa',0,1000,10)+n('sfe','Fan total efficiency','%',30,85,1)+
       `<div class="small muted" style="margin-top:8px">Section pressure drops at ${Math.round(V)} m³/h</div><table class="small" style="width:100%">${D.sec.map(row).join('')}${row(['External duct',+v('dpx')])}<tr><td><b>Supply fan total</b></td><td style="text-align:right"><b>${Math.round(D.sup)} Pa</b> · ${D.supKw.toFixed(2)} kW</td></tr><tr><td><b>Return fan total</b></td><td style="text-align:right"><b>${Math.round(D.ret)} Pa</b> · ${D.retKw.toFixed(2)} kW</td></tr></table>`+
       `<div class="small muted" style="margin:4px 0">Wire the fresh-air intake to <b>oa_in</b>, the zone's return to <b>ra_in</b> and the supply to the zone. The chilled-water nozzles go to a chiller loop; coil loads show in the simulation.</div>`; }
+  if(isMixBox(u)) return `<div class="small muted" style="margin-top:6px">Simulation rating · mixing box</div>`+n('oamin','Outdoor air','%',0,100,1)+`<div class="small muted" style="margin:-2px 0 4px">Wire the fresh-air intake to <b>oa</b> and the room's return to <b>ra</b>. The rest of the air is room air. Without a room return it passes outdoor air only.</div>`;
   if(g==='dhw') return `<div class="small muted" style="margin-top:6px">Simulation rating</div><div class="fieldrow">Draw-off profile <select data-r="kind">${LV_OUTLETS.map(o=>`<option value="${o.kind}" ${o.kind===v('kind')?'selected':''}>${o.name} · ${o.flow} L/min at ${o.T} °C</option>`).join('')}</select></div>`;
   return '';
 }
@@ -101,8 +102,10 @@ function ratingRows0(u){
 function place3D(u){
   const e=eff(u),nf=(k,w)=>`<input type="number" data-f="${k}" step="50" value="${u[k]!=null&&u[k]!==''?u[k]:''}" placeholder="${e[k]}" style="width:${w}px">`;
   const auto=(()=>{const k=u.loc;delete u.loc;const l=locOf(u);if(k!==undefined)u.loc=k;return l;})();   // where this kind of part goes by default
+  const autoRoom=(()=>{const k=u.room;delete u.room;const r=rooms3()[u.id];if(k!==undefined)u.room=k;return r;})();
   return `<hr class="sp"><div><b>3D placement</b> <span class="small muted">mm · X/Y = unit corner, Z = height of its underside${CFG.mode3d==='concept'?' · used in Site placement':' · empty = where its location puts it'}</span></div>
-    <div class="fieldrow">Location <select data-f="loc"><option value="">Automatic: ${LOC3[auto]}</option>${Object.entries(LOC3).map(([k,t])=>`<option value="${k}"${u.loc===k?' selected':''}>${t}</option>`).join('')}</select></div>
+    <div class="fieldrow">Location <select data-f="loc"><option value="">Automatic: ${LOC3[auto]}</option>${Object.entries(LOC3).map(([k,t])=>`<option value="${k}"${u.loc===k?' selected':''}>${t}</option>`).join('')}</select></div>${locOf(u)==='room'?`
+    <div class="fieldrow">Room <select data-f="room"><option value="">Automatic: ${ROOM3[autoRoom]}</option>${Object.entries(ROOM3).map(([k,t])=>`<option value="${k}"${u.room===k?' selected':''}>${t}</option>`).join('')}</select></div>`:''}
     <div class="fieldrow">X ${nf('X',66)} Y ${nf('Y',66)} Z ${nf('Z',56)}</div>
     <div class="fieldrow">Width ${nf('W',62)} Depth ${nf('D',62)} Height ${nf('H',62)}</div>
     <div class="fieldrow">3D edge weight (px) <input type="number" data-f="outline" min="0.5" max="6" step="0.5" value="${u.outline||''}" placeholder="All" style="width:62px"></div>`;
@@ -133,6 +136,7 @@ function initSelection(){
     if(t.dataset.s&&u){ u.s=u.s||{}; if(t.value==='') delete u.s[t.dataset.s]; else u.s[t.dataset.s]=+t.value; changed(); return; }
     if(!u||(!f&&!r)) return;
     if(f==='name') u.name=t.value;
+    if(f==='room'){ if(t.value) u.room=t.value; else delete u.room; delete u.X; delete u.Y; }
     if(f==='loc'){ if(t.value) u.loc=t.value; else delete u.loc; delete u.X; delete u.Y; delete u.Z; }   // a new location places it afresh
     if(['X','Y','Z','W','D','H','outline'].includes(f)){ const x=+t.value; if(t.value===''||!isFinite(x)) delete u[f]; else u[f]=['W','D','H','outline'].includes(f)?Math.max(f==='outline'?.5:10,x):f==='Z'?Math.max(zMin3(u),x):x; }
     if(r){ u.s=u.s||{}; if(t.type==='checkbox') u.s[r]=t.checked; else if(t.tagName==='SELECT') u.s[r]=t.value; else if(t.value===''&&LV_DEF[r]===undefined) delete u.s[r]; else{const lo=+t.min,hi=+t.max,x=+t.value; u.s[r]=Math.max(lo,Math.min(hi,isFinite(x)&&t.value!==''?x:LV_DEF[r]));} }

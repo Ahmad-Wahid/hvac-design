@@ -1,20 +1,20 @@
 /* Heat exchangers: parts in the library. They can be placed, wired and rated; the live demo runs the parts listed in simParts at the end. */
 addParts([
-['Heat exchanger (generic)','W','hx','',{p:'L25:y=pri_in>in,L75:y=pri_out>in,R25:w=sec_out>out,R75:w=sec_in>out',w:56,h:64,grp:'Converters'}],
-['Shell-and-tube exchanger','W','hx','',{p:'L25:y=pri_in>in,L75:y=pri_out>in,R25:w=sec_out>out,R75:w=sec_in>out',w:56,h:64,grp:'Converters'}],
-['Brazed plate exchanger','W','phe','PHE',{p:'L25:w=a_in>in,L75:w=a_out>in,R25:w=b_out>out,R75:w=b_in>out',w:52,h:60,grp:'Converters'}],
-['Spiral-plate exchanger','W','phe','',{p:'L25:w=a_in>in,L75:w=a_out>in,R25:w=b_out>out,R75:w=b_in>out',w:52,h:60,grp:'Converters'}],
-['Tube-in-tube exchanger','W','phe','',{p:'L25:w=a_in>in,L75:w=a_out>in,R25:w=b_out>out,R75:w=b_in>out',w:52,h:60,grp:'Converters'}],
-['Immersed plate exchanger','G','phe','',{p:'L25:w=in>in,L75:w=out>in,R50:w=mod>out',w:52,h:60,grp:'Converters'}],
-['Heat-network interface unit','G','phe','DHS',{p:'L25:w=prim_in>in,L75:w=prim_out>in,R25:w=sec_out>out,R75:w=sec_in>out',w:70,h:64,grp:'Converters'}],
-['Greywater heat recovery','W','phe','',{p:'L25:w=a_in>in,L75:w=a_out>in,R25:w=b_out>out,R75:w=b_in>out',w:52,h:60,grp:'Converters'}]
+['Heat exchanger (generic)','W','hx','',{p:'L25:y=pri_in>in,L75:y=pri_out>out,R25:w=sec_out>out,R75:w=sec_in>in',w:56,h:64,grp:'Converters'}],
+['Shell-and-tube exchanger','W','hx','',{p:'L25:y=pri_in>in,L75:y=pri_out>out,R25:w=sec_out>out,R75:w=sec_in>in',w:56,h:64,grp:'Converters'}],
+['Brazed plate exchanger','W','phe','PHE',{p:'L25:w=a_in>in,L75:w=a_out>out,R25:w=b_out>out,R75:w=b_in>in',w:52,h:60,grp:'Converters'}],
+['Spiral-plate exchanger','W','phe','',{p:'L25:w=a_in>in,L75:w=a_out>out,R25:w=b_out>out,R75:w=b_in>in',w:52,h:60,grp:'Converters'}],
+['Tube-in-tube exchanger','W','phe','',{p:'L25:w=a_in>in,L75:w=a_out>out,R25:w=b_out>out,R75:w=b_in>in',w:52,h:60,grp:'Converters'}],
+['Immersed plate exchanger','G','phe','',{p:'L25:w=in>in,L75:w=out>out,R50:w=mod>out',w:52,h:60,grp:'Converters'}],
+['Heat-network interface unit','G','phe','DHS',{p:'L25:w=prim_in>in,L75:w=prim_out>out,R25:w=sec_out>out,R75:w=sec_in>in',w:70,h:64,grp:'Converters'}],
+['Greywater heat recovery','W','phe','',{p:'L25:w=a_in>in,L75:w=a_out>out,R25:w=b_out>out,R75:w=b_in>in',w:52,h:60,grp:'Converters'}]
 ]);
 
 
 /* Starter: needs this family and the emitter family */
 addStarter({name:'Heat-network substation',desc:'Interface unit on a district heat network feeding a buffer vessel and radiators',
- u:[['hn','Heat-network interface unit',0,0],['pm','Circulator pump',1,0],['st','Buffer vessel',2,0],['r1','Wall radiator',3,-0.4],['r2','Wall radiator',3,0.6]],
- p:[['hn','pm'],['pm','st'],['st','r1'],['st','r2']]});
+ u:[['hn','Heat-network interface unit',0,0],['pm','Circulator pump',1,0],['st','Buffer vessel',2,0],['p2','Circulator pump',3,0.39,'Radiator return pump',{mir:true}],['r1','Wall radiator',4,-0.7],['r2','Wall radiator',4,1],['gr','Grid connection',1.1,-1.3]],
+ p:[['hn','pm'],['pm','st'],['st','r1'],['st','r2'],['r1.out','p2.in'],['r2.out','p2.in'],['p2.out','st.bot_in2'],['st.bot_in','hn.sec_in'],['gr.bus','pm.pwr','p'],['gr.bus2','p2.pwr','p']]});
 
 /* How the live demo runs these parts: role, kind and default ratings */
 simParts({

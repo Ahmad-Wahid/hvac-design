@@ -19,12 +19,14 @@ function psyAirPath(){
   const ps=psyOf(),P=ps.P,pts=[],memo={},pipeState={},pipes=[];
   S.pipes.forEach(p=>{ if(p.f!=='a') return; let a=p.a,b=p.b; const ua=unit(a.u),ub=unit(b.u); if(!ua||!ub) return;
     const pa=findPort(ua,a.p),pb=findPort(ub,b.p); if(pa&&pb&&pa.dir==='in'&&pb.dir==='out'){const t=a;a=b;b=t;}      // a pipe drawn the wrong way round
-    pipes.push({id:p.id,from:a.u,to:b.u}); });
-  const res=(uid,stack)=>{
+    pipes.push({id:p.id,from:a.u,to:b.u,at:b.p}); });
+  const roomAir=u=>{const T=specVal(u,'T',LV_ZONE_T);return {T,W:Psy.W(T,specVal(u,'RH',LV_ZONE_RH),P),pk:u.id};};
+  const res=(uid,stack,ret)=>{      // ret: on the way back from a room to a mixing box, so the room's own state is the start
     if(memo[uid]!==undefined) return memo[uid];
+    if(ret&&isZone(unit(uid))) return roomAir(unit(uid));
     if(stack.has(uid)) return null; stack.add(uid);
     const u=unit(uid),def=defOf(u),g=def.glyph,nm=u.name||def.name;
-    const ins=pipes.filter(q=>q.to===uid).map(q=>res(q.from,stack)).filter(Boolean); stack.delete(uid);
+    const box=returnsRoomAir(u),src=pipes.filter(q=>q.to===uid).map(q=>({q,s:res(q.from,stack,ret||(box&&q.at==='ra'))})).filter(x=>x.s),ins=src.map(x=>x.s); stack.delete(uid);
     const from=ins.length?ins[0].pk:null, emit=(T,W,proc,name)=>{pts.push({key:uid,name:name||nm,T,W,proc,from});return {T,W,pk:uid};};
     const base=()=>{const T=specVal(u,g==='coil'?'Tin':'T',ps.T),RH=specVal(u,g==='coil'?'RHin':'RH',ps.RH);return {T,W:Psy.W(T,RH,P)};};
     const inS=ins.length?ins[0]:base(), af=specVal(u,'flow',ps.flow); let st=null;
@@ -36,6 +38,9 @@ function psyAirPath(){
       else{ const Wl=Math.min(inS.W,Psy.W(Tl,RHl,P)); st=emit(Tl,Wl,inS.W-Wl>0.05?'dehum':'cool',nm+' (leaving)'); }
     } else if(g==='heater'){
       const m=af/3600*1.2,cp=1.006+1.86*inS.W/1000,dT=m>0?specVal(u,'cap',0)/(m*cp):0; st=emit(inS.T+dT,inS.W,dT>0.05?'heat':'none',nm+' (leaving)');
+    } else if(box&&src.some(x=>x.q.at==='oa')&&src.some(x=>x.q.at==='ra')){      // outdoor and room air in the box's own proportion
+      const x=mixShare(u),av=(at,k)=>{const l=src.filter(y=>y.q.at===at);return l.reduce((s,y)=>s+y.s[k],0)/l.length;};
+      st=emit(x*av('oa','T')+(1-x)*av('ra','T'),x*av('oa','W')+(1-x)*av('ra','W'),'mix');
     } else if(g==='duct'&&ins.length>=2&&/mix/i.test(def.name)){
       st=emit(ins.reduce((s,x)=>s+x.T,0)/ins.length,ins.reduce((s,x)=>s+x.W,0)/ins.length,'mix');
     } else if(g==='duct'&&!ins.length){ st=emit(inS.T,inS.W,'none'); }
@@ -81,8 +86,8 @@ function psyLive(X,Y,P){
   const cx=liveOn()&&LIVE.cx&&LIVE.cx.comps[0]?LIVE.cx:null,o=cx&&cx.comps[0]; if(!o) return null;
   const i=Math.min(1439,Math.max(0,PSYT)),tr=LIVE.tr; let g='',rows='';
   g+=`<path d="${Array.from({length:144},(_,k)=>k*10).map((k,j)=>(j?'L':'M')+X(tr[k].tout).toFixed(1)+','+Y(o.Wo[k]).toFixed(1)).join(' ')}" fill="none" stroke="#b8c2d0" stroke-width="3" stroke-linecap="round" opacity=".7"/>`;
-  const O={n:'Outdoor',T:tr[i].tout,W:o.Wo[i],c:'#8ea0b8'},R={n:'After recovery',T:o.Tr[i],W:o.Wr[i],c:'#f0932b'},Sp={n:'Supply',T:o.Ts[i],W:o.Ws[i],c:'#1a9a4a'},E={n:'Extract (room)',T:LV_ZONE_T,W:Psy.W(LV_ZONE_T,LV_ZONE_RH,P),c:'#2b6fd6'},Xh={n:'Exhaust',T:o.Tx[i],W:o.Wx[i],c:'#7d52d8'};
-  const on=!!o.on[i],path=on?(o.hasRec?[O,R,Sp,E]:[O,Sp,E]):[O],pts=on?(o.hasRec?[O,R,Sp,E,Xh]:[O,Sp,E]):[O],near=(a,b)=>Math.abs(a.T-b.T)<.3&&Math.abs(a.W-b.W)<.1;
+  const O={n:'Outdoor',T:tr[i].tout,W:o.Wo[i],c:'#8ea0b8'},R={n:o.mix?'Mixed':'After recovery',T:o.Tr[i],W:o.Wr[i],c:'#f0932b'},Sp={n:'Supply',T:o.Ts[i],W:o.Ws[i],c:'#1a9a4a'},E={n:'Extract (room)',T:LV_ZONE_T,W:Psy.W(LV_ZONE_T,LV_ZONE_RH,P),c:'#2b6fd6'},Xh={n:'Exhaust',T:o.Tx[i],W:o.Wx[i],c:'#7d52d8'};
+  const on=!!o.on[i],path=on?(o.hasRec||o.mix?[O,R,Sp,E]:[O,Sp,E]):[O],pts=on?(o.hasRec?[O,R,Sp,E,Xh]:o.mix?[O,R,Sp,E]:[O,Sp,E]):[O],near=(a,b)=>Math.abs(a.T-b.T)<.3&&Math.abs(a.W-b.W)<.1;
   for(let k=1;k<path.length;k++) g+=`<line x1="${X(path[k-1].T)}" y1="${Y(path[k-1].W)}" x2="${X(path[k].T)}" y2="${Y(path[k].W)}" stroke="#555" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#psyA_room)"/>`;
   if(on&&o.hasRec) g+=`<line x1="${X(E.T)}" y1="${Y(E.W)}" x2="${X(Xh.T)}" y2="${Y(Xh.W)}" stroke="#7d52d8" stroke-width="1.4" stroke-dasharray="4 3"/>`;
   pts.forEach((q,k)=>{ const same=k>0&&near(pts[k-1],q);

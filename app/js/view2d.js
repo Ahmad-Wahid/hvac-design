@@ -29,13 +29,6 @@ function hopPath(pts,others){
     d+=` L${b.x},${b.y}`;}
   return d;
 }
-/* Which way does a pipe or wire carry its flow? 'f' = from its a end to its b end, 'b' = the other way, 'bi' = either way.
-   In the Live demo the actual flow decides (LIVE.am, set every minute from the simulation). Otherwise the nozzles decide: an 'out' nozzle
-   pushes into the pipe, an 'in' nozzle pulls from it, and a nozzle with no stated direction (house, grid, battery, buses) can do either. */
-function pipeModeStatic(pp){
-  const ua=unit(pp.a.u),ub=unit(pp.b.u),pa=ua&&findPort(ua,pp.a.p),pb=ub&&findPort(ub,pp.b.p); if(!pa||!pb) return 'f';
-  const sc=d=>d==='out'?1:d==='in'?-1:0,n=sc(pa.dir)-sc(pb.dir); return n>0?'f':n<0?'b':'bi';
-}
 const pipeModeNow=pp=>(typeof LIVE!=='undefined'&&LIVE.on&&LIVE.am&&LIVE.am[pp.id])||pipeModeStatic(pp);
 /* arrow mode of every nozzle of a part: from the pipes joined to it ('out' = flow leaves the part there), else the nozzle's own direction */
 function portModes(u){

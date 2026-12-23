@@ -1,7 +1,7 @@
 /* Pumps and pipework accessories: parts in the library. They can be placed, wired and rated; the live demo runs the parts listed in simParts at the end. */
 addParts([
-['Inverter-driven pump','W','vpump','',{p:'L50:w=in>in,R50:w=out>out',w:40,h:40,grp:'Distribution'}],
-['Submersible pump','W','subpump','',{p:'T20:w=out>in,B80:w=in>out',w:36,h:44,grp:'Distribution'}],
+['Inverter-driven pump','W','vpump','',{p:'L50:w=in>in,R50:w=out>out,T50:p=pwr>in',w:40,h:40,grp:'Distribution'}],
+['Submersible pump','W','subpump','',{p:'T20:w=out>out,B80:w=in>in,L50:p=pwr>in',w:36,h:44,grp:'Distribution'}],
 ['Pressure expansion vessel','W','exp','',{p:'T0:w=conn>in',w:34,h:46,grp:'Distribution'}],
 ['Air / dirt separator','W','exp','',{p:'L50:w=in>in,R50:w=out>out',w:34,h:46,grp:'Distribution'}],
 ['Floor drain with trap','W','exp','',{p:'T0:w=in>in',w:34,h:46,grp:'Distribution'}],

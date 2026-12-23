@@ -263,12 +263,14 @@ function segMeet(a1,a2,b1,b2,tol){
    routePenalty3 is what it runs into (parts, walls, other runs): slow, and never negative. So routeOne tries the routes from the cheapest shape up and
    stops as soon as the shape alone costs more than the best score so far; the route it picks is the same as when every one is scored in full. */
 const len1=(a,b)=>Math.abs(b.x-a.x)+Math.abs(b.y-a.y), len3=(a,b)=>len1(a,b)+Math.abs(b.z-a.z);
+const RISE3=1000;      // a pipe may come up out of the floor to a low part, up to this height
 const LOW3=1900, LOWFREE3=700;   // a level run in the open below head height is in the way: 0.7 m of it is free (two parts side by side), the rest costs six times its length
 function shapeCost3(pts,f,zc,W,site){
   const n=pts.length-1,extra=[]; let len=0,inner=0,open=0,high=0,bends=0,sum=0;
   for(let i=0;i<n;i++) len+=len3(pts[i],pts[i+1]);
   if(f==='a'&&zc!=null) for(let i=0;i<n;i++){ const a=pts[i],b=pts[i+1]; if(Math.abs(a.z-b.z)<.5&&a.z<zc-1) extra.push(len1(a,b)*4); }   // a duct runs along the ceiling; a leg lower down costs a lot
   if(site){ let low=0; for(let i=0;i<n;i++){ const a=pts[i],b=pts[i+1]; if(Math.abs(a.z-b.z)<.5&&a.z>=0&&a.z<LOW3&&!(W&&onAny3(W.all,a,b))) low+=len1(a,b); } if(low>LOWFREE3) extra.push((low-LOWFREE3)*6); }
+  if(site) for(let i=0;i<n;i++){ const a=pts[i],b=pts[i+1],up=Math.max(a.z,b.z); if(Math.min(a.z,b.z)<0&&up>RISE3&&!(W&&onAny3(W.all,a,b))) extra.push((up-RISE3)*12); }      // out of the floor and up through the open to a high part (a VAV box, a ceiling unit): such a part is reached from the ceiling
   if(W){
     for(let i=1;i<=n;i++) if(pts[i].z<0&&pts[i-1].z<0){ const l=len1(pts[i],pts[i-1]); extra.push(l*(l>2500?1.5:.2)); }   // below the floor costs extra: a short dip under a door is fine, a long run under the floor only when the walls have no way
     for(let i=1;i<n-1;i++){ const a=pts[i],b=pts[i+1];
@@ -430,7 +432,7 @@ function hiddenCands(h,A,B,S0,S1){
   const offs=[[0,0]]; if(!_quick3) [150,-150,300,-300].forEach(o=>offs.push([o,0],[0,o]));   // slide where it enters the wall, so two never share a chase
   (_quick3?[0]:WDEP3).forEach(dp=>[[0,0],[1,0],[0,1],[1,1],[2,0],[0,2],[2,1],[1,2],[2,2],[3,3]].slice(0,_quick3?4:10).forEach(([n0,n1])=>offs.forEach(([o0,o1])=>{ const r0=wallSnap3(h,S0,o0,n0,dp),r1=wallSnap3(h,S1,o1,n1,dp),path=wallPath3(h,r0,r1,dp); if(!path) return;
     const far=(s,r)=>len1(s,r)>LOWFREE3,mid=(s,r)=>Math.abs(r.x-s.x)<Math.abs(r.y-s.y)?{x:r.x,y:s.y}:{x:s.x,y:r.y},f0=far(S0,r0),f1=far(S1,r1);
-    zs.forEach((z,i)=>{ const over=z>LOW3||z<0?z:h.H-250-100*i,z0=f0?over:S0.z,z1=f1?over:S1.z,pts=[{...A.p},{...S0},{x:S0.x,y:S0.y,z:z0},{...(f0?mid(S0,r0):{x:r0.x,y:S0.y}),z:z0},{x:r0.x,y:r0.y,z:z0},{x:r0.x,y:r0.y,z}];   // across to the wall in two straight legs; when the wall is far, first up (to the run's own height, or under the ceiling for a run low in the wall), so nothing crosses the floor, then aside to its own lane
+    zs.forEach((z,i)=>{ const over=z>LOW3||z<0?z:h.H-250-100*i,under=(q,s)=>q.dir.z<-.5&&s.z>LOW3,z0=f0&&!under(A,S0)?over:S0.z,z1=f1&&!under(B,S1)?over:S1.z,pts=[{...A.p},{...S0},{x:S0.x,y:S0.y,z:z0},{...(f0?mid(S0,r0):{x:r0.x,y:S0.y}),z:z0},{x:r0.x,y:r0.y,z:z0},{x:r0.x,y:r0.y,z}];   // across to the wall in two straight legs; when the wall is far, first up (to the run's own height, or under the ceiling for a run low in the wall), so nothing crosses the floor, then aside to its own lane. A nozzle under a part that hangs high (a VAV box) is reached at its own height: from above the part itself is in the way
       path.slice(1).forEach(n=>{ dipUnder3(h,pts[pts.length-1],{x:n.x,y:n.y,z}).forEach(q=>pts.push(q)); pts.push({x:n.x,y:n.y,z}); });
       pts.push({x:r1.x,y:r1.y,z:z1},{...(f1?mid(S1,r1):{x:r1.x,y:S1.y}),z:z1},{x:S1.x,y:S1.y,z:z1},{...S1},{...B.p}); out.push(pts); }); })));
   return out;

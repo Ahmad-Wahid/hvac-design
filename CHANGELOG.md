@@ -9,6 +9,7 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 - 3D: slimmer lines. Air ducts are 250 mm across (was 384), water and refrigerant pipes 40 mm (was 60), wires 16 mm (was 24).
 - Commercial kitchen starter: the general exhaust unit and the make-up air unit stand on the plant-room floor instead of hanging under the ceiling.
 - 3D: a part added to a drawing no longer lands inside a part that was moved by hand.
+- 3D: wires and pipes to a part under the ceiling, such as a VAV box, run in the walls and come out just below it. They no longer rise out of the floor in the middle of a room.
 
 ## v0.1.2 (2026-12-23)
 

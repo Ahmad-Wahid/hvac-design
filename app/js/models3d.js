@@ -19,10 +19,8 @@ const sphG=(a,b)=>geo3(`sph|${a}|${b}`,()=>new THREE.SphereGeometry(1,a,b));
 const domeG=dir=>geo3('dome|'+dir,()=>{const g=new THREE.SphereGeometry(1,28,10,0,Math.PI*2,0,Math.PI/2); g.rotateX(dir==='-z'?-Math.PI/2:dir==='+x'||dir==='-x'?0:Math.PI/2); if(dir==='+x')g.rotateZ(-Math.PI/2); if(dir==='-x')g.rotateZ(Math.PI/2); return g;});
 const torG=(k,ax)=>{ const q=Math.max(.001,Math.round(k*1000)/1000); return geo3(`tor|${q}|${ax}`,()=>{const g=new THREE.TorusGeometry(1,q,8,36); if(ax==='x')g.rotateY(Math.PI/2); else if(ax==='y')g.rotateX(Math.PI/2); return g;}); };   // k: tube radius over ring radius
 const planeG=face=>geo3('plane|'+face,()=>{const g=new THREE.PlaneGeometry(1,1); if(face==='-z')g.rotateX(Math.PI); else if(face!=='+z'){g.rotateX(Math.PI/2);g.rotateZ({'-y':0,'+x':Math.PI/2,'+y':Math.PI,'-x':-Math.PI/2}[face]);} return g;});
-const CAST3=.035;   // metres: a part thinner than this in two directions (a handle, a bolt, a wire) casts no shadow
-/* a mesh of a shared shape, sized; it casts a shadow unless it is small */
-function mesh3(ge,mat,sx,sy,sz){ const m=new THREE.Mesh(ge,mat),b=ge.boundingBox; m.scale.set(sx,sy,sz);
-  m.castShadow=[(b.max.x-b.min.x)*sx,(b.max.y-b.min.y)*sy,(b.max.z-b.min.z)*sz].sort((p,q)=>p-q)[1]>=CAST3; return m; }
+/* a mesh of a shared shape, sized */
+function mesh3(ge,mat,sx,sy,sz){ const m=new THREE.Mesh(ge,mat); m.scale.set(sx,sy,sz); return m; }
 function mt(k){ if(MAT3[k]) return MAT3[k]; const d=MATDEF[k]||MATDEF.grey,o={color:d[0],roughness:d[1],metalness:d[2]};
   if(d[3]!=null&&d[3]<1){o.transparent=true;o.opacity=d[3];o.depthWrite=false;} if(d[4]){o.emissive=d[4];o.emissiveIntensity=.55;}
   const m=new THREE.MeshStandardMaterial(o); m.userData.shared=true; return MAT3[k]=m; }
@@ -71,14 +69,14 @@ function model3(u,W,D,H){
   const d=defOf(u),g=d.glyph,nm=(d.name+' '+(u.name||'')).toLowerCase(),has=re=>re.test(nm),mn=Math.min,mx=Math.max,PI=Math.PI;
   const G=new THREE.Group(),z0=-H/2,zt=H/2,x0=-W/2,x1=W/2,y0=-D/2,y1=D/2; let main=null;
   const M=k=>typeof k==='string'?(MATDEF[k]?mt(k):tmat(k)):k;
-  const add=(m,x,y,z)=>{m.receiveShadow=true;m.position.set(x,y,z);G.add(m);return m;};
+  const add=(m,x,y,z)=>{m.position.set(x,y,z);G.add(m);return m;};
   const B=(w,dd,h,k,x=0,y=0,z=0)=>add(mesh3(boxG(),M(k),mx(w,.001),mx(dd,.001),mx(h,.001)),x,y,z);
   const Bz=(w,dd,h,k,x,y,zb)=>B(w,dd,h,k,x,y,zb+h/2);
   const C=(r,h,k,ax,x=0,y=0,z=0,seg=24,rt)=>{const l=mx(h,.001);return add(mesh3(cylG(seg,ax,rt==null?1:Math.round(rt/r*1000)/1000),M(k),ax==='x'?l:r,ax==='y'?l:r,ax==='z'?l:r),x,y,z);};
   const Sph=(r,k,x,y,z)=>add(mesh3(sphG(20,14),M(k),r,r,r),x,y,z);
   const Dome=(r,k,x,y,z,s,dir='+z')=>{const ax=dir.endsWith('x');return add(mesh3(domeG(dir),M(k),ax?r*s:r,r,ax?r:r*s),x,y,z);};   // dir: +z -z +x -x
   const Tor=(R,r,k,ax,x,y,z)=>add(mesh3(torG(r/R,ax),M(k),R,R,R),x,y,z);
-  const P=(w,h,k,face,x,y,z)=>{const a=mx(w,.001),b=mx(h,.001),f=face[1],m=add(mesh3(planeG(face),M(k),f==='x'?1:a,f==='x'?a:f==='y'?1:b,f==='z'?1:b),x,y,z); m.castShadow=false;
+  const P=(w,h,k,face,x,y,z)=>{const a=mx(w,.001),b=mx(h,.001),f=face[1],m=add(mesh3(planeG(face),M(k),f==='x'?1:a,f==='x'?a:f==='y'?1:b,f==='z'?1:b),x,y,z);
     if(k==='fan'||k==='wheel') m.userData.spin={'-z':[0,0,-1],'+z':[0,0,1],'-y':[0,-1,0],'+y':[0,1,0],'+x':[1,0,0],'-x':[-1,0,0]}[face]||[0,0,1];   // turns about its face while the part runs
     return m;};
   const fy=y0-.003;   // just proud of the front
@@ -129,7 +127,7 @@ function model3(u,W,D,H){
     else B(mx(W*.6,.06),.014,.012,'red',W*.18,0,r*1.6+H*.12+.01); };
 
   /* ---- the parts ---- */
-  if(g==='zone') { const m=B(W,D,H,glass3(0x9ec5f0,.12,THREE.FrontSide)); m.castShadow=false; }
+  if(g==='zone') { B(W,D,H,glass3(0x9ec5f0,.12,THREE.FrontSide)); }
   else if(g==='green') { B(W,D,H,'glass'); [[x0,y0],[x1,y0],[x0,y1],[x1,y1]].forEach(([x,y])=>B(.05,.05,H,'alu',x,y,0)); [y0,y1].forEach(y=>B(W,.04,.04,'alu',0,y,zt)); B(W,.05,.05,'alu',0,0,zt); }
   else if(g==='ashp'||(g==='box'&&has(/outdoor unit/))) odu();
   else if(g==='chiller'&&has(/air-cooled/)||g==='tower'&&has(/dry|closed/)) topFans();
@@ -153,7 +151,7 @@ function model3(u,W,D,H){
     else if(has(/separator/)) { const r=mn(W,D)*.3; C(r,H*.6,'steel','z',0,0,0,24); Dome(r,'steel',0,0,H*.3,.5,'+z'); Dome(r,'steel',0,0,-H*.3,.5,'-z'); C(r*.25,H*.12,'brass','z',0,0,zt-H*.06); }
     else vessel('red',{legs:0}); }
   else if(g==='h2') { if(W>=H) hvessel('white'); else vessel('white',{legs:1}); [0,1].forEach(i=>B(.12,.01,.04,i?'red':'green',x0+W*.4+i*.14,y0-.004,z0+H*.75)); }
-  else if(g==='bhe') { if(has(/pile/)) { C(mn(W,D)*.45,H,'concrete','z',0,0,0,24); } else { const r=mn(W,D)*.42; const m=C(r,H,'glass','z',0,0,0,16); m.castShadow=false;
+  else if(g==='bhe') { if(has(/pile/)) { C(mn(W,D)*.45,H,'concrete','z',0,0,0,24); } else { const r=mn(W,D)*.42; const m=C(r,H,'glass','z',0,0,0,16);
     [-r*.4,r*.4].forEach(x=>C(.016,H*.98,'pe','z',x,0,0,10)); C(r*.45,.05,'pe','z',0,0,z0+.03,12); Bz(r*2.4,r*2.4,.08,'concrete',0,0,zt-.08); } }
   else if(g==='well') { C(mn(W,D)*.3,H*.95,'steel','z',0,0,z0+H*.475,18); Bz(mn(W,D)*.9,mn(W,D)*.9,H*.05,'concrete',0,0,zt-H*.05); C(mn(W,D)*.22,.12,'dkgrey','z',0,0,zt+.06,18); }
   else if(g==='pump'||g==='vpump') { const pr=mn(D,H)*.11; pipeX(pr,'steel'); const hr=mn(W*.36,D*.42),k=g==='pump'?'red':'blue';
@@ -241,7 +239,7 @@ function model3(u,W,D,H){
   else if(g==='ground') { if(has(/earth-to-air|duct/)) { C(mn(D,H)*.4,W,'pe','x',0,0,0,24); C(mn(D,H)*.3,H*.8,'pe','z',x0+.2,0,zt-H*.4,16); }
     else { const n=mx(2,Math.round(W/.4)); for(let i=0;i<n;i++){const x=x0+W*(i+.5)/n;C(.016,D*.9,'pe','y',x,0,0,8);if(i<n-1){const y=(i%2?-1:1)*D*.45;C(.016,W/n,'pe','x',x+W/n/2,y,0,8);}} } }
   else if(g==='pool') { const t=.15; Bz(W,D,.08,'concrete',0,0,z0); [[0,y0+t/2,W,t],[0,y1-t/2,W,t]].forEach(([x,y,w,dd])=>Bz(w,dd,H,'concrete',x,y,z0)); [[x0+t/2,0],[x1-t/2,0]].forEach(([x,y])=>Bz(t,D,H,'concrete',x,y,z0));
-    P(W-2*t,D-2*t,'tiles','+z',0,0,z0+.081); const w=B(W-2*t,D-2*t,H*.85,'water',0,0,z0+.08+H*.425); w.castShadow=false; Bz(W+.1,D+.1,.04,'white',0,0,zt-.02);
+    P(W-2*t,D-2*t,'tiles','+z',0,0,z0+.081); B(W-2*t,D-2*t,H*.85,'water',0,0,z0+.08+H*.425); Bz(W+.1,D+.1,.04,'white',0,0,zt-.02);
     [-.25,.25].forEach(s=>C(.02,H*.9,'steel','z',x1-t-.1,s,z0+H*.5,8)); }
   else if(g==='subsea') { hvessel('yellow'); }
   else if(g==='intake') { Bz(W,D,H*.85,'concrete',0,0,z0); P(W*.8,D*.8,'perf','+z',0,0,z0+H*.85+.002); C(mn(D,H)*.2,W*.3,'pe','x',x1,0,z0+H*.3,16); }
@@ -260,7 +258,7 @@ function model3(u,W,D,H){
 /* a PV / collector module lying on the roof slope: frame, glass with its cells, backsheet */
 function panel3(u,W,L){ const d=defOf(u),g=d.glyph,nm=d.name.toLowerCase(); const G=new THREE.Group(),t=.04;
   const k=g==='col'?(/vacuum|tube/.test(nm)?'tubes':'collector'):'pv';
-  const fr=mesh3(boxG(),mt('alu'),W,L,t); fr.receiveShadow=true; G.add(fr);
+  const fr=mesh3(boxG(),mt('alu'),W,L,t); G.add(fr);
   const rep=k==='pv'?[Math.max(1,Math.round(W/1.05)),Math.max(1,Math.round(L/1.75))]:null;
-  const top=mesh3(planeG('+z'),rep?tmat(k,rep):tmat(k),W-.03,L-.03,1); top.castShadow=false; top.position.z=t/2+.002; G.add(top);
+  const top=mesh3(planeG('+z'),rep?tmat(k,rep):tmat(k),W-.03,L-.03,1); top.position.z=t/2+.002; G.add(top);
   return G; }

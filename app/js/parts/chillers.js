@@ -1,25 +1,25 @@
 /* Chillers and heat rejection: parts in the library. They can be placed, wired and rated; the live demo runs the parts listed in simParts at the end. */
 addParts([
 ['Water chiller','G','chiller','CHILLER',{p:'L22:c=chw_in>in,L65:c=chw_out>out,R22:w=cw_in>in,R65:w=cw_out>out,T50:p=pwr>in',w:92,h:76,grp:'Sources'}],
-['Air-cooled water chiller','G','chiller','CH',{p:'L22:c=chw_in>in,L65:c=chw_out>out',w:92,h:76,grp:'Sources'}],
-['Absorption cooling machine','G','abs','ABS',{p:'L25:w=gen_in>in,L75:w=gen_out>out,R25:c=chw_out>out,R75:c=chw_in>in',w:90,h:76,grp:'Sources'}],
-['Adsorption cooling machine','G','abs','ADS',{p:'L25:w=gen_in>in,L75:w=gen_out>out,R25:c=chw_out>out,R75:c=chw_in>in',w:90,h:76,grp:'Sources'}],
-['Evaporative cooling tower','G','tower','',{p:'L72:w=in>in,R72:w=out>out',w:76,h:84,grp:'Sources'}],
-['Dry air cooler','G','tower','',{p:'L72:w=in>in,R72:w=out>out',w:76,h:84,grp:'Sources'}],
-['Closed-loop fluid cooler','G','tower','',{p:'L72:w=in>in,R72:w=out>out',w:76,h:84,grp:'Sources'}]
+['Air-cooled water chiller','G','chiller','CH',{p:'L22:c=chw_in>in,L65:c=chw_out>out,T50:p=pwr>in',w:92,h:76,grp:'Sources'}],
+['Absorption cooling machine','G','abs','ABS',{p:'L25:w=gen_in>in,L75:w=gen_out>out,R25:c=chw_out>out,R75:c=chw_in>in,T50:p=pwr>in',w:90,h:76,grp:'Sources'}],
+['Adsorption cooling machine','G','abs','ADS',{p:'L25:w=gen_in>in,L75:w=gen_out>out,R25:c=chw_out>out,R75:c=chw_in>in,T50:p=pwr>in',w:90,h:76,grp:'Sources'}],
+['Evaporative cooling tower','G','tower','',{p:'L72:w=in>in,R72:w=out>out,T50:p=pwr>in',w:76,h:84,grp:'Sources'}],
+['Dry air cooler','G','tower','',{p:'L72:w=in>in,R72:w=out>out,T50:p=pwr>in',w:76,h:84,grp:'Sources'}],
+['Closed-loop fluid cooler','G','tower','',{p:'L72:w=in>in,R72:w=out>out,T50:p=pwr>in',w:76,h:84,grp:'Sources'}]
 ]);
 
 
 /* Starters: need the chiller, emitter and air handling families */
 addStarter({name:'Chilled-water plant with dry cooler',climate:'summer',desc:'Water chiller rejecting heat to a dry air cooler and serving a cooling coil, fan and zone. A mixing box blends 20 % fresh air with the room air that comes back from the zone',
- u:[['fa','Fresh-air intake',-1.6,0],['mx','Air mixing box',-0.6,0],['coil','Chilled-water coil',1,0],['fan','Air fan',2,0],['z','Zone (mixed ventilation)',3,0],['rd','Air damper',2,-1,'Return-air damper',{mir:true}],['pe','Circulator pump',0.2,1.3,'Chilled pump',{mir:true}],['ch','Water chiller',1.3,1.3,'Water chiller',{s:{cap:20}}],['pc','Circulator pump',2.5,1.3,'Condenser pump'],['dc','Dry air cooler',3.4,1.3]],
- p:[['fa','mx.oa','a'],['z.return','rd.in','a'],['rd.out','mx.ra','a'],['mx.out','coil.air_in','a'],['coil','fan','a'],['fan','z','a'],['ch.chw_out','pe.in','c'],['pe.out','coil.w_in','c'],['coil.w_out','ch.chw_in','c'],['ch.cw_out','pc','w'],['pc','dc.in','w'],['dc.out','ch.cw_in','w']]});
+ u:[['fa','Fresh-air intake',-1.6,0],['mx','Air mixing box',-0.6,0],['coil','Chilled-water coil',1,0],['fan','Air fan',2,0],['z','Zone (mixed ventilation)',3,0],['rd','Air damper',2,-1,'Return-air damper',{mir:true}],['pe','Circulator pump',0.2,1.3,'Chilled pump',{mir:true}],['ch','Water chiller',1.3,1.3,'Water chiller',{s:{cap:20}}],['pc','Circulator pump',2.5,1.3,'Condenser pump'],['dc','Dry air cooler',3.4,1.3],['gr','Grid connection',1.35,2.5,null,{s:{gimp:15}}]],
+ p:[['fa','mx.oa','a'],['z.return','rd.in','a'],['rd.out','mx.ra','a'],['mx.out','coil.air_in','a'],['coil','fan','a'],['fan','z','a'],['ch.chw_out','pe.in','c'],['pe.out','coil.w_in','c'],['coil.w_out','ch.chw_in','c'],['ch.cw_out','pc','w'],['pc','dc.in','w'],['dc.out','ch.cw_in','w'],['gr.bus2','fan.pwr','p'],['gr.bus','pe.pwr2','p'],['gr.bus2','ch.pwr','p'],['gr.bus2','pc.pwr2','p'],['gr.bus2','dc.pwr','p']]});
 addStarter({name:'Chilled-water loop with buffer tank',climate:'summer',desc:'Air-cooled water chiller feeding a buffer tank and two chilled beams. The chiller holds the supply at 7 °C and modulates with the load. The charts show supply and return temperature and the chiller electricity and COP',
- u:[['ch','Air-cooled water chiller',0,0.4,null,{s:{cap:16,cop:3.5}}],['pe','Circulator pump',1.4,0.4,'Chilled pump'],['buf','Chilled-water buffer tank',2.6,0.4,null,{s:{kwh:20}}],['b1','Active chilled beam',4,-0.2,'Beam 1',{s:{cap:7}}],['b2','Active chilled beam',4,1,'Beam 2',{s:{cap:5}}]],
- p:[['ch.chw_out','pe','c'],['pe','buf.top_in','c'],['buf.top_out','b1','c'],['buf.mid_out','b2','c'],['b1','ch.chw_in','c'],['b2','ch.chw_in','c']]});
+ u:[['ch','Air-cooled water chiller',0,0.4,null,{s:{cap:16,cop:3.5}}],['pe','Circulator pump',1.4,0.4,'Chilled pump'],['buf','Chilled-water buffer tank',2.6,0.4,null,{s:{kwh:20}}],['b1','Active chilled beam',4,-0.2,'Beam 1',{s:{cap:7}}],['b2','Active chilled beam',4,1,'Beam 2',{s:{cap:5}}],['gr','Grid connection',0.7,-0.9]],
+ p:[['ch.chw_out','pe','c'],['pe','buf.top_in','c'],['buf.top_out','b1','c'],['buf.mid_out','b2','c'],['b1','ch.chw_in','c'],['b2','ch.chw_in','c'],['gr.bus','ch.pwr','p'],['gr.bus2','pe.pwr','p']]});
 addStarter({name:'Server-hall cooling loop',desc:'IT racks cooled by a computer-room air handler on a chilled loop with chiller and dry cooler',
- u:[['rk','IT rack',0,0],['cr','Computer-room air handler',1,0],['pe','Circulator pump',1.2,1.2,'Chilled pump'],['ch','Water chiller',2.3,1.2],['pc','Circulator pump',3.4,1.2,'Reject pump'],['dc','Dry air cooler',3.4,0]],
- p:[['rk','cr','a'],['cr.out','rk.cold','a'],['cr.w_out','pe','c'],['pe','ch.chw_in','c'],['ch.chw_out','cr.w_in','c'],['ch.cw_out','pc','w'],['pc','dc.in','w'],['dc.out','ch.cw_in','w']]});
+ u:[['rk','IT rack',0,0],['cr','Computer-room air handler',1,0],['pe','Circulator pump',1.2,1.2,'Chilled pump'],['ch','Water chiller',2.3,1.2],['pc','Circulator pump',3.4,1.2,'Reject pump'],['dc','Dry air cooler',3.4,0],['gr','Grid connection',2.2,-1.2,null,{s:{gimp:20}}]],
+ p:[['rk','cr','a'],['cr.out','rk.cold','a'],['cr.w_out','pe','c'],['pe','ch.chw_in','c'],['ch.chw_out','cr.w_in','c'],['ch.cw_out','pc','w'],['pc','dc.in','w'],['dc.out','ch.cw_in','w'],['gr.bus','rk.pwr','p'],['gr.bus','cr.pwr','p'],['gr.bus','pe.pwr','p'],['gr.bus2','ch.pwr','p'],['gr.bus2','pc.pwr','p'],['gr.bus2','dc.pwr','p']]});
 
 /* How the live demo runs these parts: role, kind and default ratings */
 simParts({

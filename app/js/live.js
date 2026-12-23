@@ -182,7 +182,7 @@ function liveModel(){
       else if(r==='acgen'){const sm=simOf(defOf(u));n.w=num2(u,'cap');n.kind=sm.k;n.eff=Math.max(.05,num2(u,'eff')/100);n.h2=/fuel-cell/i.test(defOf(u).name);n.gas=n.kind==='disp'&&!n.h2?gasOf(u.id):-1;}      // wind, or a generator that runs on demand
       else if(r==='elz'){n.w=num2(u,'cap');n.k=where[u.id];}
       else if(r==='src'&&simOf(defOf(u)).k==='chp'){n.r='acgen';n.kind='chp';n.k=hpU.indexOf(u);}      // a CHP's electricity follows its heat day
-      else if(r==='chill'||r==='ahuc')n.r='plant';      // a chiller's compressor, an air-handling unit's fans: their power comes from the cooling and air day
+      else if(['chill','ahuc','odu','rej','fan','aheat'].includes(r)||(r==='coil'&&simOf(defOf(u)).k==='crah')||(r==='cload'&&simOf(defOf(u)).k==='it'))n.r='plant';      // chillers, split units, dry coolers, fans, duct heaters, server racks: their power comes from the cooling and air day
       else if(r==='src')n.k=hpU.indexOf(u); else if(r==='mover')n.k=pmU.indexOf(u); else return null; return n;}).filter(Boolean);
     const gr=of('grid'),hs=of('load')[0],pol=hs?String(lvRating(hs,'sell')):'bat';      // the house decides what happens to surplus power
     const g0=gr[0],price=g0?{b:num2(g0,'pbuy'),s:num2(g0,'psell'),c:num2(g0,'pcheap'),f:num2(g0,'chfrom'),t:num2(g0,'chto')}:{b:0,s:0,c:0,f:0,t:0};      // buy price, sell price, and a cheaper buy price between two hours
@@ -357,7 +357,7 @@ function livePv(M,tr,cx){
   const T={gen:0,load:0,direct:0,toBat:0,fromBat:0,imp:0,exp:0,unserved:0,curtailed:0,hp:0,hpSolar:0,convLoss:0,expDc:0,gridChg:0,cost:0,income:0,chgCost:0,acGen:0,acFuel:0,gasK:0,gasC:0,gasCo2:0,elz:0,h2in:0,h2out:0,ev:0};
   /* hydrogen: one store for the whole drawing, filled by electrolysers and used by fuel cells; it starts the day with LV_H2_0 kWh */
   const anyH2=M.nets.some(N=>N.nodes.some(n=>n.r==='elz'||n.h2)); let h2=anyH2?LV_H2_0:0; o.h2=Z(); o.nd={};
-  const plantKw={}; if(cx){ cx.loops.forEach(L=>L.ch.forEach(c=>plantKw[c.u.id]=c.p)); cx.comps.forEach(o=>{if(o.A) plantKw[o.A.u.id]=o.fan;}); }
+  const plantKw=cx?cx.el:{};      // kW of each cooling and air part, and of the pumps in chilled and condenser loops
   M.nets.forEach(N=>{
     N.nodes.forEach(n=>{if(n.r==='acgen'||n.r==='elz'||(n.r==='load'&&n.ev)) o.nd[n.id]=Z();});
     const hz={i:Z(),e:Z(),l:Z(),g:Z()}; o.net.push(hz);
@@ -378,7 +378,9 @@ function livePv(M,tr,cx){
       const ld=N.nodes.map(n=>{let v=0;
         if(n.r==='load') v=n.ev?(h>=18&&h<23?n.w/5:0):raw[m]*n.w*unit1;      // an EV charges its daily kWh between 18:00 and 23:00
         else if(n.r==='src'){v=tr[m].hp[n.k].p+(tr[m].hp[n.k].on?0:M.hps[n.k].sb); hpL+=v;}
-        else if(n.r==='mover'){const pi=M.pumpInfo[n.k]; v=tr[m].pp[n.k]+(pi.ks.some(q=>tr[m].hp[q].on)||(pi.cs||[]).some(j=>tr[m].sh[j].q>0)?0:pi.sb); hpL+=v;}
+        else if(n.r==='mover'&&plantKw[n.id]) v=plantKw[n.id][m]+(tr[m].pp[n.k]||0);
+        else if(n.r==='mover'&&M.power) v=M.pumpInfo[n.k].sb;      // no heat day and no chilled loop: standing by
+        else if(n.r==='mover'){const pi=M.pumpInfo[n.k]; v=tr[m].pp[n.k]+(tr[m].pp[n.k]>0||pi.ks.some(q=>tr[m].hp[q].on)?0:pi.sb); hpL+=v;}
         else if(n.r==='plant') v=plantKw[n.id]?plantKw[n.id][m]:0;
         l+=v; return v;});
       let rem=l;
@@ -435,7 +437,7 @@ function livePv(M,tr,cx){
             if(n.r==='acgen'||n.r==='elz') return n.r==='acgen'?o.nd[n.id][m]:-o.nd[n.id][m];
             if(n.r==='batt') return I.cap>0?n.w/I.cap*(a.disAC/I.eI-a.chDC-a.chAC):0;
             if(n.r==='grid') return (impMax>0?n.gi/impMax:0)*imp-(expMax>0?n.ge/expMax:0)*exp;
-            if(n.r==='load'||n.r==='src'||n.r==='mover') return -ld[i]*sf;
+            if(n.r==='load'||n.r==='src'||n.r==='mover'||n.r==='plant') return -ld[i]*sf;
             return 0;});
           // converters: each wire on a converter's side carries an equal share of that side's power
           N.nodes.forEach((n,ci)=>{ if(!isC(ci)||!n.act) return; const I=N.isl[n.k],a=A[n.k];
@@ -1007,7 +1009,7 @@ function liveCsv(){      // decimal comma and ';' between fields, as Excel expec
     M.hps.forEach((H,k)=>{const n=nm(H.id); add(n+'_heat_kw',i=>R(tr[i].hp[k].q,4));
       if(H.boiler) add(n+'_fuel_kw',i=>R(tr[i].hp[k].fuel,4)); else if(H.kind!=='sol') add(n+'_power_kw',i=>R(tr[i].hp[k].p+(tr[i].hp[k].on?0:H.sb),4));      // electricity, standby included
       if(H.el>0) add(n+'_generation_kw',i=>R(tr[i].hp[k].gen||0,4));});
-    M.pumpInfo.forEach((pi,k)=>add(nm(pi.id)+'_power_kw',i=>R(tr[i].pp[k]+(pi.ks.some(h=>tr[i].hp[h].on)?0:pi.sb),4)));
+    M.pumpInfo.forEach((pi,k)=>add(nm(pi.id)+'_power_kw',i=>R(tr[i].pp[k]+(tr[i].pp[k]>0||pi.ks.some(h=>tr[i].hp[h].on)?0:pi.sb),4)));
     M.ems.forEach((e,j)=>add(nm(e.id)+'_heat_kw',i=>R(((tr[i].em||[])[j]||{}).q||0,4)));
     M.tanks.forEach((t,ti)=>{const n=nm(t.id); add(n+'_top_c',i=>R(tr[i].tk[ti][LIVE.N-1],2)); add(n+'_bottom_c',i=>R(tr[i].tk[ti][0],2)); add(n+'_stored_pct',i=>R(lvStore(M,tr[i],ti).pct,2));});
     M.taps.forEach((t,j)=>add(nm(t.id)+'_flow_lpm',i=>R(tr[i].tp[j].fl,3)));

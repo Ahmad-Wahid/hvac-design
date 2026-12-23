@@ -123,7 +123,18 @@ function lvCoolAir(M,tr){
       T.pump+=o.pump[m]/60; T.cool+=Q/60; T.load+=Ld/60; }
     return o;});
   T.eer=T.chEl>0?T.cool/T.chEl:0;
-  return {comps,loops,coilQ,T};
+  /* electric power of each part, minute by minute (kW), for the wires and the grid connection (livePv) */
+  const el={},add=(id,at)=>{const a=el[id]=el[id]||Z(); for(let m=0;m<1440;m++) a[m]+=at(m);},pwOf=id=>Math.max(0,+lvRating(unit(id),'pw')||0);
+  loops.forEach((o,i)=>{ const L=C.loops[i];
+    o.ch.forEach(c=>{ add(c.u.id,m=>c.p[m]+(o.split?o.pump[m]:0));      // the indoor units of a split system get their fan power from the outdoor unit
+      if(o.split) return; c.u.cpumps.forEach(id=>add(id,m=>c.run[m]?pwOf(id):0)); if(c.u.rej) add(c.u.rej.id,m=>c.run[m]?(c.q[m]+c.p[m])*.02:0); });
+    if(!o.split) L.pumps.forEach(id=>add(id,m=>o.L[m]>0||o.Q[m]>0?pwOf(id):0)); });
+  comps.forEach((o,i)=>{ const c=C.comps[i]; if(o.A){ add(o.A.u.id,m=>o.fan[m]); return; }
+    c.fans.forEach(u=>{const kw=specVal(u,'flow',ps.flow)/3600*(+lvRating(u,'sfp')||1.2); add(u.id,m=>o.on[m]*kw);});
+    const hs=c.heats.filter(u=>simOf(defOf(u)).k==='elec'),hc=hs.reduce((a,u)=>a+cap(u),0); hs.forEach(u=>add(u.id,m=>hc>0?o.heat[m]*cap(u)/hc:0));
+    if(c.crah&&!c.fans.length) add(c.coils.find(u=>simOf(defOf(u)).k==='crah').id,m=>o.fan[m]); });
+  S.units.forEach(u=>{const s=simOf(defOf(u)); if(s&&s.r==='cload'&&s.k==='it') add(u.id,()=>cap(u));});      // a rack turns all its electricity into heat
+  return {comps,loops,coilQ,T,el};
 }
 /* ---------------- badges: a pill over each simulated family part and a line under it ---------------- */
 function lvBadges(M){

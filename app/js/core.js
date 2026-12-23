@@ -139,7 +139,7 @@ function loadTemplate(t){
     const [id,type,gx,gy,name,o]=r; const d=EQ_BY_NAME[type]; if(!d) return;
     const op=o||{}; const x=t.xy?gx:80+gx*150, y=t.xy?gy:90+gy*115;
     addUnit(d.id,x,y,{id,name:name||type,w:op.w,h:op.h,s:JSON.parse(JSON.stringify(op.s||{})),rot:op.rot,mir:op.mir});   // copy: editing a rating must not change the template
-    const u=unit(id); u.x=x;u.y=y; if(op.loc) u.loc=op.loc; if(op.Z!=null) u.Z=op.Z; if(op.X!=null) u.X=op.X; if(op.Y!=null) u.Y=op.Y;      // a starter may set a part's location and height (mm) in the 3D model
+    const u=unit(id); u.x=x;u.y=y; if(op.loc) u.loc=op.loc; if(op.Z!=null) u.Z=op.Z; if(op.X!=null) u.X=op.X; if(op.Y!=null) u.Y=op.Y; if(op.nopack) u.nopack=1;      // a starter may set a part's location and height (mm) in the 3D model
   });
   (t.p||[]).forEach(r=>{
     const [A,B,f]=r; const [ua,pa]=A.split('.'),[ub,pb]=B.split('.'); const a=unit(ua),b=unit(ub); if(!a||!b) return;

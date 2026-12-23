@@ -48,7 +48,7 @@ function siteLayout0(com){
     return {rows,w:Math.max(0,...rows.map(r=>r.w-gap)),d:rows.reduce((a,r)=>a+r.d+900,0)};};   // 900 mm aisle in front of each row
   const onWall=u=>{const d=defOf(u),g=d.glyph;return WALL3.includes(g)&&!(g==='exp'&&/drain|separator/i.test(d.name));};
   const wP=by.plant.filter(onWall),wR=by.room.filter(onWall),wD=us=>Math.max(0,...us.map(u=>fp(u).D));
-  const PL=pack(by.plant.filter(u=>!onWall(u)),3600),RM=pack(by.room.filter(u=>!onWall(u)),6000),RD={rows:[],w:0,d:wD(wR)+300};
+  const PL=pack(by.plant.filter(u=>!onWall(u)),3600),RM=pack(by.room.filter(u=>!onWall(u)&&!u.nopack),6000),RD={rows:[],w:0,d:wD(wR)+300};
   const Wp=Math.max(com?4500:2400,PL.w+2*gap),Wl=Math.max(com?14000:6000,RM.w+2*gap,RD.w+2*gap),Wh=Wp+Wl+3*wl,Dh=Math.max(com?12000:6000,PL.d+600+2*wl+wD(wP)+300,RM.d+RD.d+1200+2*wl);
   const place=(P,x0,yBack,front)=>P.rows.forEach((r,i)=>{const yb=yBack-P.rows.slice(0,i).reduce((a,q)=>a+q.d+900,0);
     r.items.forEach(it=>{const g=defOf(it.u).glyph,y=front?wl+40+P.rows.slice(0,i).reduce((a,q)=>a+q.d+900,0):yb-it.f.fd-40;out[it.u.id]={X:x0+it.x,Y:y,Z:Z_IN[g]||0,W:it.f.W,D:it.f.D,H:it.f.H,ex:it.f.fw,or:{r:0,m:0}};});});

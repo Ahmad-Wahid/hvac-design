@@ -576,14 +576,14 @@ function liveBuild(){
     else if(p.id in emOfPipe){const j=emOfPipe[p.id],e=M.ems[j];kind={k:'em',j,rev:e.ids.indexOf(p.a.u)<e.ids.indexOf(p.b.u)};}
     else if(p.id in chOfPipe){const o=chOfPipe[p.id];kind={k:'ch',j:o.j,hk:o.k,rev:o.ids.indexOf(p.a.u)>o.ids.indexOf(p.b.u)};}
     else if(p.id in flowOfPipe){const fs=flowOfPipe[p.id],f=fs[0];kind={k:'any',of:fs.map(x=>x.kind),rev:f.ids.indexOf(p.a.u)>f.ids.indexOf(p.b.u)};}
-    if(!kind) return; const pts=routePipe(p); if(pts.length<2) return; const d=hopPath(pts,[]);
+    if(!kind) return; const pts=pipePts2(p); if(pts.length<2) return; const d=pipeD2(p,pts);
     const id='lvp'+ref.pipes.length; ref.pipes.push({id,gid:id+'g',kind,pid:p.id});
     s+=`<path id="${id}g" d="${d}" fill="none" stroke="#f90" stroke-width="6" stroke-linecap="round" opacity="0"/><path id="${id}" class="lv-flow${kind.rev?' rev':''}" d="${d}" stroke="#f90" stroke-width="3" opacity="0"/>`;
   });
   // electricity wires: the flow on each wire this minute (LIVE.pv.wf), drawn like the water pipes plus a kW label
   ref.wires=[];
   S.pipes.forEach(p=>{
-    if(!lvElec(p)||!LIVE.pv||!LIVE.pv.wf[p.id]) return; const pts=routePipe(p); if(pts.length<2) return; const d=hopPath(pts,[]),id='lvw'+ref.wires.length;
+    if(!lvElec(p)||!LIVE.pv||!LIVE.pv.wf[p.id]) return; const pts=pipePts2(p); if(pts.length<2) return; const d=pipeD2(p,pts),id='lvw'+ref.wires.length;
     let bi=1,bl=0; for(let k=1;k<pts.length;k++){const l=Math.abs(pts[k].x-pts[k-1].x)+Math.abs(pts[k].y-pts[k-1].y);if(l>bl){bl=l;bi=k;}}
     const A=pts[bi-1],B=pts[bi],mx=(A.x+B.x)/2,my=(A.y+B.y)/2,horiz=Math.abs(B.x-A.x)>=Math.abs(B.y-A.y);
     ref.wires.push({id,gid:id+'g',tid:id+'t',wid:p.id}); const wc=p.f==='d'?'#d9480f':'#2563eb';
@@ -642,8 +642,8 @@ function liveBuild(){
     s+=`<rect id="${id}g" x="${bb.x-3}" y="${bb.y-3}" width="${bb.w+6}" height="${bb.h+6}" rx="4" fill="none" stroke="#1a9a4a" stroke-width="2" opacity="0" class="lv-pulse"/>`+
       `<rect id="${id}p" x="${bb.x+bb.w/2-pw/2}" y="${bb.y-21}" width="${pw}" height="13" rx="6.5" fill="#8a96a6"/><text id="${id}t" x="${bb.x+bb.w/2}" y="${bb.y-11.8}" font-size="7.2" font-weight="bold" text-anchor="middle" fill="#fff"></text>`+
       `<text id="${id}s" x="${bb.x+bb.w/2}" y="${bb.y+bb.h+30}" font-size="7" text-anchor="middle" class="lv-t sub"></text>`;});
-  ref.cpipes=[]; lvCoolPipes(M).forEach((c,j)=>{const p=S.pipes.find(x=>x.id===c.pid); if(!p) return; const pts=routePipe(p); if(pts.length<2) return; const id='lvc'+j; ref.cpipes.push({id,on:c.on,pid:c.pid});
-    s+=`<path id="${id}" class="lv-flow" d="${hopPath(pts,[])}" stroke="${c.col}" stroke-width="2.6" opacity="0"/>`;});
+  ref.cpipes=[]; lvCoolPipes(M).forEach((c,j)=>{const p=S.pipes.find(x=>x.id===c.pid); if(!p) return; const pts=pipePts2(p); if(pts.length<2) return; const id='lvc'+j; ref.cpipes.push({id,on:c.on,pid:c.pid});
+    s+=`<path id="${id}" class="lv-flow" d="${pipeD2(p,pts)}" stroke="${c.col}" stroke-width="2.6" opacity="0"/>`;});
   g.innerHTML=s; LIVE.ref=ref; liveRender();
 }
 /* does a pipe carry water this minute, and how warm is it (°C, for its colour)? A return pipe is drawn cooler than its supply. */

@@ -116,7 +116,7 @@ function onKey(e){
   if(CFG.view==='3d'){   // 3D: arrows move the unit on the floor (site placement), E/Q or PageUp/PageDown step its height
     const ef=eff(u),dz=(e.key==='e'||e.key==='E'||e.key==='PageUp')?100:(e.key==='q'||e.key==='Q'||e.key==='PageDown')?-100:0;
     if(dz){e.preventDefault();if(CFG.mode3d!=='concept'){u.X=ef.X;u.Y=ef.Y;}u.Z=Math.max(zMin3(u),ef.Z+dz);changed();warnArea(u);return;}
-    if(mv&&CFG.mode3d!=='concept'){e.preventDefault();u.X=ef.X+mv[0]*10;u.Y=ef.Y+mv[1]*10;u.Z=ef.Z;build3D();clearTimeout(onKey._t);onKey._t=setTimeout(()=>{changed();warnArea(u);},250);}
+    if(mv&&CFG.mode3d!=='concept'){e.preventDefault();u.X=ef.X+mv[0]*10;u.Y=ef.Y+mv[1]*10;u.Z=ef.Z;moveUnit3(u);clearTimeout(onKey._t);onKey._t=setTimeout(()=>{changed();warnArea(u);},250);}
     return;
   }
   if(mv){e.preventDefault();u.x+=mv[0];u.y+=mv[1];render2D();clearTimeout(onKey._t);onKey._t=setTimeout(()=>changed(),250);}

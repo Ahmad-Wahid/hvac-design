@@ -10,6 +10,11 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
 <link rel="stylesheet" href="css/style.css">
+<!-- the 3D view's modules, fetched the first time it opens -->
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+  "three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.18/build/index.module.js"}}</script>
 </head>
 <body>
 <!-- ============ top bar ============ -->
@@ -95,7 +100,9 @@
           <label class="chk"><input type="checkbox" id="c3runs"> Run lengths</label>
           <label class="chk"><input type="checkbox" id="c3clash" checked> Clashes</label>
           <label class="chk"><input type="checkbox" id="c3bld" checked> Building</label>
+          <label class="chk"><input type="checkbox" id="c3perf"> Performance <span style="color:#8a93a0">(build and frame time)</span></label>
           </div></details>
+          <div class="perf3" id="perf3"></div>
         </div>
         <div id="gl" style="position:absolute;inset:0"></div>
         <div id="lbl3" style="position:absolute;inset:0;pointer-events:none;overflow:hidden"></div>

@@ -271,10 +271,12 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
             # space heating: a circuit asks for what the building loses (heat loss x set-point less free heat, minus outdoor) and runs at the
             # flow temperature of its heat curve, a straight line from fmax at the design outdoor temperature to fmin at HC_MILD. A source that is
             # charging its storage serves hot water first; the others give what they can at that flow temperature.
+            # Circuits on one source share what it can give in proportion to what they ask for.
             qhc, peh, fuh, coh = [0.0] * nH, [0.0] * nH, [0.0] * nH, [0.0] * nH
             cq, cd, cT = [0.0] * nC, [0.0] * nC, [0.0] * nC
+            asks = [c.ua * max(0.0, c.room - HC_GAIN - t_out) for c in model.circs]
             for j, c in enumerate(model.circs):
-                dem = c.ua * max(0.0, c.room - HC_GAIN - t_out)
+                dem = asks[j]
                 tf = c.fmin + (c.fmax - c.fmin) * min(1.0, max(0.0, (HC_MILD - t_out) / (HC_MILD - HC_DESIGN)))
                 rem = dem
                 cd[j], cT[j] = dem, tf
@@ -286,7 +288,8 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
                         av, ef = H.cap, boiler_eff(tf - 10, H.eff)
                     else:
                         av, cp0 = hp_perf(t_out, tf, H.cap, H.cop)
-                    q = min(av, rem)
+                    later = sum(a for a, o in zip(asks[j + 1:], model.circs[j + 1:]) if k in o.srcs)
+                    q = min(max(0.0, av - qhc[k]) * rem / (rem + later), rem)
                     rem -= q
                     qhc[k] += q
                     if H.boiler:

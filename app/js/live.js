@@ -290,14 +290,16 @@ function liveSim(M){
       tk.forEach((t,ti)=>{ const T=M.tanks[ti]; if(!(T.chg>0)) return; const fd=feeds(ti),Qt=fd.reduce((a,k)=>a+qth[k],0);
         if(Qt>T.chg){ const f=T.chg/Qt; fd.forEach(k=>{qth[k]*=f;pel[k]*=f;chgLim[k]=true;}); if(pass)limChg++; } });
       /* space heating: a circuit asks for what the building loses (heat-loss coefficient x room set-point less free heat, minus outdoor) and runs at the flow temperature of its heat curve
-         (a straight line from fmax at the design outdoor temperature to fmin at LV_HC_OFF). A source that is charging its cylinder serves hot water first; the others give what they can at that flow temperature. */
+         (a straight line from fmax at the design outdoor temperature to fmin at LV_HC_OFF). A source that is charging its cylinder serves hot water first; the others give what they can at that flow temperature.
+         Circuits on one source share what it can give in proportion to what they ask for. */
       const qhc=new Array(nH).fill(0),peh=new Array(nH).fill(0),fuh=new Array(nH).fill(0),coh=new Array(nH).fill(0),cq=new Array(nC).fill(0),cd=new Array(nC).fill(0),cT=new Array(nC).fill(0);
-      cs.forEach((c,j)=>{ const dem=c.ua*Math.max(0,c.room-LV_HC_GAIN-Tout),Tf=c.fmin+(c.fmax-c.fmin)*Math.min(1,Math.max(0,(LV_HC_OFF-Tout)/(LV_HC_OFF-LV_HC_DES))); let rem=dem; cd[j]=dem; cT[j]=Tf;
+      const hcDem=c=>c.ua*Math.max(0,c.room-LV_HC_GAIN-Tout),later=(k,j)=>cs.reduce((a,c,n)=>n>j&&c.srcs.some(s=>s.k===k)?a+hcDem(c):a,0);
+      cs.forEach((c,j)=>{ const dem=hcDem(c),Tf=c.fmin+(c.fmax-c.fmin)*Math.min(1,Math.max(0,(LV_HC_OFF-Tout)/(LV_HC_OFF-LV_HC_DES))); let rem=dem; cd[j]=dem; cT[j]=Tf;
         c.srcs.forEach(s=>{ const k=s.k,H=M.hps[k]; if(rem<=1e-9||(H.tank>=0&&hs[k].on)) return;
           let av,cp0=0,ef=0;
           if(H.boiler){av=H.cap;ef=H.flat?H.eff:lvBoilerEff(Tf-10,H.eff);} else if(H.kind==='elec'){av=H.cap;cp0=1;}
           else{const Ts=H.Tsrc!=null?H.Tsrc:H.solSrc?Tout+25*sun:Tout,pf=lvHpPerf(Ts,Tf,H.cap,H.cop); av=pf.cap; cp0=pf.cop;}
-          const q=Math.min(av,rem); rem-=q; qhc[k]+=q; if(H.boiler) fuh[k]+=q/ef; else{peh[k]+=q/cp0; coh[k]=cp0;} });
+          const q=Math.min(Math.max(0,av-qhc[k])*rem/(rem+later(k,j)),rem); rem-=q; qhc[k]+=q; if(H.boiler) fuh[k]+=q/ef; else{peh[k]+=q/cp0; coh[k]=cp0;} });
         cq[j]=dem-rem; });
       M.hps.forEach((h,k)=>{ pel[k]+=peh[k]; if(!(cop[k]>0)) cop[k]=coh[k]; if(h.boiler) fuel[k]=(qth[k]>0?qth[k]/eff[k]:0)+fuh[k]; });      // fuel burnt, after any charge limit
       const gen=M.hps.map((h,k)=>h.el>0?fuel[k]*h.el:0);      // a CHP makes electricity from the same fuel

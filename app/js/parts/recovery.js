@@ -20,13 +20,13 @@ addParts([
 
 
 /* Starter: needs the recovery, ground, air handling and emitter families */
-addStarter({name:'Recovery ventilation with earth duct',desc:'Earth-to-air pre-conditioning, rotary recovery wheel, supply and extract fans for one zone',
- u:[['ed','Earth-to-air duct',0,0],['rw','Rotary recovery wheel',1,0],['sf','Air fan',2,0,'Supply fan',{X:15500,Y:10300}],['z','Zone (displacement ventilation)',3,0],['ef','Air fan',2,1.2,'Extract fan',{mir:true}],['gr','Grid connection',2.1,-1.3]],
- p:[['ed','rw','a'],['rw','sf','a'],['sf','z','a'],['z.return','ef.in','a'],['ef.out','rw.ra_in','a'],['gr.bus','sf.pwr','p'],['gr.bus2','ef.pwr','p']]});
+addStarter({name:'Recovery ventilation with earth duct',desc:'Earth-to-air pre-conditioning, rotary recovery wheel, supply and extract fans for the open office, the reception and the meeting room',
+ u:[['ed','Earth-to-air duct',0,0],['rw','Rotary recovery wheel',1,0],['sf','Air fan',2,0,'Supply fan',{X:15500,Y:10300}],['z1','Zone (displacement ventilation)',3.6,-0.4,'Open office'],['z2','Zone (displacement ventilation)',3.6,0.7,'Reception'],['z3','Zone (displacement ventilation)',3.6,1.8,'Meeting room'],['ef','Air fan',2,1.2,'Extract fan',{mir:true}],['gr','Grid connection',2.1,-1.3]],
+ p:[['ed','rw','a'],['rw','sf','a'],['sf.out','z1.supply','a'],['sf.out','z2.supply','a'],['sf.out','z3.supply','a'],['z1.return','ef.in','a'],['z2.return','ef.in','a'],['z3.return','ef.in','a'],['ef.out','rw.ra_in','a'],['gr.bus','sf.pwr','p'],['gr.bus2','ef.pwr','p']]});
 
-addStarter({name:'Heat recovery ventilator',desc:'A heat recovery ventilator between the outdoor air and one room, with supply and extract fans of 300 m³/h and 80 % effectiveness. The charts show outdoor, supply, extract and exhaust air; the Psychrometric chart plots the same states. Swap in an enthalpy ventilator to see humidity recovered too',
- u:[['oa','Fresh-air intake',0,0.6],['hrv','Heat recovery ventilator (HRV)',1,0.6,null,{s:{eff:80}}],['sf','Air fan',2.2,0.3,'Supply fan',{s:{flow:300},X:14950,Y:11210}],['z','Zone (displacement ventilation)',3.4,0.6],['ef','Air fan',2.2,1.5,'Extract fan',{s:{flow:300},mir:true}],['gr','Grid connection',2.3,-1]],
- p:[['oa','hrv.oa_in','a'],['hrv.sa_out','sf','a'],['sf','z','a'],['z.return','ef.in','a'],['ef.out','hrv.ra_in','a'],['gr.bus','sf.pwr','p'],['gr.bus2','ef.pwr','p']]});
+addStarter({name:'Heat recovery ventilator',desc:'A heat recovery ventilator between the outdoor air and the open office, the reception and the meeting room, with supply and extract fans of 300 m³/h and 80 % effectiveness. The charts show outdoor, supply, extract and exhaust air; the Psychrometric chart plots the same states. Swap in an enthalpy ventilator to see humidity recovered too',
+ u:[['oa','Fresh-air intake',0,0.6],['hrv','Heat recovery ventilator (HRV)',1,0.6,null,{s:{eff:80}}],['sf','Air fan',2.2,0.3,'Supply fan',{s:{flow:300},X:14950,Y:11210}],['z1','Zone (displacement ventilation)',3.8,-0.2,'Open office'],['z2','Zone (displacement ventilation)',3.8,0.9,'Reception'],['z3','Zone (displacement ventilation)',3.8,2,'Meeting room'],['ef','Air fan',2.2,1.5,'Extract fan',{s:{flow:300},mir:true}],['gr','Grid connection',2.3,-1]],
+ p:[['oa','hrv.oa_in','a'],['hrv.sa_out','sf','a'],['sf.out','z1.supply','a'],['sf.out','z2.supply','a'],['sf.out','z3.supply','a'],['z1.return','ef.in','a'],['z2.return','ef.in','a'],['z3.return','ef.in','a'],['ef.out','hrv.ra_in','a'],['gr.bus','sf.pwr','p'],['gr.bus2','ef.pwr','p']]});
 
 /* How the live demo runs these parts: role, kind and default ratings */
 simParts({

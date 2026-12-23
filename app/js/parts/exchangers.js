@@ -12,9 +12,9 @@ addParts([
 
 
 /* Starter: needs this family and the emitter family */
-addStarter({name:'Heat-network substation',desc:'Interface unit on a district heat network feeding a buffer vessel and radiators',
- u:[['hn','Heat-network interface unit',0,0],['pm','Circulator pump',1,0],['st','Buffer vessel',2,0],['p2','Circulator pump',3,0.39,'Radiator return pump',{mir:true}],['r1','Wall radiator',4,-0.7],['r2','Wall radiator',4,1],['gr','Grid connection',1.1,-1.3]],
- p:[['hn','pm'],['pm','st'],['st','r1'],['st','r2'],['r1.out','p2.in'],['r2.out','p2.in'],['p2.out','st.bot_in2'],['st.bot_in','hn.sec_in'],['gr.bus','pm.pwr','p'],['gr.bus2','p2.pwr','p']]});
+addStarter({name:'Heat-network substation',desc:'Interface unit on a district heat network feeding a buffer vessel and radiators in the open office, the reception and the meeting room',
+ u:[['hn','Heat-network interface unit',0,0],['pm','Circulator pump',1,0],['st','Buffer vessel',2,0],['p2','Circulator pump',3,0.39,'Radiator return pump',{mir:true}],['r1','Wall radiator',4,-0.7,'Open office radiator',{s:{cap:1.5}}],['r2','Wall radiator',4,0.4,'Reception radiator',{s:{cap:0.9}}],['r3','Wall radiator',4,1.5,'Meeting room radiator',{s:{cap:0.6}}],['gr','Grid connection',1.1,-1.3]],
+ p:[['hn','pm'],['pm','st'],['st','r1'],['st','r2'],['st','r3'],['r1.out','p2.in'],['r2.out','p2.in'],['r3.out','p2.in'],['p2.out','st.bot_in2'],['st.bot_in','hn.sec_in'],['gr.bus','pm.pwr','p'],['gr.bus2','p2.pwr','p']]});
 
 /* How the live demo runs these parts: role, kind and default ratings */
 simParts({

@@ -185,7 +185,7 @@ function lvBadges(M){
       c.heats.forEach(u=>B.push({uid:u.id,at:i=>o.on[i]&&o.heat[i]>.005?[`${f(o.heat[i],2)} kW`,'#d98a00',`supply ${f(o.Ts[i])} °C`,true]:['OFF',GR,'',false]}));
       c.coils.forEach(u=>{const q=cx.coilQ[u.id]; B.push({uid:u.id,at:i=>q&&q[i]>.005?[`COOLS ${f(q[i],1)} kW`,BL,c.crah?'IT racks':'from the air',true]:['OFF',GR,'',false]});});
       c.racks.forEach(u=>B.push({uid:u.id,at:i=>[`${f(+lvRating(u,'cap')||0,1)} kW HEAT`,'#c0281c','runs 24 h',true]}));
-      c.zones.forEach(u=>B.push({uid:u.id,at:i=>o.on[i]?[`SUPPLY ${f(o.Ts[i])} °C`,G,`${f(c.V,0)} m³/h`,true]:['NO AIR',GR,'',false]}));});
+      c.zones.forEach(u=>B.push({uid:u.id,at:i=>o.on[i]?[`SUPPLY ${f(o.Ts[i])} °C`,G,`${f(c.V/c.zones.length,0)} m³/h`,true]:['NO AIR',GR,'',false]}));});
     M.cool.loops.forEach((L,li)=>{const o=cx.loops[li]; if(!o) return;
       if(L.split){ const c=o.ch[0]; B.push({uid:c.u.id,at:i=>{const D=cx.com&&cx.com.odu[c.u.id],qh=D?D.h[i]:0; return c.run[i]?[qh>.05?c.q[i]>.05?`COOL ${f(c.q[i],1)} + HEAT ${f(qh,1)} kW`:`HEATING ${f(qh,1)} kW`:`COOLING ${f(c.q[i],1)} kW`,qh>c.q[i]?'#d98a00':BL,`${qh>.05?'COP':'EER'} ${f(c.eer[i],1)} · ${f(c.p[i],2)} kW el · outdoor ${f(o.Tout[i])} °C`,true]:['STANDBY',GR,`outdoor ${f(o.Tout[i])} °C`,false];}});
         const tot=L.loads.reduce((a,x)=>a+Math.max(0,+lvRating(unit(x),'cap')||0),0)||1;

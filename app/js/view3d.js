@@ -7,13 +7,13 @@ const fmtMM=v=>Math.round(v).toLocaleString('en-US');
 /* real size of each symbol, [width, depth, height] in mm */
 const DIM3={box:[600,600,700],pump:[300,300,350],vpump:[300,300,400],subpump:[250,250,500],fan:[500,500,500],valve:[150,150,250],valve3:[200,200,250],
   check:[150,150,200],strainer:[200,150,250],tank:[900,900,1800],otank:[900,900,1400],tankc:[900,900,1800],coil:[800,300,800],hx:[500,200,800],phe:[400,200,800],
-  hp:[800,600,900],ashp:[1000,500,800],chiller:[1800,800,1500],boiler:[800,700,1400],tower:[1500,1500,2200],abs:[2000,1000,1800],ahu:[3000,1000,1500],
+  hp:[800,600,900],ashp:[1000,500,800],chiller:[1800,800,1500],boiler:[800,700,1400],tower:[1500,1500,2200],abs:[2000,1000,1800],ahu:[3000,1000,1500],ahuc:[5000,1400,1800],
   bhe:[300,300,6000],col:[1700,1000,200],comp:[400,300,400],ctrl:[300,100,200],damper:[300,500,500],diff:[600,600,200],duct:[1000,500,400],eev:[100,100,150],
   elz:[800,500,1000],emeter:[200,100,250],ev:[400,300,1400],exp:[350,350,500],fc:[800,500,900],filter:[200,500,500],gen:[1200,700,900],green:[6000,4000,3000],
   grid:[600,250,700],grille:[600,300,300],ground:[8000,1000,300],h2:[3000,1000,1000],header:[200,200,1500],heater:[500,300,400],humid:[600,500,500],
   ice:[1500,1500,1800],idu:[900,250,300],intake:[1000,1000,800],inv:[500,200,600],rect:[500,200,600],load:[400,300,400],meter:[150,150,200],panel:[600,200,900],
   pv:[1700,1000,40],pvt:[1600,926,1114],sensor:[100,100,150],server:[600,1000,2000],tee:[150,150,150],turb:[600,600,2600],well:[300,300,3000],
-  wheel:[500,500,1000],wheelhx:[800,300,800],xfmr:[600,400,700],zone:[4000,3000,2700],bat:[600,300,500],rad:[1000,100,600],panelrad:[3000,50,2000],
+  wheel:[500,500,1000],wheelhx:[800,300,800],trunk:[9375,500,400],xfmr:[600,400,700],zone:[4000,3000,2700],bat:[600,300,500],rad:[1000,100,600],panelrad:[3000,50,2000],
   dhw:[200,200,300],pool:[8000,4000,1500],coolbeam:[2400,300,200],subsea:[3000,2500,2500],
   gasgrid:[500,250,600],acbus:[1000,200,200],dcbus:[1000,200,200],hbus:[1000,200,200]};
 const dimsOf=d=>d.d||DIM3[d.glyph]||DIM3.box;
@@ -28,9 +28,11 @@ const FCOL3=f=>parseInt(((FLUIDS[f]||{}).color||'#888888').slice(1),16);
 const WALL3=['inv','rect','bat','acbus','dcbus','hbus','panel','ctrl','emeter','exp','header','rad','panelrad','idu','grille'];
 const LOC3={plant:'Plant room',room:'In a room (living space)',outdoor:'Outdoors',roof:'Rooftop',buried:'Underground / buried'};
 const LOC_BY_GLYPH={outdoor:['ashp','tower','chiller','gen','xfmr','grid','gasgrid','ev','intake','green','turb'],roof:['pv','pvt','col'],
-  buried:['bhe','ground','well','subsea','pool'],room:['dhw','rad','panelrad','coolbeam','idu','fc','diff','grille','load','zone','heater','humid']};
+  buried:['bhe','ground','well','subsea','pool'],room:['dhw','rad','panelrad','coolbeam','idu','fc','diff','grille','load','zone','heater','humid','trunk']};
 /* the building is a commercial building (offices, a data hall, a plant) with a flat roof, 4 m storeys and a plant room */
 function locOf(u){ if(u.loc&&LOC3[u.loc]) return u.loc; const d=defOf(u),g=d.glyph;
+  if(/^fresh-air intake$/i.test(d.name)) return 'outdoor';   // an intake and an exhaust outlet belong on the outside of the building: the intake beside the plant room, the exhaust on the roof
+  if(/^exhaust-air outlet$/i.test(d.name)) return 'roof';
   if(g==='chiller'&&!/air-cooled/i.test(d.name)) return 'plant';   // a water-cooled chiller is an indoor machine
   if(['tower','chiller','ashp'].includes(g)) return 'roof';   // the heat-rejection plant stands on the flat roof
   for(const k in LOC_BY_GLYPH) if(LOC_BY_GLYPH[k].includes(g)) return k; return 'plant'; }
@@ -46,7 +48,7 @@ function siteLayout0(com){
     return {rows,w:Math.max(0,...rows.map(r=>r.w-gap)),d:rows.reduce((a,r)=>a+r.d+900,0)};};   // 900 mm aisle in front of each row
   const onWall=u=>{const d=defOf(u),g=d.glyph;return WALL3.includes(g)&&!(g==='exp'&&/drain|separator/i.test(d.name));};
   const wP=by.plant.filter(onWall),wR=by.room.filter(onWall),wD=us=>Math.max(0,...us.map(u=>fp(u).D));
-  const PL=pack(by.plant.filter(u=>!onWall(u)),3600),RM=pack(by.room.filter(u=>!onWall(u)),6000),RD={rows:[],w:0,d:wD(wR)+300};
+  const PL=pack(by.plant.filter(u=>!onWall(u)),3600),RM=pack(by.room.filter(u=>!onWall(u)&&!u.nopack),6000),RD={rows:[],w:0,d:wD(wR)+300};
   const Wp=Math.max(com?4500:2400,PL.w+2*gap),Wl=Math.max(com?14000:6000,RM.w+2*gap,RD.w+2*gap),Wh=Wp+Wl+3*wl,Dh=Math.max(com?12000:6000,PL.d+600+2*wl+wD(wP)+300,RM.d+RD.d+1200+2*wl);
   const place=(P,x0,yBack,front)=>P.rows.forEach((r,i)=>{const yb=yBack-P.rows.slice(0,i).reduce((a,q)=>a+q.d+900,0);
     r.items.forEach(it=>{const g=defOf(it.u).glyph,y=front?wl+40+P.rows.slice(0,i).reduce((a,q)=>a+q.d+900,0):yb-it.f.fd-40;out[it.u.id]={X:x0+it.x,Y:y,Z:Z_IN[g]||0,W:it.f.W,D:it.f.D,H:it.f.H,ex:it.f.fw,or:{r:0,m:0}};});});
@@ -65,7 +67,13 @@ function siteLayout0(com){
   onWalls(wR,[{ax:'x',c:wl,s:1,a:xr0+gap,b:xr1-gap},{ax:'y',c:xr1,s:-1,a:wl+700,b:Dh-wl-gap},{ax:'y',c:xr0,s:1,a:wl+700,b:Dh-wl-gap}]);   // rooms: front wall (radiators under the windows), the far end wall, the wall to the plant room
   /* outdoors: air units on the side wall next to the plant room (300 mm clear of the wall, on a 150 mm plinth); meter boxes on the front wall 500 mm up */
   let oy=Dh-300,ox=-300; const meters=['grid','gasgrid','ev'];
-  by.outdoor.filter(u=>!meters.includes(defOf(u).glyph)).forEach(u=>{const f=fp(u);if(oy-f.W<300&&oy<Dh-300){oy=Dh-300;ox-=2500;}
+  const isIn=u=>/^fresh-air intake$/i.test(defOf(u).name),used={e:[],f:[],b:[]};
+  by.outdoor.filter(isIn).forEach(u=>{ const f=fp(u);      // a fresh-air intake is a louvre fixed flat on the outside of the plant room's wall nearest to the part it feeds (end wall, front or back wall), its duct passing through the wall
+    const ps=S.pipes.filter(p=>p.a.u===u.id||p.b.u===u.id),oth=ps.map(p=>out[p.a.u===u.id?p.b.u:p.a.u]).find(Boolean),c=oth?{x:oth.X+(oth.or&&oth.or.r%2?oth.D:oth.W)/2,y:oth.Y+(oth.or&&oth.or.r%2?oth.W:oth.D)/2}:{x:wl+Wp/2,y:Dh-wl-1500};
+    const ds={e:c.x,f:c.y,b:Dh-c.y},w=Object.keys(ds).sort((a,b)=>ds[a]-ds[b]||(a==='e'?-1:1))[0],lo=wl+gap,hi=w==='e'?Dh-wl-gap:wl+Wp-gap,len=f.D;
+    let t=Math.max(lo,Math.min(hi-len,(w==='e'?c.y:c.x)-len/2)); used[w].forEach(r=>{ if(t<r[1]+400&&t+len>r[0]-400) t=r[1]+400; }); used[w].push([t,t+len]);   // along the wall, level with the part it feeds; a second intake goes beside the first
+    out[u.id]=w==='e'?{X:-f.W,Y:t,Z:1200,W:f.W,D:f.D,H:f.H,ex:f.W,or:{r:0,m:0},wall:1}:w==='f'?{X:t,Y:-f.W,Z:1200,W:f.W,D:f.D,H:f.H,ex:f.D,or:{r:1,m:0},wall:1}:{X:t,Y:Dh,Z:1200,W:f.W,D:f.D,H:f.H,ex:f.D,or:{r:3,m:0},wall:1}; });
+  by.outdoor.filter(u=>!meters.includes(defOf(u).glyph)&&!isIn(u)).forEach(u=>{const f=fp(u);if(oy-f.W<300&&oy<Dh-300){oy=Dh-300;ox-=2500;}
     out[u.id]={X:ox-f.D,Y:oy-f.W,Z:150,W:f.W,D:f.D,H:f.H,ex:f.D,or:{r:1,m:0}}; oy-=f.W+600;});   // turned so its long side runs along the wall
   let mx=wl+300; by.outdoor.filter(u=>meters.includes(defOf(u).glyph)).forEach(u=>{const f=fp(u);const ev=defOf(u).glyph==='ev';   // the EV post stands on the drive in front of the house
     out[u.id]={X:mx,Y:ev?-1500-f.fd:-f.fd,Z:ev?0:500,W:f.W,D:f.D,H:f.H,ex:f.fw,or:{r:0,m:0}};mx+=f.fw+300;});
@@ -130,6 +138,8 @@ function portOr(u,p,e){
   return {p:{x:cx+o.x,y:cy+o.y,z:p.side==='T'?e.Z+e.H:e.Z},dir:{x:0,y:0,z:p.side==='T'?1:-1}};
 }
 function portPoint3(u,p){
+  if(defOf(u).glyph==='zone'&&p.fluid==='a'){ const b=box3(u),q=portLocal(defOf(u),p,usize(u).w,usize(u).h),d=xfd(u,q.dx,q.dy);      // the air of a room comes and goes at its ceiling (a diffuser and a return grille), so a duct never drops down the room's wall
+    return {p:{x:(b.x0+b.x1)/2+d.x*b.W/4,y:(b.y0+b.y1)/2+d.y*b.D/4,z:b.z1},dir:{x:0,y:0,z:1}}; }
   { const e=eff(u); if(e.or&&!e.tilt) return portOr(u,p,e); }
   const b=box3(u),q=portLocal(defOf(u),p,usize(u).w,usize(u).h),d=xfd(u,q.dx,q.dy);
   const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;
@@ -148,6 +158,16 @@ function segHitsBox(a,b,bx){ // axis-aligned segment vs 3D box
    short, few bends, not through a part it is not connected to, never along another pipe, and never across a pipe or wire of its own kind
    (runs pass over or under each other at a different height instead). */
 const pipeRad3=f=>f==='a'?70:(f==='p'||f==='d')?12:30;   // mm
+/* An air duct is sized from the airflow it carries: round, at about 12 m/s (a compact high-velocity duct, so it does not hide the plant). The flow is the largest
+   of the air system's fans and air-handling units; with neither, the design airflow of the Results settings. */
+const DUCT_V=12, _fl3={};
+function airFlow3(p){
+  const seen=new Set([p.a.u]),q=[p.a.u]; let V=0;
+  while(q.length){ const id=q.shift(),u=unit(id); if(!u) continue; const g=defOf(u).glyph; if(g==='ahuc') V=Math.max(V,+lvRating(u,'flow')||0); else if(g==='fan') V=Math.max(V,specVal(u,'flow',psyOf().flow));
+    S.pipes.forEach(x=>{ if(x.f!=='a') return; const o=x.a.u===id?x.b.u:x.b.u===id?x.a.u:null; if(o&&!seen.has(o)){seen.add(o);q.push(o);} }); }
+  return V||psyOf().flow;
+}
+const ductRad3=p=>{ if(p.f!=='a') return pipeRad3(p.f); const V=airFlow3(p); return Math.round(Math.min(300,Math.max(70,Math.sqrt(4*V/3600/(Math.PI*DUCT_V))*500)));};   // mm
 const AX=['x','y','z'];
 const segAxis=(a,b)=>Math.abs(a.x-b.x)>.5?'x':Math.abs(a.y-b.y)>.5?'y':'z';
 /* how two straight runs meet: 'overlap' (one along the other), 'cross' (they touch where they cross), or '' */
@@ -159,15 +179,19 @@ function segMeet(a1,a2,b1,b2,tol){
   const inA=b1[A]>lo(a1,a2,A)+1&&b1[A]<hi(a1,a2,A)-1, inB=a1[B]>lo(b1,b2,B)+1&&a1[B]<hi(b1,b2,B)-1;
   return inA&&inB?'cross':'';
 }
-function routeScore(pts,f,obst,done){
+function routeScore(pts,f,obst,done,own,rad,zc){
   let len=0,s=0,cr=0;
   for(let i=0;i<pts.length-1;i++){ const a=pts[i],b=pts[i+1]; len+=Math.abs(b.x-a.x)+Math.abs(b.y-a.y)+Math.abs(b.z-a.z);
-    obst.forEach(bx=>{if(segHitsBox(a,b,bx))s+=5000;});
+    obst.forEach(bx=>{if(segHitsBox(a,b,bx))s+=200000;});
+    if(own&&i<pts.length-2) own.forEach(bx=>{if(segHitsBox(a,b,bx))s+=200000;});   // a run may not cut back through the body of its own part either (only the stubs at the nozzles are inside)
+    if(f==='a'&&rad) done.forEach(d=>{ if(d.f!=='a'||!d.r) return; const r=rad+d.r+30,bb=(p,q,m)=>({x0:Math.min(p.x,q.x)-m,x1:Math.max(p.x,q.x)+m,y0:Math.min(p.y,q.y)-m,y1:Math.max(p.y,q.y)+m,z0:Math.min(p.z,q.z)-m,z1:Math.max(p.z,q.z)+m}),A=bb(a,b,r);
+      for(let j=0;j<d.pts.length-1;j++){ const B=bb(d.pts[j],d.pts[j+1],0); if(A.x1>B.x0&&B.x1>A.x0&&A.y1>B.y0&&B.y1>A.y0&&A.z1>B.z0&&B.z1>A.z0){ s+=150000; cr++; } } });   // two ducts may not touch, even in the plant room: each keeps clear of the others by their own size
     if(i===0||i===pts.length-2) continue;   // the short stubs at the nozzles may touch
-    done.forEach(d=>{ const tol=pipeRad3(f)+pipeRad3(d.f)+40;
+    done.forEach(d=>{ if(f==='a'&&d.f==='a'&&rad&&d.r) return; const tol=(rad||pipeRad3(f))+(d.r||pipeRad3(d.f))+40;      // two ducts are judged by their size (above), not by this line test
       for(let j=1;j<d.pts.length-2;j++){ const m=segMeet(a,b,d.pts[j],d.pts[j+1],tol);
         if(m==='overlap'){s+=4000;cr++;} else if(m==='cross'){ s+=f===d.f?3000:1500; cr++; } } }); }   // two runs that touch where they cross: worst between runs of the same kind
-  const h=CFG.pipes3!=='exposed'&&house3(); let inner=0;
+  if(f==='a'&&zc!=null) for(let i=0;i<pts.length-1;i++){ const a=pts[i],b=pts[i+1]; if(Math.abs(a.z-b.z)<.5&&a.z<zc-1) s+=(Math.abs(b.x-a.x)+Math.abs(b.y-a.y))*4; }   // a duct runs along the ceiling; a leg lower down costs a lot
+  const h=CFG.pipes3!=='exposed'&&f!=='a'&&house3(); let inner=0;      // ducts are not hidden in the walls: they run exposed and pass through a wall where they cross it
   if(h){ const {op,sol}=blockBoxes3(h);
     for(let i=1;i<pts.length-1;i++) op.forEach(bx=>{ if(segHitsBox(pts[i],pts[i+1],bx)) s+=20000; });
     for(let i=0;i<pts.length-1;i++) if(!innerSeg3(h,pts[i],pts[i+1])) sol.forEach(bx=>{ if(segHitsBox(pts[i],pts[i+1],bx)) s+=20000; });
@@ -183,6 +207,11 @@ function blockBoxes3(h){ const k=hkey3(h); if(_bb3[k]) return _bb3[k]; const R=r
   return _bb3[k]={op:openings3(h).map(o=>o.f==='y'?{x0:o.lo,x1:o.hi,y0:o.v-150,y1:o.v+150,z0:o.z0,z1:o.z1}:{x0:o.v-150,x1:o.v+150,y0:o.lo,y1:o.hi,z0:o.z0,z1:o.z1}),
     sol:R.pieces.map(q=>q.f==='y'?{x0:q.a,x1:q.b,y0:q.v-R.t/2+20,y1:q.v+R.t/2-20,z0:0,z1:h.H}:{x0:q.v-R.t/2+20,x1:q.v+R.t/2-20,y0:q.a,y1:q.b,z0:0,z1:h.H})}; }
 function innerSeg3(h,a,b){ return WDEP3.some(dp=>wallLines3(h,dp).slice(5).some(L=>onLine3(L,a)&&onLine3(L,b))); }
+/* the end of a duct in a room: a square ceiling diffuser with its cones (supply) or a louvred return grille */
+function ceilingTerminal3(g,pt,ret){ const w=.6,x=pt.x*M3,y=pt.y*M3,z=pt.z*M3;
+  const plate=new THREE.Mesh(new THREE.BoxGeometry(w,w,.03),mt('white')); plate.position.set(x,y,z-.015); plate.castShadow=true; g.add(plate);
+  if(ret){ for(let i=0;i<6;i++){ const s=new THREE.Mesh(new THREE.BoxGeometry(w*.86,.012,.02),mt('dkgrey')); s.position.set(x,y-w*.36+i*w*.144,z-.035); g.add(s); } }
+  else [.8,.55,.3].forEach((k,i)=>{ const c=new THREE.Mesh(new THREE.BoxGeometry(w*k,w*k,.02),mt(i%2?'white':'grey')); c.position.set(x,y,z-.04-i*.012); g.add(c); }); }
 function routeOne(p,done){
   const ua=unit(p.a.u),ub=unit(p.b.u); if(!ua||!ub) return null;
   const pa=findPort(ua,p.a.p),pb=findPort(ub,p.b.p); if(!pa||!pb) return null;
@@ -191,9 +220,22 @@ function routeOne(p,done){
   const obst=S.units.filter(u=>u.id!==ua.id&&u.id!==ub.id&&!['zone','green'].includes(defOf(u).glyph)).map(u=>shrinkBox(box3(u),20));
   const walk=(steps)=>{let cur={...S0};const pts=[{...A.p},{...S0}];steps.forEach(([ax,v])=>{if(Math.abs(cur[ax]-v)>.5){cur={...cur,[ax]:v};pts.push({...cur});}});
     ['x','y','z'].forEach(ax=>{if(Math.abs(cur[ax]-S1[ax])>.5){cur={...cur,[ax]:S1[ax]};pts.push({...cur});}}); pts.push({...B.p}); return pts;};
-  const cands=[]; let hs=CFG.pipes3!=='exposed'&&house3(),hc=hs?hiddenCands(hs,A,B,S0,S1):[]; if(!hc.length) hs=false;
+  const rad=ductRad3(p),own=[ua,ub].map(u=>shrinkBox(box3(u),20)),cands=[]; const air=p.f==='a',duct=air&&(locOf(ua)==='room'||locOf(ub)==='room')&&!(([ua,ub].some(u=>defOf(u).glyph==='trunk'))&&[ua,ub].every(u=>locOf(u)==='room')),hh0=house3(),zCeil=duct?Math.max(S0.z,S1.z,(hh0?hh0.H:Math.max(S0.z,S1.z)+800)-rad-100):null; let hs=!air&&CFG.pipes3!=='exposed'&&hh0,hc=hs?hiddenCands(hs,A,B,S0,S1):[]; if(!hc.length) hs=false;
   if(hs) hc.forEach(c=>cands.push(c));   // in the walls: across to the nearest wall, along inside the walls, out beside the other part
   else [['x','y','z'],['x','z','y'],['y','x','z'],['y','z','x'],['z','x','y'],['z','y','x']].forEach(o=>cands.push(walk(o.map(ax=>[ax,S1[ax]]))));
+  /* underground: drop below the floor beside the nozzle, run under everything in the way and come up beside the other part. It is the way out when a part
+     or another system stands between a part and the wall; a wall run, when one is clear, still scores better. */
+  if(air){ const slot=2*rad+80,hz=v=>Math.abs(v)>.5,so=(A_,k)=>({x:A_.p.x+A_.dir.x*(200+k*slot),y:A_.p.y+A_.dir.y*(200+k*slot),z:A_.p.z+A_.dir.z*200}),
+      zs=duct?[0,1,2].map(k=>Math.max(S0.z,S1.z,zCeil-k*slot)):[S0.z,S1.z,Math.max(S0.z,S1.z)+slot,Math.max(S0.z,S1.z)+2*slot,Math.min(S0.z,S1.z)+slot];
+    [0,1,2].forEach(k0=>[0,1,2].forEach(k1=>{ if((k0&&!(hz(A.dir.x)||hz(A.dir.y)))||(k1&&!(hz(B.dir.x)||hz(B.dir.y)))) return;      // a duct may stand off further from its nozzle before it turns, so two ducts at one part leave in different lanes
+      const E0=so(A,k0),E1=so(B,k1),ax0=hz(A.dir.x)?'x':'y',ax1=hz(B.dir.x)?'x':'y';
+      zs.forEach(z=>[0,1,-1,2,-2].forEach(l=>{ const st=[]; if(k0) st.push([ax0,E0[ax0]]); st.push(['z',z]);
+        [['x','y'],['y','x']].forEach(([a,b])=>{ const t=st.slice(); t.push([a,E1[a]+l*slot],[b,E1[b]],[a,E1[a]],['z',S1.z]); cands.push(walk(t)); }); })); })); }
+  if(duct){ const slot=2*rad+80,lanes=[0]; for(let k=1;k<=4;k++) lanes.push(slot*k,-slot*k);   // a duct goes up to the ceiling beside its part, runs there (each duct in its own lane and height) and comes down beside the other part
+    [0,1,2].forEach(k=>{ const z=Math.max(S0.z,S1.z,zCeil-k*slot); [['x','y'],['y','x']].forEach(([a,b])=>lanes.forEach(l=>cands.push(walk([['z',z],[a,S1[a]+l],[b,S1[b]],[a,S1[a]],['z',S1.z]]))));
+      cands.push(walk([['z',z],['x',S1.x],['y',S1.y],['z',S1.z]]),walk([['z',z],['y',S1.y],['x',S1.x],['z',S1.z]])); }); }
+  if(!air){ const ug=-400,lanes=[0,150,-150,300,-300]; [['x','y'],['y','x']].forEach(([a,b])=>lanes.forEach(l=>{ cands.push(walk([['z',ug],[a,S1[a]+l],[b,S1[b]],[a,S1[a]],['z',S1.z]])); }));
+    cands.push(walk([['z',ug],['x',S1.x],['y',S1.y],['z',S1.z]]),walk([['z',ug],['y',S1.y],['x',S1.x],['z',S1.z]])); }
   /* other routes: run at another height, and/or in another lane beside the direct line */
   if(!hs){ const zMin=Math.min(S0.z,S1.z)<0?Math.min(S0.z,S1.z):60,zTop=Math.max(S0.z,S1.z),zs=[S0.z,S1.z];
   for(let k=1;k<=6;k++){zs.push(zTop+150*k); const z=Math.min(S0.z,S1.z)-150*k; if(z>=zMin&&k<=3)zs.push(z);}
@@ -201,8 +243,8 @@ function routeOne(p,done){
     zs.forEach(z=>lanes.forEach(l=>cands.push(walk([['z',z],[a,l],[b,S1[b]],[a,S1[a]],['z',S1.z]]))));}); }
   let best=null,bs=1e18,bc=0;
   cands.forEach(c=>{const q=[];c.forEach(pt=>{const l=q[q.length-1];if(l&&Math.abs(l.x-pt.x)<.5&&Math.abs(l.y-pt.y)<.5&&Math.abs(l.z-pt.z)<.5)return;q.push(pt);});
-    const r=routeScore(q,p.f,obst,done); if(r.s<bs){bs=r.s;best=q;bc=r.cr;}});
-  return best?{f:p.f,pts:best,cr:bc}:null;
+    const r=routeScore(q,p.f,obst,done,own,rad,zCeil); if(r.s<bs){bs=r.s;best=q;bc=r.cr;}});
+  return best?{f:p.f,pts:best,cr:bc,r:rad}:null;
 }
 /* runs in the walls (site placement): a pipe or cable leaves its part, goes across to the nearest wall, runs inside the walls
    (outer walls and the plant-room wall) at one height, and comes out again beside the other part; the part inside a wall shows see-through */
@@ -260,7 +302,10 @@ function hiddenCands(h,A,B,S0,S1){
 /* is this piece of a route inside a wall */
 function segHidden3(a,b){ const h=house3(); if(!h||CFG.pipes3==='exposed') return false; return WDEP3.some(dp=>wallLines3(h,dp).some(L=>onLine3(L,a)&&onLine3(L,b))); }
 let _routes3=null;
-function routeAll3D(){ const done=[],out={}; let cr=0; S.pipes.forEach(p=>{const r=routeOne(p,done); if(r){done.push(r);out[p.id]=r.pts;cr+=r.cr;}}); out._cross=cr; return out; }
+function routeAll3D(){ const res=[],out={}; let cr=0; S.pipes.forEach(p=>res.push(routeOne(p,res.filter(Boolean))));
+  for(let pass=0;pass<2&&res.some(r=>r&&r.cr);pass++) S.pipes.forEach((p,i)=>{ const r0=res[i]; if(!r0||!(r0.cr||p.f==='a')) return;      // a pipe routed early could not know about the ones after it: when something touches, route again with all the others in place (ducts all of them, as a duct may be the one in the way)
+    const r=routeOne(p,res.filter((x,j)=>x&&j!==i)); if(r&&r.cr<=r0.cr) res[i]=r; });
+  res.forEach((r,i)=>{ if(r){out[S.pipes[i].id]=r.pts; cr+=routeScore(r.pts,r.f,[],res.slice(0,i).filter(Boolean),null,r.r,null).cr;} }); out._cross=cr; return out; }      // each touching pair is counted once
 const routes3=()=>_routes3||routeAll3D();
 function pipePath3D(p){ return routes3()[p.id]||[]; }
 function pipeLen3D(p){const pts=pipePath3D(p);let l=0;for(let i=0;i<pts.length-1;i++)l+=Math.abs(pts[i+1].x-pts[i].x)+Math.abs(pts[i+1].y-pts[i].y)+Math.abs(pts[i+1].z-pts[i].z);return l;}
@@ -496,17 +541,18 @@ function build3Dbody(t,g){
   const off=new Map(); S.units.forEach(u=>{const m=areaMsg(u); if(m) off.set(u.id,m);}); t.off=off;   // parts moved out of their area
   S.units.forEach(u=>g.add(unitMesh(u,cl.units.has(u.id),off.has(u.id))));
   // pipes
-  g.updateMatrixWorld(true); t.flows=[]; const usedF=[]; S.pipes.forEach(p=>{const pts=pipePath3D(p);if(pts.length<2)return;if(!usedF.includes(p.f))usedF.push(p.f);
-    const rad=p.f==='a'?.07:(p.f==='p'||p.f==='d')?.012:.03; const col=FCOL3(p.f);
-    for(let i=0;i<pts.length-1;i++){const m=cylSeg(pts[i],pts[i+1],rad,col);if(!m)continue;if(segHidden3(pts[i],pts[i+1])){m.material=pipeMatHid(col);m.castShadow=false;}g.add(m);}   // concealed pieces show through the wall or ground
+  g.updateMatrixWorld(true); t.flows=[]; const usedF=[]; S.pipes.forEach(p=>{const pts=pipePath3D(p); const hid3=(a,b)=>p.f!=='a'&&segHidden3(a,b);if(pts.length<2)return;if(!usedF.includes(p.f))usedF.push(p.f);
+    const rad=p.f==='a'?ductRad3(p)/1000:(p.f==='p'||p.f==='d')?.012:.03; const col=FCOL3(p.f);
+    for(let i=0;i<pts.length-1;i++){const m=cylSeg(pts[i],pts[i+1],rad,col);if(!m)continue;if(hid3(pts[i],pts[i+1])){m.material=pipeMatHid(col);m.castShadow=false;}g.add(m);}   // concealed pieces show through the wall or ground
     const V=q=>new THREE.Vector3(q.x*M3,q.y*M3,q.z*M3),wire=p.f==='p'||p.f==='d';
-    for(let i=1;i<pts.length-1;i++){const k=new THREE.Mesh(new THREE.SphereGeometry(rad,14,10),segHidden3(pts[i-1],pts[i])&&segHidden3(pts[i],pts[i+1])?pipeMatHid(col):pipeMat(col));k.position.copy(V(pts[i]));k.castShadow=true;g.add(k);}   // bends
-    for(let i=1;i<pts.length-1;i++){ const h0=segHidden3(pts[i-1],pts[i]),h1=segHidden3(pts[i],pts[i+1]); if(h0===h1) continue;   // a cover plate where the run goes into the wall
+    for(let i=1;i<pts.length-1;i++){const k=new THREE.Mesh(new THREE.SphereGeometry(rad,14,10),hid3(pts[i-1],pts[i])&&hid3(pts[i],pts[i+1])?pipeMatHid(col):pipeMat(col));k.position.copy(V(pts[i]));k.castShadow=true;g.add(k);}   // bends
+    for(let i=1;i<pts.length-1;i++){ const h0=hid3(pts[i-1],pts[i]),h1=hid3(pts[i],pts[i+1]); if(h0===h1) continue;   // a cover plate where the run goes into the wall
       const vis=h0?pts[i+1]:pts[i-1],dv=V(vis).sub(V(pts[i])); if(dv.length()<1e-4) continue; dv.normalize();
       let t=-1; const hh=house3(); if(hh) wallLines3(hh).forEach(L=>{const ax=L.f; if(Math.abs(pts[i][ax]-L.v)<SITE.wall/2+90&&Math.abs(vis[ax]-pts[i][ax])>Math.abs(vis[ax==='x'?'y':'x']-pts[i][ax==='x'?'y':'x'])+1&&Math.abs(vis.z-pts[i].z)<1){const face=L.v+Math.sign(vis[ax]-L.v)*SITE.wall/2;t=Math.abs(face-pts[i][ax])*M3;}});
       if(t<0||p.f==='a'||wire||Math.abs(vis.x-pts[i].x)+Math.abs(vis.y-pts[i].y)<SITE.wall/2+60) continue;   // only a water pipe coming straight out through a wall face gets a small cover plate there (ducts and wires go through bare)
       const e=new THREE.Mesh(new THREE.CylinderGeometry(rad*1.6+.006,rad*1.6+.006,.008,24),mt('white')); e.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dv); e.position.copy(V(pts[i])).addScaledVector(dv,t+.004); g.add(e); }
-    [[0,1,p.a.u],[pts.length-1,pts.length-2,p.b.u]].forEach(([i,j,uid])=>{let a=V(pts[i]);const dv=V(pts[j]).sub(a);if(dv.length()<1e-4)return;dv.normalize();
+    [[0,1,p.a.u],[pts.length-1,pts.length-2,p.b.u]].forEach(([i,j,uid])=>{ const zu=unit(uid); if(zu&&defOf(zu).glyph==='zone'&&p.f==='a') ceilingTerminal3(g,pts[i],(p.a.u===uid?findPort(zu,p.a.p):findPort(zu,p.b.p)).dir==='out');   // diffuser or return grille in the ceiling at the duct's end
+let a=V(pts[i]);const dv=V(pts[j]).sub(a);if(dv.length()<1e-4)return;dv.normalize();
       const at=tightEnd3(uid,a,dv); if(at){ const mm=q=>({x:q.x/M3,y:q.y/M3,z:q.z/M3}),ch=[...at.map(mm),pts[i]];
         for(let k=0;k<ch.length-1;k++){const m=cylSeg(ch[k],ch[k+1],rad,col);if(m)g.add(m);} if(ch.length>2){const s=new THREE.Mesh(new THREE.SphereGeometry(rad,14,10),pipeMat(col));s.position.copy(at[1]);g.add(s);} a=at[0]; }   // run on into the drawn part, so the pipe meets its body with no gap
       if(wire) return; const f=new THREE.Mesh(new THREE.CylinderGeometry(rad*1.55,rad*1.55,.022,18),mt('steel'));f.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dv);f.position.copy(a).addScaledVector(dv,.011);f.castShadow=true;g.add(f);});   // a flange where the pipe meets the part

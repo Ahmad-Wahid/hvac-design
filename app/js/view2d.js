@@ -58,7 +58,7 @@ function arrowsFollowFlow(){
   S.units.forEach(u=>{const pm=portModes(u); defOf(u).ports.forEach(p=>{const g=document.querySelector(`[data-pa="${u.id}|${p.id}"]`); if(g) arrowSet(g,pm[p.id]||(p.dir==='bi'?'none':p.dir));});});
 }
 function pipesSVG(o={}){
-  let routes={};S.pipes.forEach(p=>routes[p.id]=routePipe(p)); PTS2=routes=spreadRoutes(routes);
+  const routes=PTS2=routes2();
   const arr=S.pipes,X=CFG.hops?crossings2(routes):{}; let out=''; PATH2={}; const tags=psyDrawTags()||{};
   arr.forEach((p,i)=>{
     const pts=routes[p.id]; if(pts.length<2) return;
@@ -78,6 +78,7 @@ function pipesSVG(o={}){
       const a=pts[bi-1],b=pts[bi]; out+=`<text x="${(a.x+b.x)/2}" y="${(a.y+b.y)/2-6}" font-size="10" font-weight="700" text-anchor="middle" fill="#1d2430" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none">${tg.label}</text>`; }
     out+='</g>';
   });
+  joints2(routes).forEach(j=>{ const p=pipeById(j.id),tg=tags[j.id]; out+=`<circle cx="${j.x}" cy="${j.y}" r="2.4" fill="${(tg&&tg.color)||(FLUIDS[p.f]||FLUIDS.w).color}" pointer-events="none"/>`; });
   return {svg:out,routes};
 }
 function overlaySVG(){
@@ -109,7 +110,7 @@ function applyView(){
 }
 function svgPoint(e){const r=$('#cv').getBoundingClientRect();return {x:(e.clientX-r.left-V.x)/V.k,y:(e.clientY-r.top-V.y)/V.k,sx:e.clientX-r.left,sy:e.clientY-r.top};}
 function fitView2D(){
-  const r=$('#cv').getBoundingClientRect(); const b=worldBounds(); const pad=r.width<720?14:50;
+  const r=$('#cv').getBoundingClientRect(); const b=drawBounds(); const pad=r.width<720?14:50;
   const live=typeof LIVE!=='undefined'&&LIVE.on, ph=innerWidth<720, exL=live?(ph?24:r.width<720?44:64):0, exR=live?(ph?14:r.width<720?50:130):0, avail=r.width-exL-exR;
   const lg=b.h; V.k=Math.max(.2,Math.min(1.4,(avail-pad*2)/Math.max(b.w,1),(r.height-pad*2-60)/Math.max(lg+90,1)));
   V.x=exL+(avail-b.w*V.k)/2-b.x*V.k; V.y=(r.height-(b.h+90)*V.k)/2-b.y*V.k+70*V.k; applyView();
@@ -188,14 +189,14 @@ function initView2D(){
           const A=portWorld(u,findPort(u,mine.p)),B=portWorld(ou,findPort(ou,th.p));u.x=bx;u.y=by;
           if(A.dx!==0&&Math.abs(A.y-B.y)<=5){ny+=B.y-A.y;GUIDES.push({h:B.y});} else if(A.dy!==0&&Math.abs(A.x-B.x)<=5){nx+=B.x-A.x;GUIDES.push({v:B.x});}});}
       u.x=nx;u.y=ny;
-      render2D(); }
+      DRAG2=u.id; render2D(); DRAG2=null; }
     else if(drag.kind==='resize'){const u=drag.u,o=drag.o,c=drag.h;let w=o.w,h=o.h,x=o.x,y=o.y;const dx=pt.x-drag.start.x,dy=pt.y-drag.start.y;
       if(c.includes('e')){w=Math.max(16,o.w+dx);x=o.x+(w-o.w)/2;} if(c.includes('w')){w=Math.max(16,o.w-dx);x=o.x-(w-o.w)/2;}
       if(c.includes('s')){h=Math.max(16,o.h+dy);y=o.y+(h-o.h)/2;} if(c.includes('n')){h=Math.max(16,o.h-dy);y=o.y-(h-o.h)/2;}
       u.w=Math.round(w);u.h=Math.round(h);u.x=x;u.y=y;
-      render2D();}
+      DRAG2=u.id; render2D(); DRAG2=null;}
   });
-  cv.addEventListener('pointercancel',e=>{endPtr(e);drag=null;});
+  cv.addEventListener('pointercancel',e=>{const was=drag;endPtr(e);drag=null;if(was&&(was.kind==='move'||was.kind==='resize'))render2D();});
   cv.addEventListener('pointerup',e=>{ if(endPtr(e)) return; if(!drag) return;
     if(drag.kind==='pan'&&!drag.moved){clearSel();renderAll();}
     if(drag.kind==='move'&&!drag.moved) revealSel();

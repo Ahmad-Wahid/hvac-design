@@ -4,6 +4,8 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 
 ## Unreleased
 
+- 3D: ducts and pipes no longer run along the floor. They go up beside their part, run under the ceiling or inside a wall, and come down beside the next part; only short links between neighbouring parts in the plant room stay low. Branches on the same nozzle share one riser. A few parts moved in three starters to make room.
+
 ## v0.1.1 (2026-12-23)
 
 - Commercial systems (#117 to #122): 20 new parts and six starters, in the library only when the building type is Commercial. Every part can be placed, wired and simulated, has its own 3D model and has its ratings in Inspect.

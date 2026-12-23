@@ -27,6 +27,8 @@ const FCOL3=f=>parseInt(((FLUIDS[f]||{}).color||'#888888').slice(1),16);
    (a utility room or garage, apart from the living space), taps and radiators in the rooms, ground loops underground. */
 /* parts that hang on a wall: inverters, batteries, buses, switchboards, controllers, meters, expansion vessels, manifolds, radiators, split units, grilles */
 const WALL3=['inv','rect','bat','acbus','dcbus','hbus','panel','ctrl','emeter','exp','header','rad','panelrad','idu','grille'];
+/* splitters and combiners (parts/splitters.js): water and refrigerant ones hang on a wall with their branches up, air ones under the ceiling of the plant room */
+const isHdr3=u=>['split','comb'].includes(defOf(u).glyph);
 const LOC3={plant:'Plant room',room:'In a room (living space)',outdoor:'Outdoors',roof:'Rooftop',buried:'Underground / buried'};
 const LOC_BY_GLYPH={outdoor:['ashp','tower','chiller','gen','xfmr','grid','gasgrid','ev','intake','green','turb'],roof:['pv','pvt','col'],
   buried:['bhe','ground','well','subsea','pool'],room:['dhw','rad','panelrad','coolbeam','idu','diff','grille','load','zone','trunk','vav','fcu','beam2','vrfi','hood']};
@@ -55,15 +57,15 @@ function rooms3(){
 }
 const SITE={wall:250,storey:4000,pitch:0,com:true};
 /* height of a part's underside in its room: radiators 150 mm off the floor, taps at worktop height, wall boxes at eye level */
-const Z_IN={vav:2900,fcu:2700,beam2:2700,vrfi:2700,bbox:2400,hood:2000,bat:300,hbus:1200,header:600,exp:1200,panel:600,rad:150,panelrad:150,dhw:900,idu:2050,coolbeam:2350,diff:2450,grille:2350,load:1400,inv:1100,rect:1100,ctrl:1300,emeter:1300,meter:1300,sensor:1500,dcbus:1500,acbus:1500,boiler:400};
+const Z_IN={split:2700,comb:2700,vav:2900,fcu:2700,beam2:2700,vrfi:2700,bbox:2400,hood:2000,bat:300,hbus:1200,header:600,exp:1200,panel:600,rad:150,panelrad:150,dhw:900,idu:2050,coolbeam:2350,diff:2450,grille:2350,load:1400,inv:1100,rect:1100,ctrl:1300,emeter:1300,meter:1300,sensor:1500,dcbus:1500,acbus:2100,boiler:400};
 function siteLayout(){ return siteLayout0(true); }
 function siteLayout0(com){
   const wl=SITE.wall,gap=400,out={},fp=u=>{const e=dimsOf(defOf(u)),W=u.W||e[0],D=u.D||e[1],H=u.H||e[2];return {W,D,H,fw:W,fd:D};};   // the schematic's rotation does not turn a part on site: its nozzles are turned to their pipes below
-  const by={plant:[],room:[],outdoor:[],roof:[],buried:[]}; S.units.forEach(u=>by[locOf(u)].push(u));
+  const by={plant:[],room:[],outdoor:[],roof:[],buried:[]}; const hang=[]; S.units.forEach(u=>{const l=locOf(u); if(l==='plant'&&isHdr3(u)&&defOf(u).fluid==='a') hang.push(u); else by[l].push(u);});
   /* shelf packing against a wall: rows along X, the first row against the back wall, the next rows in front of it */
   const pack=(us,maxW)=>{const rows=[];let r=null;us.forEach(u=>{const f=fp(u);if(!r||r.w+f.fw>maxW&&r.items.length){r={w:0,d:0,items:[]};rows.push(r);}r.items.push({u,f,x:r.w});r.w+=f.fw+gap;r.d=Math.max(r.d,f.fd);});
     return {rows,w:Math.max(0,...rows.map(r=>r.w-gap)),d:rows.reduce((a,r)=>a+r.d+900,0)};};   // 900 mm aisle in front of each row
-  const onWall=u=>{const d=defOf(u),g=d.glyph;return WALL3.includes(g)&&!(g==='exp'&&/drain|separator/i.test(d.name));};
+  const onWall=u=>{const d=defOf(u),g=d.glyph;return (WALL3.includes(g)||isHdr3(u)&&d.fluid!=='a')&&!(g==='exp'&&/drain|separator/i.test(d.name));};
   const wP=by.plant.filter(onWall),wR=by.room.filter(onWall),wD=us=>Math.max(0,...us.map(u=>fp(u).D));
   const PL=pack(by.plant.filter(u=>!onWall(u)),3600),RO=rooms3(),RM=pack(by.room.filter(u=>!onWall(u)&&!u.nopack&&RO[u.id]!=='kitchen'),6000),RD={rows:[],w:0,d:wD(wR)+300};
   const Wp=Math.max(com?4500:2400,PL.w+2*gap),Wl=Math.max(com?14000:6000,RM.w+2*gap,RD.w+2*gap),Wh=Wp+Wl+3*wl,Dh=Math.max(com?12000:6000,PL.d+600+2*wl+wD(wP)+300,RM.d+RD.d+1200+2*wl);
@@ -101,7 +103,7 @@ function siteLayout0(com){
   const onWalls=(us,walls)=>{ let wi=0,pos=walls.length?walls[0].a:0,tier=0,tierH=0;
     us.forEach(u=>{const f=fp(u),g=defOf(u).glyph; let w=walls[wi];
       while(pos+f.W>w.b){ wi++; if(wi>=walls.length){wi=0;tier+=tierH+150;tierH=0;} w=walls[wi]; pos=w.a; }
-      const Z=(Z_IN[g]!=null?Z_IN[g]:1000)+tier; tierH=Math.max(tierH,f.H);
+      const Z=(isHdr3(u)?2000:Z_IN[g]!=null?Z_IN[g]:1000)+tier; tierH=Math.max(tierH,f.H);
       if(w.ax==='x') out[u.id]={X:pos,Y:w.s>0?w.c:w.c-f.D,Z,W:f.W,D:f.D,H:f.H,ex:f.W,or:{r:w.s>0?2:0,m:0},wall:1};
       else out[u.id]={X:w.s>0?w.c:w.c-f.D,Y:pos,Z,W:f.W,D:f.D,H:f.H,ex:f.D,or:{r:w.s>0?3:1,m:0},wall:1};
       pos+=f.W+250;}); };
@@ -137,7 +139,10 @@ function siteLayout0(com){
   /* underground: in the garden beside the outdoor units, the top 500 mm below ground */
   let bx=ox-2500;
   by.buried.forEach(u=>{const f=fp(u);out[u.id]={X:bx-f.fw,Y:Dh/2-f.fd/2,Z:-f.H-500,W:f.W,D:f.D,H:f.H,ex:f.fw,or:{r:0,m:0}};bx-=f.fw+1000;});
+  /* air splitters and combiners take no floor: under the ceiling beside the wall to the rooms, their long side along that wall, one after the other from the back */
+  let hy=Dh-wl-500,hx=wl+Wp-900; hang.forEach(u=>{const f=fp(u); if(hy-f.W<wl+300&&hy<Dh-wl-500){hy=Dh-wl-500;hx-=f.D+900;} out[u.id]={X:hx-f.D,Y:hy-f.W,Z:Z_IN.split,W:f.W,D:f.D,H:f.H,ex:f.D,or:{r:1,m:0}}; hy-=f.W+600;});
   Object.values(out).forEach(o=>{o.X=Wh-o.X-o.ex;});   // laid out from the plant-room end, then turned so the plant room and the outdoor units face the default view
+  hang.forEach(u=>{const o=out[u.id]; if(u.X!=null)o.X=u.X; if(u.Y!=null)o.Y=u.Y; if(u.Z!=null)o.Z=u.Z;});      // moved by hand: turned towards its ducts from where it hangs now
   /* turn each part (half a turn and/or mirrored, so it keeps its footprint) so that its nozzles face the parts they are piped to */
   const ctr=o=>{const sw=o.or&&o.or.r%2;return {x:o.X+(sw?o.D:o.W)/2,y:o.Y+(sw?o.W:o.D)/2,z:o.Z+o.H/2};};
   S.units.forEach(u=>{const o=out[u.id]; if(o&&!o.tilt&&o.or&&u.or3){const c=ctr(o),or={r:o.wall?o.or.r:u.or3.r%4,m:u.or3.m?1:0},sw=or.r%2; Object.assign(o,{or,X:c.x-(sw?o.D:o.W)/2,Y:c.y-(sw?o.W:o.D)/2});}});   // turned by hand (R / F in 3D): kept
@@ -170,11 +175,15 @@ function box3(u){const e=eff(u);
   if(e.tilt){const c=Math.cos(e.tilt),s=Math.sin(e.tilt);return {x0:e.X,y0:e.Y,z0:e.Z,x1:e.X+e.W,y1:e.Y+e.D*c,z1:e.Z+e.D*s+e.H,W:e.W,D:e.D*c,H:e.D*s+e.H,tilt:e.tilt,L:e.D};}
   const sw=e.or?e.or.r%2:((u.rot||0)/90)%2;const W=sw?e.D:e.W,D=sw?e.W:e.D;return {x0:e.X,y0:e.Y,z0:e.Z,x1:e.X+W,y1:e.Y+D,z1:e.Z+e.H,W,D,H:e.H};}
 /* a nozzle on a part placed on site: local x runs along its width (L to R nozzles), mirrored by or.m, then turned or.r quarter turns */
+const hdrOne=p=>p.id==='in'||p.id==='out';      // the single nozzle of a splitter or combiner
 function portOr(u,p,e){
   const r=e.or.r*Math.PI/2,c=Math.round(Math.cos(r)),s=Math.round(Math.sin(r)),rot=(x,y)=>({x:x*c-y*s,y:x*s+y*c}),sg=e.or.m?-1:1;
   const sw=e.or.r%2,cx=e.X+(sw?e.D:e.W)/2,cy=e.Y+(sw?e.W:e.D)/2;
+  if(isHdr3(u)&&!hdrOne(p)){ const o=rot(sg*(p.pos-.5)*e.W,0); if(p.fluid!=='a') return {p:{x:cx+o.x,y:cy+o.y,z:e.Z+e.H},dir:{x:0,y:0,z:1}};      // the branches sit side by side along the box: on top for pipes, on its long side for ducts
+    const d=rot(0,-1),q=rot(sg*(p.pos-.5)*e.W,-e.D/2); return {p:{x:cx+q.x,y:cy+q.y,z:e.Z+e.H/2},dir:{x:d.x,y:d.y,z:0}}; }
   if(p.side==='L'||p.side==='R'){ const d=rot((p.side==='R'?1:-1)*sg,0),o=rot((p.side==='R'?1:-1)*sg*e.W/2,0);
     return {p:{x:cx+o.x,y:cy+o.y,z:e.Z+e.H*(1-p.pos)},dir:{x:d.x,y:d.y,z:0}}; }
+  if(defOf(u).glyph==='acbus'&&(p.side==='T'||p.side==='B')){ const o=rot(sg*(p.pos-.5)*e.W,p.side==='T'?50:-50); return {p:{x:cx+o.x,y:cy+o.y,z:e.Z+e.H},dir:{x:0,y:0,z:1}}; }      // the wires leave an AC bus at the top, in two rows, so none has to go down and across the floor
   const o=rot(sg*(p.pos-.5)*e.W,0);
   return {p:{x:cx+o.x,y:cy+o.y,z:p.side==='T'?e.Z+e.H:e.Z},dir:{x:0,y:0,z:p.side==='T'?1:-1}};
 }
@@ -184,6 +193,7 @@ function portPoint3(u,p){
   { const e=eff(u); if(e.or&&!e.tilt) return portOr(u,p,e); }
   const b=box3(u),q=portLocal(defOf(u),p,usize(u).w,usize(u).h),d=xfd(u,q.dx,q.dy);
   const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;
+  if(isHdr3(u)&&!hdrOne(p)){ const a=p.fluid==='a',x=cx+(p.pos-.5)*b.W*(u.mir?-1:1); return a?{p:{x,y:b.y0,z:(b.z0+b.z1)/2},dir:{x:0,y:-1,z:0}}:{p:{x,y:cy,z:b.z1},dir:{x:0,y:0,z:1}}; }
   if(p.side==='L'||p.side==='R'){ const z=b.z0+b.H*(1-p.pos);
     const pt={x:cx+d.x*b.W/2,y:cy+d.y*b.D/2,z}; return {p:pt,dir:{x:d.x,y:d.y,z:0}}; }
   const sgn=u.mir?-1:1; const z=p.side==='T'?b.z1:b.z0;
@@ -215,10 +225,12 @@ function segMeet(a1,a2,b1,b2,tol){
    routePenalty3 is what it runs into (parts, walls, other runs): slow, and never negative. So routeOne tries the routes from the cheapest shape up and
    stops as soon as the shape alone costs more than the best score so far; the route it picks is the same as when every one is scored in full. */
 const len1=(a,b)=>Math.abs(b.x-a.x)+Math.abs(b.y-a.y), len3=(a,b)=>len1(a,b)+Math.abs(b.z-a.z);
-function shapeCost3(pts,f,zc,W){
+const LOW3=1900, LOWFREE3=1200;   // a level run in the open below head height is in the way: 1.2 m of it is free (two parts side by side), the rest costs six times its length
+function shapeCost3(pts,f,zc,W,site){
   const n=pts.length-1,extra=[]; let len=0,inner=0,open=0,high=0,bends=0,sum=0;
   for(let i=0;i<n;i++) len+=len3(pts[i],pts[i+1]);
   if(f==='a'&&zc!=null) for(let i=0;i<n;i++){ const a=pts[i],b=pts[i+1]; if(Math.abs(a.z-b.z)<.5&&a.z<zc-1) extra.push(len1(a,b)*4); }   // a duct runs along the ceiling; a leg lower down costs a lot
+  if(site){ let low=0; for(let i=0;i<n;i++){ const a=pts[i],b=pts[i+1]; if(Math.abs(a.z-b.z)<.5&&a.z>=0&&a.z<LOW3&&!(W&&onAny3(W.all,a,b))) low+=len1(a,b); } if(low>LOWFREE3) extra.push((low-LOWFREE3)*6); }
   if(W){
     for(let i=1;i<=n;i++) if(pts[i].z<0&&pts[i-1].z<0){ const l=len1(pts[i],pts[i-1]); extra.push(l*(l>2500?1.5:.2)); }   // below the floor costs extra: a short dip under a door is fine, a long run under the floor only when the walls have no way
     for(let i=1;i<n-1;i++){ const a=pts[i],b=pts[i+1];
@@ -233,7 +245,10 @@ const segBox3=(a,b)=>({a,b,x0:Math.min(a.x,b.x),x1:Math.max(a.x,b.x),y0:Math.min
 const segBoxes3=pts=>{ const o=[]; for(let i=0;i<pts.length-1;i++) o.push(segBox3(pts[i],pts[i+1])); return o; };
 const boxMeet3=(p,q,m)=>p.x1+m>q.x0&&q.x1>p.x0-m&&p.y1+m>q.y0&&q.y1>p.y0-m&&p.z1+m>q.z0&&q.z1>p.z0-m;
 /* what a route runs into, or null as soon as that is more than `room` */
-function routePenalty3(pts,f,obst,done,own,rad,W,room){
+/* pipes or ducts on one nozzle are branches of one line: near that nozzle they may run together (one riser, one connection) and part further on */
+const JOIN3={duct:3500,pipe:600};
+function joined3(g,q,r,at,J){ return at.some(n=>['x','y'].every(k=>Math.max(g[k+'0'],q[k+'0']-r)>=n[k]-J&&Math.min(g[k+'1'],q[k+'1']+r)<=n[k]+J)); }
+function routePenalty3(pts,f,obst,done,own,rad,W,room,ends){
   const sg=segBoxes3(pts),n=sg.length; let s=0,cr=0;
   for(let i=0;i<n;i++){ const g=sg[i];
     for(const bx of obst) if(boxMeet3(g,bx,0)) s+=200000;
@@ -243,9 +258,10 @@ function routePenalty3(pts,f,obst,done,own,rad,W,room){
     if(s>room) return null; }
   const r0=rad||pipeRad3(f);
   for(const d of done){ const ds=d.segs||(d.segs=segBoxes3(d.pts)),m=ds.length;
-    if(f==='a'&&d.f==='a'&&rad&&d.r){ const r=rad+d.r+30; for(const g of sg) for(const q of ds) if(boxMeet3(g,q,r)){ s+=150000; cr++; } }   // two ducts may not touch, even in the plant room: each keeps clear of the others by their own size
+    const at=ends&&d.ends?ends.filter(e=>d.ends.some(o=>o.k===e.k)):[];
+    if(f==='a'&&d.f==='a'&&rad&&d.r){ const r=rad+d.r+30; for(const g of sg) for(const q of ds) if(boxMeet3(g,q,r)&&!(at.length&&joined3(g,q,r,at,JOIN3.duct))){ s+=150000; cr++; } }   // two ducts may not touch, even in the plant room: each keeps clear of the others by their own size
     else { const tol=r0+(d.r||pipeRad3(d.f))+40;
-      for(let i=1;i<n-1;i++) for(let j=1;j<m-1;j++){ const g=sg[i],q=ds[j]; if(!boxMeet3(g,q,tol+1)) continue;      // the short stubs at the nozzles may touch
+      for(let i=1;i<n-1;i++) for(let j=1;j<m-1;j++){ const g=sg[i],q=ds[j]; if(!boxMeet3(g,q,tol+1)||at.length&&joined3(g,q,tol,at,JOIN3.pipe)) continue;      // the short stubs at the nozzles may touch
         const k=segMeet(g.a,g.b,q.a,q.b,tol); if(k==='overlap'){s+=4000;cr++;} else if(k==='cross'){s+=f===d.f?3000:1500;cr++;} } }   // two runs that touch where they cross: worst between runs of the same kind
     if(s>room) return null; }
   return {s,cr};
@@ -276,7 +292,8 @@ function routeCands3(p){
   const walk=(steps)=>{let cur={...S0};const pts=[{...A.p},{...S0}];steps.forEach(([ax,v])=>{if(Math.abs(cur[ax]-v)>.5){cur={...cur,[ax]:v};pts.push({...cur});}});
     ['x','y','z'].forEach(ax=>{if(Math.abs(cur[ax]-S1[ax])>.5){cur={...cur,[ax]:S1[ax]};pts.push({...cur});}}); pts.push({...B.p}); return pts;};
   const rad=pipeRad3(p.f),own=[ua,ub].map(u=>shrinkBox(box3(u),20)),cands=[],W=wallsFor3(p.f); const air=p.f==='a',duct=air&&(locOf(ua)==='room'||locOf(ub)==='room')&&!(([ua,ub].some(u=>defOf(u).glyph==='trunk'))&&[ua,ub].every(u=>locOf(u)==='room')),hh0=house3(),zCeil=duct?Math.max(S0.z,S1.z,(hh0?hh0.H:Math.max(S0.z,S1.z)+800)-rad-100):null;
-  const key=JSON.stringify([A,B,p.f,rad,zCeil,W&&hkey3(hh0)]),kept=_rc3.get(p.id); if(!_quick3&&kept&&kept.key===key) return {list:kept.list,obst,own,rad,W};
+  const ends=[{k:p.a.u+'|'+pa.id,x:A.p.x,y:A.p.y},{k:p.b.u+'|'+pb.id,x:B.p.x,y:B.p.y}];
+  const key=JSON.stringify([A,B,p.f,rad,zCeil,hh0&&hkey3(hh0),!!W]),kept=_rc3.get(p.id); if(!_quick3&&kept&&kept.key===key) return {list:kept.list,obst,own,rad,W,ends};
   let hs=!air&&CFG.pipes3!=='exposed'&&hh0,hc=hs?hiddenCands(hs,A,B,S0,S1):[]; if(!hc.length) hs=false;
   if(hs) hc.forEach(c=>cands.push(c));   // in the walls: across to the nearest wall, along inside the walls, out beside the other part
   else [['x','y','z'],['x','z','y'],['y','x','z'],['y','z','x'],['z','x','y'],['z','y','x']].forEach(o=>cands.push(walk(o.map(ax=>[ax,S1[ax]]))));
@@ -284,31 +301,38 @@ function routeCands3(p){
      or another system stands between a part and the wall; a wall run, when one is clear, still scores better. */
   if(air){ const slot=2*rad+80,hz=v=>Math.abs(v)>.5,so=(A_,k)=>({x:A_.p.x+A_.dir.x*(200+k*slot),y:A_.p.y+A_.dir.y*(200+k*slot),z:A_.p.z+A_.dir.z*200}),
       zs=duct?[0,1,2].map(k=>Math.max(S0.z,S1.z,zCeil-k*slot)):[S0.z,S1.z,Math.max(S0.z,S1.z)+slot,Math.max(S0.z,S1.z)+2*slot,Math.min(S0.z,S1.z)+slot];
+    if(!duct&&hh0&&Math.max(S0.z,S1.z)<hh0.H) [0,1,2].forEach(k=>{ const z=hh0.H-rad-100-k*slot; if(z>Math.max(S0.z,S1.z)) zs.push(z); });      // between two parts in the plant room: under the ceiling, not across the floor
+    const side=(q,m)=>hz(q.dir.x)?['y',q.p.y+m*slot]:['x',q.p.x+m*slot];
+    if(!_quick3) [0,1,-1].forEach(m0=>[0,1,-1].forEach(m1=>{ if(!m0&&!m1||m0&&Math.abs(A.dir.z)>.5||m1&&Math.abs(B.dir.z)>.5) return;      // or step aside before it goes up, when another duct is right above it
+      const s1=m1?side(B,m1):null,T1={x:S1.x,y:S1.y}; if(s1) T1[s1[0]]=s1[1];
+      zs.forEach(z=>[0,1,-1,2,-2].forEach(l=>[['x','y'],['y','x']].forEach(([a,b])=>{ const st=[]; if(m0) st.push(side(A,m0)); st.push(['z',z],[a,T1[a]+l*slot],[b,T1[b]],[a,T1[a]],['z',S1.z]); cands.push(walk(st)); }))); }));
     const ks=_quick3?[0]:[0,1,2]; ks.forEach(k0=>ks.forEach(k1=>{ if((k0&&!(hz(A.dir.x)||hz(A.dir.y)))||(k1&&!(hz(B.dir.x)||hz(B.dir.y)))) return;      // a duct may stand off further from its nozzle before it turns, so two ducts at one part leave in different lanes
       const E0=so(A,k0),E1=so(B,k1),ax0=hz(A.dir.x)?'x':'y',ax1=hz(B.dir.x)?'x':'y';
-      zs.forEach(z=>(_quick3?[0]:[0,1,-1,2,-2]).forEach(l=>{ const st=[]; if(k0) st.push([ax0,E0[ax0]]); st.push(['z',z]);
+      zs.forEach(z=>(_quick3?[0]:[0,1,-1,2,-2,3,-3]).forEach(l=>{ const st=[]; if(k0) st.push([ax0,E0[ax0]]); st.push(['z',z]);
         [['x','y'],['y','x']].forEach(([a,b])=>{ const t=st.slice(); t.push([a,E1[a]+l*slot],[b,E1[b]],[a,E1[a]],['z',S1.z]); cands.push(walk(t)); }); })); })); }
   if(duct){ const slot=2*rad+80,lanes=[0]; for(let k=1;k<=(_quick3?1:4);k++) lanes.push(slot*k,-slot*k);   // a duct goes up to the ceiling beside its part, runs there (each duct in its own lane and height) and comes down beside the other part
     (_quick3?[0]:[0,1,2]).forEach(k=>{ const z=Math.max(S0.z,S1.z,zCeil-k*slot); [['x','y'],['y','x']].forEach(([a,b])=>lanes.forEach(l=>cands.push(walk([['z',z],[a,S1[a]+l],[b,S1[b]],[a,S1[a]],['z',S1.z]]))));
       cands.push(walk([['z',z],['x',S1.x],['y',S1.y],['z',S1.z]]),walk([['z',z],['y',S1.y],['x',S1.x],['z',S1.z]])); }); }
   if(!air){ const ug=-400,lanes=[0,150,-150,300,-300]; [['x','y'],['y','x']].forEach(([a,b])=>lanes.forEach(l=>{ cands.push(walk([['z',ug],[a,S1[a]+l],[b,S1[b]],[a,S1[a]],['z',S1.z]])); }));
     cands.push(walk([['z',ug],['x',S1.x],['y',S1.y],['z',S1.z]]),walk([['z',ug],['y',S1.y],['x',S1.x],['z',S1.z]])); }
+  /* pipes and wires in the open: up beside the part, along under the ceiling, down beside the other part */
+  if(!air&&hh0&&Math.max(S0.z,S1.z)<hh0.H) [0,1,2].forEach(k=>{ const z=hh0.H-250-150*k; [['x','y'],['y','x']].forEach(([a,b])=>(_quick3?[0]:[0,150,-150,300,-300]).forEach(l=>cands.push(walk([['z',z],[a,S1[a]+l],[b,S1[b]],[a,S1[a]],['z',S1.z]])))); });
   /* other routes: run at another height, and/or in another lane beside the direct line */
   if(!hs){ const zMin=Math.min(S0.z,S1.z)<0?Math.min(S0.z,S1.z):60,zTop=Math.max(S0.z,S1.z),zs=[S0.z,S1.z];
   for(let k=1;k<=6;k++){zs.push(zTop+150*k); const z=Math.min(S0.z,S1.z)-150*k; if(z>=zMin&&k<=3)zs.push(z);}
   [['x','y'],['y','x']].forEach(([a,b])=>{ const lanes=[S0[a],S1[a]]; for(let k=1;k<=3;k++)[S0[a],S1[a]].forEach(v=>lanes.push(v+150*k,v-150*k));
     zs.forEach(z=>lanes.forEach(l=>cands.push(walk([['z',z],[a,l],[b,S1[b]],[a,S1[a]],['z',S1.z]]))));}); }
-  const list=cands.map((c,i)=>{ const q=[]; c.forEach(pt=>{const l=q[q.length-1];if(l&&Math.abs(l.x-pt.x)<.5&&Math.abs(l.y-pt.y)<.5&&Math.abs(l.z-pt.z)<.5)return;q.push(pt);}); return {q,i,c:shapeCost3(q,p.f,zCeil,W)}; }).sort((a,b)=>a.c.min-b.c.min);
+  const list=cands.map((c,i)=>{ const q=[]; c.forEach(pt=>{const l=q[q.length-1];if(l&&Math.abs(l.x-pt.x)<.5&&Math.abs(l.y-pt.y)<.5&&Math.abs(l.z-pt.z)<.5)return;q.push(pt);}); return {q,i,c:shapeCost3(q,p.f,zCeil,W,!!hh0)}; }).sort((a,b)=>a.c.min-b.c.min);
   if(!_quick3) _rc3.set(p.id,{key,list});
-  return {list,obst,own,rad,W};
+  return {list,obst,own,rad,W,ends};
 }
 function routeOne(p,done,memo){
   const C=memo&&memo.has(p.id)?memo.get(p.id):routeCands3(p); if(memo) memo.set(p.id,C); if(!C) return null;
   let best=null,bs=1e18,bc=0; const eps=.01;      // eps: far above rounding, far below any real difference
   for(const {q,i,c} of C.list){ if(c.min>bs+eps) break;
-    const r=routePenalty3(q,p.f,C.obst,done,C.own,C.rad,C.W,bs-c.min+eps); if(!r) continue;
+    const r=routePenalty3(q,p.f,C.obst,done,C.own,C.rad,C.W,bs-c.min+eps,C.ends); if(!r) continue;
     const s=c.total(r.s); if(s<bs||(s===bs&&i<best.i)){bs=s;best={q,i};bc=r.cr;} }      // equal scores: the first one listed
-  return best?{f:p.f,pts:best.q,cr:bc,r:C.rad}:null;
+  return best?{f:p.f,pts:best.q,cr:bc,r:C.rad,ends:C.ends}:null;
 }
 /* runs in the walls (site placement): a pipe or cable leaves its part, goes across to the nearest wall, runs inside the walls
    (outer walls and the plant-room wall) at one height, and comes out again beside the other part; the part inside a wall shows see-through */
@@ -365,9 +389,10 @@ function hiddenCands(h,A,B,S0,S1){
   const out=[],zs=[]; for(let k=0;k<3;k++){zs.push(h.H-250-200*k,250+200*k);} zs.push(-400);   // run heights: under the ceiling or just above the skirting
   const offs=[[0,0]]; if(!_quick3) [150,-150,300,-300].forEach(o=>offs.push([o,0],[0,o]));   // slide where it enters the wall, so two never share a chase
   (_quick3?[0]:WDEP3).forEach(dp=>[[0,0],[1,0],[0,1],[1,1],[2,0],[0,2],[2,1],[1,2],[2,2],[3,3]].slice(0,_quick3?4:10).forEach(([n0,n1])=>offs.forEach(([o0,o1])=>{ const r0=wallSnap3(h,S0,o0,n0,dp),r1=wallSnap3(h,S1,o1,n1,dp),path=wallPath3(h,r0,r1,dp); if(!path) return;
-    zs.forEach(z=>{ const pts=[{...A.p},{...S0},{x:r0.x,y:S0.y,z:S0.z},{x:r0.x,y:r0.y,z:S0.z},{x:r0.x,y:r0.y,z}];   // across to the wall in two straight legs
+    const far=(s,r)=>len1(s,r)>LOWFREE3,mid=(s,r)=>Math.abs(r.x-s.x)<Math.abs(r.y-s.y)?{x:r.x,y:s.y}:{x:s.x,y:r.y},f0=far(S0,r0),f1=far(S1,r1);
+    zs.forEach((z,i)=>{ const over=z>LOW3||z<0?z:h.H-250-100*i,z0=f0?over:S0.z,z1=f1?over:S1.z,pts=[{...A.p},{...S0},{x:S0.x,y:S0.y,z:z0},{...(f0?mid(S0,r0):{x:r0.x,y:S0.y}),z:z0},{x:r0.x,y:r0.y,z:z0},{x:r0.x,y:r0.y,z}];   // across to the wall in two straight legs; when the wall is far, first up (to the run's own height, or under the ceiling for a run low in the wall), so nothing crosses the floor, then aside to its own lane
       path.slice(1).forEach(n=>{ dipUnder3(h,pts[pts.length-1],{x:n.x,y:n.y,z}).forEach(q=>pts.push(q)); pts.push({x:n.x,y:n.y,z}); });
-      pts.push({x:r1.x,y:r1.y,z:S1.z},{x:r1.x,y:S1.y,z:S1.z},{...S1},{...B.p}); out.push(pts); }); })));
+      pts.push({x:r1.x,y:r1.y,z:z1},{...(f1?mid(S1,r1):{x:r1.x,y:S1.y}),z:z1},{x:S1.x,y:S1.y,z:z1},{...S1},{...B.p}); out.push(pts); }); })));
   return out;
 }
 /* is this piece of a route inside a wall */
@@ -377,7 +402,7 @@ function routeAll3D(){ const k=[_wb3,_site3]; _wb3=_wb3||worldBounds(); _site3=_
 function routeAll3D_(){ const res=[],out={},memo=new Map(); let cr=0; const ids=new Set(S.pipes.map(p=>p.id)); [..._rc3.keys()].forEach(id=>{if(!ids.has(id))_rc3.delete(id);}); S.pipes.forEach(p=>res.push(routeOne(p,res.filter(Boolean),memo)));
   for(let pass=0;pass<2&&res.some(r=>r&&r.cr);pass++) S.pipes.forEach((p,i)=>{ const r0=res[i]; if(!r0||!(r0.cr||p.f==='a')) return;      // a pipe routed early could not know about the ones after it: when something touches, route again with all the others in place (ducts all of them, as a duct may be the one in the way)
     const r=routeOne(p,res.filter((x,j)=>x&&j!==i),memo); if(r&&r.cr<=r0.cr) res[i]=r; });
-  res.forEach((r,i)=>{ if(r){out[S.pipes[i].id]=r.pts; cr+=routePenalty3(r.pts,r.f,[],res.slice(0,i).filter(Boolean),null,r.r,null,Infinity).cr;} }); out._cross=cr; out._res=new Map(S.pipes.map((p,i)=>[p.id,res[i]]).filter(q=>q[1])); return out; }      // each touching pair is counted once
+  res.forEach((r,i)=>{ if(r){out[S.pipes[i].id]=r.pts; cr+=routePenalty3(r.pts,r.f,[],res.slice(0,i).filter(Boolean),null,r.r,null,Infinity,r.ends).cr;} }); out._cross=cr; out._res=new Map(S.pipes.map((p,i)=>[p.id,res[i]]).filter(q=>q[1])); return out; }      // each touching pair is counted once
 const routes3=()=>_routes3||routeAll3D();
 function pipePath3D(p){ return routes3()[p.id]||[]; }
 function pipeLen3D(p){const pts=pipePath3D(p);let l=0;for(let i=0;i<pts.length-1;i++)l+=Math.abs(pts[i+1].x-pts[i].x)+Math.abs(pts[i+1].y-pts[i].y)+Math.abs(pts[i+1].z-pts[i].z);return l;}

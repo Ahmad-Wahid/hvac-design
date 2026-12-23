@@ -37,9 +37,9 @@ function ahuDrops(u,V){
 }
 
 /* Starter: needs the air handling, chiller, storage and emitter families. It turns the Results calculation on. */
-addStarter({name:'Dehumidifying air handler',climate:'summer',desc:'Fresh air, chilled coil, electric reheat, fan and occupied space, with the coil load in Results',psy:true,
- u:[['fa','Fresh-air intake',0,0],['cc','Chilled-water coil',1,0],['rh','Electric duct heater',2,0,'Reheater',{s:{cap:6}}],['fan','Air fan',3,0],['sp','Occupied space',4,0],['ch','Water chiller',1,1.5,'Water chiller',{s:{cap:45}}],['bf','Buffer vessel',2.3,1.5,'Chilled buffer']],
- p:[['fa','cc','a'],['cc','rh','a'],['rh','fan','a'],['fan','sp','a'],['ch.chw_out','bf','c'],['bf.top_out','cc.w_in','c'],['cc.w_out','ch.chw_in','c']]});
+addStarter({name:'Dehumidifying air handler',climate:'summer',desc:'A mixing box blends 20 % fresh air with room air, then chilled coil, electric reheat, fan and occupied space, and the return duct back to the box, with the coil load in Results',psy:true,
+ u:[['fa','Fresh-air intake',0,0],['mx','Air mixing box',1,0],['cc','Chilled-water coil',2,0],['rh','Electric duct heater',3,0,'Reheater',{s:{cap:6}}],['fan','Air fan',4,0],['sp','Occupied space',5,0],['rd','Air damper',4,-1,'Return-air damper',{mir:true}],['ch','Water chiller',2,1.5,'Water chiller',{s:{cap:20}}],['bf','Buffer vessel',3.3,1.5,'Chilled buffer']],
+ p:[['fa','mx.oa','a'],['sp.return','rd.in','a'],['rd.out','mx.ra','a'],['mx.out','cc.air_in','a'],['cc','rh','a'],['rh','fan','a'],['fan','sp','a'],['ch.chw_out','bf','c'],['bf.top_out','cc.w_in','c'],['cc.w_out','ch.chw_in','c']]});
 
 addStarter({name:'Commercial air-handling unit',climate:'summer',bt:'commercial',desc:'One commercial AHU on a summer day: mixing box with a dry-bulb economizer, filters, heating and cooling coils, supply and return fans, a supply main and a return main in the ceiling, a VAV box, ceiling diffuser and return grille for each of four zones (two in the open office, one in the reception, one in the meeting room), an exhaust outlet, a heat wheel, a chiller for the cooling coil, and a grid connection that powers the fans and the chiller. Charts: air temperatures, coil loads and the outdoor-air share. Switch the economizer to enthalpy, or the climate to mild or winter, to see free cooling and heating',
  u:[['oa','Fresh-air intake',0,0],['ex','Exhaust-air outlet',0,2.2,null,{X:19000,Y:11300}],['ahu','Commercial air-handling unit',1.3,0.6,null,{s:{wheel:60}}],['sm','Air main duct (trunk)',2.4,0,'Supply main',{loc:'room',X:450,Y:7550,Z:3500}],['rm','Air main duct (trunk)',2.4,1.1,'Return main',{loc:'room',X:4063,Y:8950,Z:3500}],
@@ -60,7 +60,7 @@ simParts({
   'Air fan':{r:'fan'},
   'Air damper':{r:'apass'},
   'Air filter':{r:'apass'},
-  'Air mixing box':{r:'apass'},
+  'Air mixing box':{r:'apass',d:{oamin:20}},
   'Air main duct (trunk)':{r:'apass'},
   'Variable-air-volume box':{r:'apass'},
   'Duct attenuator':{r:'apass'},

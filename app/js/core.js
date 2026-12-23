@@ -179,13 +179,25 @@ const isHP=u=>['hp','ashp'].includes(defOf(u).glyph)&&!/chiller/i.test(defOf(u).
 const isChiller=u=>defOf(u).glyph==='chiller'||defOf(u).glyph==='abs';
 const isFan=u=>defOf(u).glyph==='fan';
 const isCoil=u=>defOf(u).glyph==='coil';
+/* Room air returned to a mixing box. airFrom = the parts whose air enters a unit (at one nozzle, if given); returnsRoomAir = the box's ra nozzle
+   is fed from a zone, directly or through dampers, grilles and fans; mixShare = the outdoor-air share of the mix (1 when no room air comes back);
+   mixBefore = the mixing box that feeds a unit, if no other coil or room sits between them. */
+const isMixBox=u=>defOf(u).name==='Air mixing box';
+const airFrom=(u,port)=>S.pipes.filter(p=>p.f==='a').flatMap(p=>[[p.a,p.b],[p.b,p.a]]).filter(([e,o])=>{ if(e.u!==u.id||(port&&e.p!==port)) return false; const q=findPort(u,e.p); return q&&q.dir==='in'; }).map(([e,o])=>unit(o.u)).filter(Boolean);
+function airUpstream(u,port,hit,stop){ const seen=new Set([u.id]),q=airFrom(u,port); while(q.length){ const x=q.shift(); if(seen.has(x.id)) continue; seen.add(x.id); if(hit(x)) return x; if(!stop(x)) q.push(...airFrom(x)); } return null; }
+const isZone=u=>defOf(u).glyph==='zone';
+const returnsRoomAir=u=>isMixBox(u)&&!!airUpstream(u,'ra',isZone,x=>isCoil(x)||isMixBox(x));
+const mixShare=u=>returnsRoomAir(u)?(airFrom(u,'oa').length?Math.min(1,Math.max(0,(+lvRating(u,'oamin')||0)/100)):0):1;
+const mixBefore=u=>airUpstream(u,null,returnsRoomAir,x=>isCoil(x)||isZone(x));
 function runCalc(){
   const R={rows:[],totals:{}};
   const ps=psyOf(); const dens=1.2;
   let totalLoad=0,flow=0; const coilRes={};
   const airFlow=(u)=>specVal(u,'flow',ps.flow);
   S.units.forEach(u=>{ if(isCoil(u)&&ps.on){
-    const Tin=specVal(u,'Tin',ps.T), RHin=specVal(u,'RHin',ps.RH); const Win=Psy.W(Tin,RHin,ps.P);
+    let T0=ps.T,RH0=ps.RH; const mb=mixBefore(u);      // behind a mixing box with a room return, the coil takes in the mix instead of outdoor air
+    if(mb){ const x=mixShare(mb),W=x*Psy.W(ps.T,ps.RH,ps.P)+(1-x)*Psy.W(LV_ZONE_T,LV_ZONE_RH,ps.P); T0=x*ps.T+(1-x)*LV_ZONE_T; RH0=Psy.RH(T0,W,ps.P); }
+    const Tin=specVal(u,'Tin',T0), RHin=specVal(u,'RHin',RH0); const Win=Psy.W(Tin,RHin,ps.P);
     const Tl=specVal(u,'Tl',13), RHl=specVal(u,'RHl',95); const Wl=Math.min(Win,Psy.W(Tl,RHl,ps.P));
     const af=airFlow(u); const m=af/3600*dens; const h1=Psy.h(Tin,Win),h2=Psy.h(Tl,Wl);
     const q=Math.max(0,m*(h1-h2)); const sens=Math.max(0,m*(1.006+1.86*Win/1000)*(Tin-Tl)); const lat=Math.max(0,q-sens); const cond=Math.max(0,m*(Win-Wl)/1000*3600);

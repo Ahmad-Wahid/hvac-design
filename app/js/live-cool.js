@@ -20,7 +20,7 @@ function lvCoolModel(role,adj,cold){
     const racks=of('cload').filter(u=>simOf(defOf(u)).k==='it'),crah=coils.find(u=>simOf(defOf(u)).k==='crah');
     const itKw=racks.reduce((a,u)=>a+Math.max(0,+lvRating(u,'cap')||0),0);
     const ahus=of('ahuc'),V=ahus.length?Math.max(100,+lvRating(ahus[0],'flow')||5000):fans.length?Math.max(...fans.map(u=>specVal(u,'flow',psyOf().flow))):crah?Math.max(500,itKw*3600/(1.2*1.006*12)):psyOf().flow;     // a computer-room unit moves enough air for a 12 K rise over the racks
-    comps.push({ids,pipes:[...pipes],ahus,fans,recs:of('arec'),ducts:of('aduct'),heats:of('aheat'),coils,racks,zones:of('zone'),V,itKw,crah:!!crah,run24:racks.length>0});});
+    comps.push({ids,pipes:[...pipes],ahus,fans,recs:of('arec'),ducts:of('aduct'),heats:of('aheat'),coils,racks,zones:of('zone'),mix:us.find(returnsRoomAir)||null,V,itKw,crah:!!crah,run24:racks.length>0});});
   /* chilled loops: from each chiller's chilled nozzles, through pumps, valves, fittings and cold stores, to the cooling loads */
   const pass=LV_PASS.concat('store','cstore'),loops=[],inLoop={};
   S.units.filter(u=>R(u)==='chill').forEach(c=>{
@@ -56,10 +56,11 @@ function lvCoolAir(M,tr){
   const occ=h=>h>=8&&h<18?1:.2,coolProf=(h,Tout)=>occ(h)*Math.min(1.2,Math.max(0,(Tout-16)/14));      // a terminal's own load: occupied hours, warmer days
   const coilQ={};      // cooling load of each coil in an air system, per minute
   const comps=C.comps.map(c=>{
-    const o={on:Z(),Tin:Z(),Ts:Z(),rec:Z(),heat:Z(),fan:Z(),coil:Z(),V:c.V,Wo:Z(),Wr:Z(),Tr:Z(),Ws:Z(),Tx:Z(),Wx:Z(),hasRec:c.recs.length>0};
+    const o={on:Z(),Tin:Z(),Ts:Z(),rec:Z(),heat:Z(),fan:Z(),coil:Z(),V:c.V,Wo:Z(),Wr:Z(),Tr:Z(),Ws:Z(),Tx:Z(),Wx:Z(),hasRec:c.recs.length>0,mix:c.mix};
     c.coils.forEach(u=>coilQ[u.id]=Z()); c.ahus.forEach(u=>coilQ[u.id]=Z());
     const A=c.ahus[0]?(()=>{const u=c.ahus[0],g=k=>+lvRating(u,k),D=ahuDrops(u,c.V);return {u,econ:g('econ'),oamin:Math.min(1,Math.max(0,g('oamin')/100)),tlim:g('tlim'),hlim:g('hlim'),wheel:Math.min(.95,Math.max(0,g('wheel')/100)),tsp:g('tsp'),hcap:g('hcap'),ccap:g('ccap'),D,fan:D.supKw+D.retKw};})():null;
     o.ox=Z(); o.free=Z(); o.A=A;
+    const mx=c.mix?mixShare(c.mix):1;      // a mixing box with a room return: only this share of the air comes from outdoors
     const eff=c.recs.length?1-c.recs.reduce((a,u)=>a*(1-Math.min(.95,Math.max(0,+lvRating(u,'eff')||0)/100)),1):0;
     const latF=u=>/enthalpy|desiccant/i.test(defOf(u).name)?.8:/rotary/i.test(defOf(u).name)?.6:0,lat=c.recs.length?1-c.recs.reduce((a,u)=>a*(1-latF(u)*Math.min(.95,Math.max(0,+lvRating(u,'eff')||0)/100)),1):0,Wex=Psy.W(LV_ZONE_T,LV_ZONE_RH,ps.P);      // moisture moved by a wheel or an enthalpy core: a share of the sensible effectiveness
     const mcp=LV_RHOCP*c.V,heatCap=c.heats.filter(u=>simOf(defOf(u)).k==='elec').reduce((a,u)=>a+cap(u),0),sunCap=c.heats.filter(u=>simOf(defOf(u)).k==='sun').reduce((a,u)=>a+cap(u),0);
@@ -80,9 +81,10 @@ function lvCoolAir(M,tr){
       let Ti=Tout; if(c.ducts.length) Ti=Tout+.6*(10-Tout);      // an earth duct brings the air 60 % of the way to the ground's 10 °C
       if(sunCap>0) Ti+=sunCap*sun/.9/mcp;
       const Ts=Ti+eff*(LV_ZONE_T-Ti),Wo=Psy.W(Tout,ps.RH,ps.P),Wr=Wo+lat*(Wex-Wo); o.Tin[m]=Ti; o.Wo[m]=Wo; o.Wr[m]=Wr; o.Tr[m]=Ts; o.Ws[m]=Wo; o.Tx[m]=LV_ZONE_T-(Ts-Ti); o.Wx[m]=Wex-(Wr-Wo); if(!on){o.Ts[m]=Ti; continue;}      // stopped: no air moves, the temperatures are what it would take in
-      o.rec[m]=mcp*(Ts-Ti); let Tc=Ts,Wc=Wr;
+      o.rec[m]=mx*mcp*(Ts-Ti); let Tc=Ts,Wc=Wr; o.ox[m]=mx;
+      if(c.mix){ Tc=mx*Ts+(1-mx)*LV_ZONE_T; Wc=mx*Wr+(1-mx)*Wex; o.Tr[m]=Tc; o.Wr[m]=Wc; }
       if(c.crah){ const q=c.itKw; c.coils.forEach(u=>coilQ[u.id][m]=q/c.coils.length); o.coil[m]=q; }
-      else c.coils.forEach(u=>{ const Tl=specVal(u,'Tl',13),Wi=Wc,Wl=Math.min(Wi,Psy.W(Tl,specVal(u,'RHl',95),ps.P));      // leaving state set on the coil; the air keeps the outdoor moisture until the coil
+      else c.coils.forEach(u=>{ const Tl=specVal(u,'Tl',13),Wi=Wc,Wl=Math.min(Wi,Psy.W(Tl,specVal(u,'RHl',95),ps.P));      // leaving state set on the coil; the air keeps its moisture until the coil
         if(Tc>Tl){ const rho=1/Psy.v(Tc,Wi,ps.P),q=Math.max(0,rho*c.V/3600*(Psy.h(Tc,Wi)-Psy.h(Tl,Wl))); coilQ[u.id][m]=q; o.coil[m]+=q; Tc=Tl; Wc=Wl; } });
       const hq=Math.min(heatCap,mcp*Math.max(0,LV_SUP_T-Tc)); o.heat[m]=hq; o.Ts[m]=Tc+hq/mcp; o.Ws[m]=Wc;
       o.fan[m]=fanKw+(c.crah&&!c.fans.length?.04*c.itKw:0);
@@ -142,6 +144,7 @@ function lvBadges(M){
       c.ahus.forEach(u=>B.push({uid:u.id,at:i=>o.on[i]?[o.free[i]?'FREE COOLING':o.heat[i]>.05?`HEATS ${f(o.heat[i],1)} kW`:o.coil[i]>.05?`COOLS ${f(o.coil[i],1)} kW`:'HOLDING',o.free[i]?G:o.heat[i]>.05?'#d98a00':BL,`outdoor air ${f(o.ox[i]*100,0)} % · mixed ${f(o.Tr[i])} → supply ${f(o.Ts[i])} °C · fans ${f(o.fan[i],1)} kW`,true]:['OFF',GR,'runs 06:00–22:00',false]}));
       c.fans.forEach(u=>B.push({uid:u.id,at:i=>o.on[i]?[`${f(o.fan[i]/Math.max(1,c.fans.length),2)} kW`,G,`${f(specVal(u,'flow',psyOf().flow),0)} m³/h`,true]:['OFF',GR,'runs 06:00–22:00',false]}));
       c.recs.forEach(u=>B.push({uid:u.id,at:i=>o.on[i]?[o.rec[i]>=0?`RECOVERS ${f(o.rec[i],1)} kW`:`PRE-COOLS ${f(-o.rec[i],1)} kW`,G,`air ${f(o.Tin[i])} → ${f(o.Tin[i]+o.rec[i]/(LV_RHOCP*o.V))} °C`,true]:['OFF',GR,'',false]}));
+      if(c.mix) B.push({uid:c.mix.id,at:i=>o.on[i]?[`MIXED ${f(o.Tr[i])} °C`,G,`outdoor air ${f(o.ox[i]*100,0)} %`,true]:['OFF',GR,'',false]});
       c.ducts.forEach(u=>B.push({uid:u.id,at:i=>o.on[i]?[`${f(o.Tin[i])} °C OUT`,G,`outdoor ${f(tr[i].tout)} °C`,true]:['OFF',GR,'',false]}));
       c.heats.forEach(u=>B.push({uid:u.id,at:i=>o.on[i]&&o.heat[i]>.005?[`${f(o.heat[i],2)} kW`,'#d98a00',`supply ${f(o.Ts[i])} °C`,true]:['OFF',GR,'',false]}));
       c.coils.forEach(u=>{const q=cx.coilQ[u.id]; B.push({uid:u.id,at:i=>q&&q[i]>.005?[`COOLS ${f(q[i],1)} kW`,BL,c.crah?'IT racks':'from the air',true]:['OFF',GR,'',false]});});
@@ -214,8 +217,8 @@ LV_CHARTS.push(
      c.leg([['heating coil','#d98a00'],['cooling coil','#2b6fd6'],['wheel recovery','#7d52d8'],['outdoor air share (0–100 %)','#c9d1dc']],104);}},
   {id:'cAir',group:'distribution',title:'Air  °C',label:'Outdoor, intake, supply, extract and exhaust air',show:()=>!!(LIVE.cx&&LIVE.cx.comps.length),
    draw:c=>{const o=LIVE.cx.comps[0],tr=c.tr,Y=v=>c.p.y0+c.p.h*(1-(Math.min(40,Math.max(-10,v))+10)/50); c.axis(Y,40,[-10,0,20,40]);
-     c.line(tr.map(r=>r.tout),Y,'#8ea0b8',1.2); c.line(Array.from(o.Tin),Y,'#f0932b',1.4); c.line(Array.from(o.Ts),Y,'#1a9a4a',1.8);
-     if(o.hasRec){ c.line(Array.from(o.Tx),Y,'#7d52d8',1.4,'4 3'); c.leg([['outdoor','#8ea0b8'],['intake','#f0932b'],['supply','#1a9a4a'],['exhaust (dashed)','#7d52d8']],104); } else c.leg([['outdoor','#8ea0b8'],['intake','#f0932b'],['supply','#1a9a4a']],104);}},
+     c.line(tr.map(r=>r.tout),Y,'#8ea0b8',1.2); c.line(Array.from(o.Tin),Y,'#f0932b',1.4); if(o.mix) c.line(Array.from(o.Tr),Y,'#2b6fd6',1.4); c.line(Array.from(o.Ts),Y,'#1a9a4a',1.8);
+     if(o.hasRec){ c.line(Array.from(o.Tx),Y,'#7d52d8',1.4,'4 3'); c.leg([['outdoor','#8ea0b8'],['intake','#f0932b'],['supply','#1a9a4a'],['exhaust (dashed)','#7d52d8']],104); } else c.leg([['outdoor','#8ea0b8'],['intake','#f0932b'],...(o.mix?[['mixed','#2b6fd6']]:[]),['supply','#1a9a4a']],104);}},
   {id:'cAirW',group:'distribution',title:'Air humidity  %',label:'Outdoor, supply, extract and exhaust air humidity',show:()=>!!(LIVE.cx&&LIVE.cx.comps.length),
    draw:c=>{const o=LIVE.cx.comps[0],tr=c.tr,Y=v=>c.p.y0+c.p.h*(1-Math.min(100,Math.max(0,v))/100); c.axis(Y,100,[0,50,100]);
      c.line(tr.map((r,i)=>Psy.RH(r.tout,o.Wo[i])),Y,'#8ea0b8',1.2); c.line(Array.from(o.Ts,(T,i)=>Psy.RH(T,o.Ws[i])),Y,'#1a9a4a',1.8); c.line(tr.map(()=>LV_ZONE_RH),Y,'#2b6fd6',1.2);

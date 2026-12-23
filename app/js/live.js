@@ -182,6 +182,7 @@ function liveModel(){
       else if(r==='acgen'){const sm=simOf(defOf(u));n.w=num2(u,'cap');n.kind=sm.k;n.eff=Math.max(.05,num2(u,'eff')/100);n.h2=/fuel-cell/i.test(defOf(u).name);n.gas=n.kind==='disp'&&!n.h2?gasOf(u.id):-1;}      // wind, or a generator that runs on demand
       else if(r==='elz'){n.w=num2(u,'cap');n.k=where[u.id];}
       else if(r==='src'&&simOf(defOf(u)).k==='chp'){n.r='acgen';n.kind='chp';n.k=hpU.indexOf(u);}      // a CHP's electricity follows its heat day
+      else if(r==='chill'||r==='ahuc')n.r='plant';      // a chiller's compressor, an air-handling unit's fans: their power comes from the cooling and air day
       else if(r==='src')n.k=hpU.indexOf(u); else if(r==='mover')n.k=pmU.indexOf(u); else return null; return n;}).filter(Boolean);
     const gr=of('grid'),hs=of('load')[0],pol=hs?String(lvRating(hs,'sell')):'bat';      // the house decides what happens to surplus power
     const g0=gr[0],price=g0?{b:num2(g0,'pbuy'),s:num2(g0,'psell'),c:num2(g0,'pcheap'),f:num2(g0,'chfrom'),t:num2(g0,'chto')}:{b:0,s:0,c:0,f:0,t:0};      // buy price, sell price, and a cheaper buy price between two hours
@@ -347,7 +348,7 @@ function liveSim(M){
    One day, starting at each battery's initial charge. The heat-pump day itself is never changed by this.
    Also returns the power on every wire, minute by minute (o.wf[wireId][m], kW, + = from the wire's a end to its b end). A converter's wires carry
    its own throughput; the rest of each domain (AC bus, a DC island) is a tree and a wire carries the net power of everything beyond it. */
-function livePv(M,tr){
+function livePv(M,tr,cx){
   if(!tr||!M.nets||!M.nets.length) return null;
   const [rise,set,peak]=LV_SUN[LIVE.params.climate],eb=LV_BAT_ETA;
   const raw=[];for(let m=0;m<1440;m++){const h=m/60;raw.push(LV_LOAD.find(x=>h>=x[0]&&h<x[1])[2]);}
@@ -356,6 +357,7 @@ function livePv(M,tr){
   const T={gen:0,load:0,direct:0,toBat:0,fromBat:0,imp:0,exp:0,unserved:0,curtailed:0,hp:0,hpSolar:0,convLoss:0,expDc:0,gridChg:0,cost:0,income:0,chgCost:0,acGen:0,acFuel:0,gasK:0,gasC:0,gasCo2:0,elz:0,h2in:0,h2out:0,ev:0};
   /* hydrogen: one store for the whole drawing, filled by electrolysers and used by fuel cells; it starts the day with LV_H2_0 kWh */
   const anyH2=M.nets.some(N=>N.nodes.some(n=>n.r==='elz'||n.h2)); let h2=anyH2?LV_H2_0:0; o.h2=Z(); o.nd={};
+  const plantKw={}; if(cx){ cx.loops.forEach(L=>L.ch.forEach(c=>plantKw[c.u.id]=c.p)); cx.comps.forEach(o=>{if(o.A) plantKw[o.A.u.id]=o.fan;}); }
   M.nets.forEach(N=>{
     N.nodes.forEach(n=>{if(n.r==='acgen'||n.r==='elz'||(n.r==='load'&&n.ev)) o.nd[n.id]=Z();});
     const hz={i:Z(),e:Z(),l:Z(),g:Z()}; o.net.push(hz);
@@ -377,6 +379,7 @@ function livePv(M,tr){
         if(n.r==='load') v=n.ev?(h>=18&&h<23?n.w/5:0):raw[m]*n.w*unit1;      // an EV charges its daily kWh between 18:00 and 23:00
         else if(n.r==='src'){v=tr[m].hp[n.k].p+(tr[m].hp[n.k].on?0:M.hps[n.k].sb); hpL+=v;}
         else if(n.r==='mover'){const pi=M.pumpInfo[n.k]; v=tr[m].pp[n.k]+(pi.ks.some(q=>tr[m].hp[q].on)||(pi.cs||[]).some(j=>tr[m].sh[j].q>0)?0:pi.sb); hpL+=v;}
+        else if(n.r==='plant') v=plantKw[n.id]?plantKw[n.id][m]:0;
         l+=v; return v;});
       let rem=l;
       /* AC generation that does not wait for demand (wind, a CHP that runs for its heat) serves the loads first; any surplus is exported later */
@@ -465,7 +468,7 @@ async function lvRun(M){
   const id=++lvReq; LIVE.pending=true;
   const done=r=>{ if(id===lvReq) LIVE.pending=false; return id===lvReq?r:null; };
   LIVE.powerOnly=!!M.power;
-  const fin=tr=>{ LIVE.pv=livePv(M,tr); LIVE.cx=typeof lvCoolAir==='function'?lvCoolAir(M,tr,LIVE.pv):null; return done(tr); };      // electricity, cooling and air follow the heat day
+  const fin=tr=>{ LIVE.cx=typeof lvCoolAir==='function'?lvCoolAir(M,tr):null; LIVE.pv=livePv(M,tr,LIVE.cx); return done(tr); };      // electricity, cooling and air follow the heat day
   if(M.power){ LIVE.sum=null; LIVE.engine='browser'; return fin(lvStubDay()); }
   if(CFG.pyEngine!==false&&!M.ext&&!LIVE.pyOff&&location.protocol!=='file:'&&!/\.github\.io$/.test(location.hostname)){   // a static host (file, GitHub Pages) has no engine behind it
     try{

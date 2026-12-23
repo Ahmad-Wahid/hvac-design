@@ -91,6 +91,7 @@ function eqDef(r){
   const ports=parsePorts(o.p||g.ports||'L50,R50',f);
   const def={id:slug(name),name,cat,glyph:gl,code,w:o.w||g.w,h:o.h||g.h,d:o.d||g.d,ports,fluid:f};
   if(o.grp) def.grp=o.grp;
+  if(o.com) def.com=true;      // shown in the library only when the building type is commercial
   EQ.push(def); EQ_BY_ID[def.id]=def; EQ_BY_NAME[name]=def; return def;
 }
 EQ_RAW.forEach(eqDef);

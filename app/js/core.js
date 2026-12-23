@@ -5,7 +5,7 @@ let PEND=null;              // pending connection {u,p}
 let ADDERR='';              // why the last addPipe() refused
 /* v2: the heat pump's two nozzles got their directions right (top = hot water out, bottom = return in).
    v1 drawings had them named the other way round, so swap the names to keep each pipe on the same physical nozzle. */
-function blank(){return {v:2,name:'',units:[],pipes:[],uid:1,pid:1,psy:{on:false,T:32,RH:60,flow:3000,P:101.325}};}
+function blank(){return {v:2,name:'',units:[],pipes:[],uid:1,pid:1,bt:'house',psy:{on:false,T:32,RH:60,flow:3000,P:101.325}};}
 function migrate(d){
   if(!d||d.v>=2) return d;
   const hp=new Set((d.units||[]).filter(u=>{const e=EQ_BY_ID[u.type];return e&&e.glyph==='ashp';}).map(u=>u.id));
@@ -140,13 +140,13 @@ function pickPort(u,other,asSource,fl){
   return best;
 }
 function loadTemplate(t){
-  S=blank(); S.name=t.name; if(t.psy) S.psy.on=true;   // a starter about the air side turns the Results calculation on
+  S=blank(); S.name=t.name; if(t.bt) S.bt=t.bt; if(t.psy) S.psy.on=true;   // a starter about the air side turns the Results calculation on
   if(typeof LIVE!=='undefined'){ LIVE.params.climate=t.climate||'winter'; const c=document.getElementById('lvClim'); if(c) c.value=LIVE.params.climate; }   // each starter opens its live demo in its own season: cooling in summer, the rest in winter
   t.u.forEach(r=>{
     const [id,type,gx,gy,name,o]=r; const d=EQ_BY_NAME[type]; if(!d) return;
     const op=o||{}; const x=t.xy?gx:80+gx*150, y=t.xy?gy:90+gy*115;
     addUnit(d.id,x,y,{id,name:name||type,w:op.w,h:op.h,s:JSON.parse(JSON.stringify(op.s||{})),rot:op.rot,mir:op.mir});   // copy: editing a rating must not change the template
-    const u=unit(id); u.x=x;u.y=y;
+    const u=unit(id); u.x=x;u.y=y; if(op.loc) u.loc=op.loc; if(op.Z!=null) u.Z=op.Z; if(op.X!=null) u.X=op.X; if(op.Y!=null) u.Y=op.Y; if(op.nopack) u.nopack=1;      // a starter may set a part's location and height (mm) in the 3D model
   });
   (t.p||[]).forEach(r=>{
     const [A,B,f]=r; const [ua,pa]=A.split('.'),[ub,pb]=B.split('.'); const a=unit(ua),b=unit(ub); if(!a||!b) return;
@@ -161,6 +161,7 @@ function loadTemplate(t){
    Air conditions and per-unit ratings give the coil loads, the water flow they need, the pump shaft power and the plant power (load ÷ COP).
    S.psy holds the outdoor air and airflow; on = the calculation runs and Inspect shows each unit's Computed values. */
 const PSY0={on:false,T:32,RH:60,flow:3000,P:101.325};
+const isCom=()=>S.bt==='commercial';      // building type: parts marked com in the library appear only for a commercial building
 function psyOf(){ if(!S.psy) S.psy={...PSY0}; return S.psy; }
 /* Psychrometrics (ASHRAE, SI) */
 const Psy = {

@@ -15,7 +15,7 @@ function renderPalette(){
   const words=q.split(/\s+/).filter(Boolean);
   const match=d=>{const t=(d.name+' '+(d.code||'')+' '+d.glyph+' '+groupOf(d)).toLowerCase();return words.every(w=>t.includes(w));};
   const rank=d=>{const g=PALETTE_GROUPS.find(g=>g[0]===groupOf(d));const i=g&&!d.grp?g[1].indexOf(d.glyph):-1;return i<0?999:i;};   // listed glyphs keep their order, family parts follow
-  names.forEach(name=>{const items=EQ.filter(d=>groupOf(d)===name&&match(d)).map((d,i)=>[d,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]); if(items.length) h+=`<div class="catHead">${name}</div>`+items.map(item).join('');});
+  names.forEach(name=>{const items=EQ.filter(d=>(!d.com||isCom())&&groupOf(d)===name&&match(d)).map((d,i)=>[d,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]); if(items.length) h+=`<div class="catHead">${name}</div>`+items.map(item).join('');});
   if(!h) h='<div class="muted small" style="padding:8px">No part matches that search.</div>';
   $('#eqList').innerHTML=h;
 }
@@ -40,6 +40,7 @@ function specFields(u){
   else if(isHP(u)||isChiller(u)) f=[['Rated capacity','cap','','kW'],['COP / efficiency','cop',isChiller(u)?5:4,'']];
   else if(isFan(u)) f=[['Dry-bulb','T',ps.T,'°C'],['Relative humidity','RH',ps.RH,'%'],['Airflow','flow',ps.flow,'m³/h']];
   else if(isCoil(u)) f=[['Leaving temperature','Tl',13,'°C'],['Leaving RH','RHl',95,'%'],['Water ΔT','dT',5,'K']];
+  else if(defOf(u).glyph==='ahuc') f=[];      // its ratings are in the simulation rating block
   else f=[['Rated capacity','cap','','kW']];
   return f;
 }
@@ -47,7 +48,7 @@ const EMPTY_SEL='Select a unit or a pipe to edit it. Click a part in the library
 /* ratings that the simulation reads from a part */
 function ratingRows(u){
   if(simOf(defOf(u)).r==='hcirc') return heatRows(u);
-  if(defOf(u).nosim) return '';   // a part the simulation does not simulate has no live rating
+  if(defOf(u).nosim&&defOf(u).glyph!=='ahuc') return '';   // a part the simulation does not simulate has no live rating
   const g0=defOf(u).glyph,tick=['ashp','boiler','tank','pv','bat'].includes(g0)?`<label class="c" style="margin-top:6px"><input type="checkbox" data-r="plot" ${u.s&&u.s.plot===false?'':'checked'}> Show in the live charts</label>`:'';   // off = this part's line is left out of the simulation's plots
   return tick+ratingRows0(u);
 }
@@ -85,6 +86,14 @@ function ratingRows0(u){
   if(g==='inv'||g==='rect') return `<div class="small muted" style="margin-top:6px">Simulation rating · ${g==='inv'?'inverter, DC to AC':'rectifier, AC to DC'}</div>`+n('cpw','Rated power (AC side)','kW',0.1,100,0.1)+n('ceff','Efficiency','%',50,100,0.5)+`<div class="small muted">${g==='inv'?'DC in on the left (PV, battery), AC out on the right (house or grid). Power above the rating is not passed on.':'AC in on the right (house), DC out on the left (battery). It is the only way to charge a battery from the AC side.'} It is active only when both sides are wired.</div>`;
   if(g==='grid') return `<div class="small muted" style="margin-top:6px">Simulation rating · grid connection</div>`+n('gimp','Import capacity (to the site)','kW',0,100,0.5)+n('gexp','Export limit (from the site)','kW',0,100,0.5)+`<div class="small muted" style="margin-top:6px">Prices (per kWh)</div>`+n('pbuy','Buy price (import)','/ kWh',0,10,0.01)+n('psell','Sell price (export)','/ kWh',0,10,0.01)+n('pcheap','Cheap buy price','/ kWh',0,10,0.01)+n('chfrom','…from hour','h',0,24,1)+n('chto','…to hour','h',0,24,1)+`<div class="small muted">The cheap price applies between those two hours (it can cross midnight; equal hours = no cheap period). Use any currency; the summary shows cost and income in the same unit.</div>`+`<div class="small muted">The grid supplies what PV and battery cannot, up to its import capacity, and takes surplus up to its export limit. Beyond that, use is left unserved and PV is lost. 0 = none. Without a grid connection on the wire both are 0.</div>`;
   if(g==='load') return `<div class="small muted" style="margin-top:6px">Simulation rating · house</div>`+n('use','Building use','kWh / day',1,100,0.5)+`<div class="fieldrow">When PV makes a surplus <select data-r="sell">${[['bat','charge the battery first, then sell the rest'],['sell','sell first (up to the grid export limit), battery gets the rest'],['never','never sell: battery only, the rest is lost']].map(o=>`<option value="${o[0]}" ${o[0]===v('sell')?'selected':''}>${o[1]}</option>`).join('')}</select></div><div class="small muted">The house is the hub: wire PV, battery and grid to its left inputs and the heat pump, pump or other loads to its right outputs. It uses a fixed daily shape (morning and evening peak), covers a shortfall from the battery and then the grid, and decides what happens to a surplus. Wired heat pumps and pumps add their own electricity.</div>`;
+  if(g==='ahuc'){ const V=+v('flow'),D=ahuDrops(u,V),sel=(k,opts)=>`<div class="fieldrow">${opts[0]} <select data-r="${k}" style="max-width:190px">${opts[1].map(([a,t])=>`<option value="${a}"${String(v(k))===String(a)?' selected':''}>${t}</option>`).join('')}</select></div>`,
+      row=([a,b])=>`<tr><td>${a}</td><td style="text-align:right">${Math.round(b)} Pa</td></tr>`;
+    return `<div class="small muted" style="margin-top:6px">Simulation rating · air-handling unit</div>`+n('flow','Airflow','m³/h',500,60000,100)+n('tsp','Supply-air set-point','°C',12,26,0.5)+
+      `<div class="small muted" style="margin-top:6px">Mixing box and economizer</div>`+n('oamin','Minimum outdoor air','%',0,100,1)+
+      sel('econ',['Free cooling',[[0,'Off: minimum outdoor air only'],[1,'Dry-bulb changeover'],[2,'Enthalpy changeover']]])+n('tlim','Dry-bulb limit (outdoor below)','°C',5,30,0.5)+n('hlim','Enthalpy limit (outdoor below)','kJ/kg',20,80,1)+
+      `<div class="small muted" style="margin-top:6px">Sections</div>`+n('wheel','Heat wheel effectiveness (0 = none)','%',0,90,1)+n('hcap','Heating coil capacity','kW',0,500,1)+n('ccap','Cooling coil capacity','kW',0,500,1)+n('dpf','Filter bank pressure drop','Pa',20,500,5)+n('dpx','External duct pressure','Pa',0,1000,10)+n('sfe','Fan total efficiency','%',30,85,1)+
+      `<div class="small muted" style="margin-top:8px">Section pressure drops at ${Math.round(V)} m³/h</div><table class="small" style="width:100%">${D.sec.map(row).join('')}${row(['External duct',+v('dpx')])}<tr><td><b>Supply fan total</b></td><td style="text-align:right"><b>${Math.round(D.sup)} Pa</b> · ${D.supKw.toFixed(2)} kW</td></tr><tr><td><b>Return fan total</b></td><td style="text-align:right"><b>${Math.round(D.ret)} Pa</b> · ${D.retKw.toFixed(2)} kW</td></tr></table>`+
+      `<div class="small muted" style="margin:4px 0">Wire the fresh-air intake to <b>oa_in</b>, the zone's return to <b>ra_in</b> and the supply to the zone. The chilled-water nozzles go to a chiller loop; coil loads show in the simulation.</div>`; }
   if(g==='dhw') return `<div class="small muted" style="margin-top:6px">Simulation rating</div><div class="fieldrow">Draw-off profile <select data-r="kind">${LV_OUTLETS.map(o=>`<option value="${o.kind}" ${o.kind===v('kind')?'selected':''}>${o.name} · ${o.flow} L/min at ${o.T} °C</option>`).join('')}</select></div>`;
   return '';
 }
@@ -114,7 +123,7 @@ function renderSelection(){
     const p=pipeById(SEL.id); b.className='';
     b.innerHTML=`<div style="margin-bottom:8px"><b>${p.id}</b> · ${p.f==='p'||p.f==='d'?FLUIDS[p.f].name+' wire':FLUIDS[p.f].name+' pipe'}</div>
     <div class="small">${esc(p.a.u)}.${esc(p.a.p)} → ${esc(p.b.u)}.${esc(p.b.p)}</div>
-    <div class="fieldrow"><button class="btn" data-act="reverse">Reverse direction</button><button class="btn" data-act="delete">Delete</button></div>`;
+    <div class="fieldrow"><button class="btn" data-act="reverse">Reverse direction</button><button class="btn" data-act="delete">Delete</button></div>${p.f==='a'?`<div class="fieldrow"><button class="btn" data-act="psypt">+ State point</button></div><div class="small muted">Adds a point on this air pipe to the Psychro chart.</div>`:''}`;
   } else { b.className='boxin muted'; b.textContent=EMPTY_SEL; }
 }
 function initSelection(){
@@ -133,6 +142,7 @@ function initSelection(){
     const a=e.target.closest('[data-act]')?.dataset.act; if(!a) return;
     const u=SEL.kind==='unit'?unit(SEL.id):null;
     if(a==='delete'){ if(u)removeUnit(u.id); else if(SEL.kind==='pipe')S.pipes=S.pipes.filter(p=>p.id!==SEL.id); clearSel(); changed(); }
+    else if(a==='psypt'&&SEL.kind==='pipe'){psyAddPipePoint(SEL.id);}
     else if(a==='reverse'){const p=pipeById(SEL.id);[p.a,p.b]=[p.b,p.a];changed();}
     else if(!u) return;
     else if(a==='rotL'){turnUnit(u,3);}

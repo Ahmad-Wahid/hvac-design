@@ -195,17 +195,8 @@ function segHitsBox(a,b,bx){ // axis-aligned segment vs 3D box
    Every pipe and wire runs with right-angle bends. The pipes are routed one after another; each takes the route with the best score:
    short, few bends, not through a part it is not connected to, never along another pipe, and never across a pipe or wire of its own kind
    (runs pass over or under each other at a different height instead). */
-const pipeRad3=f=>f==='a'?70:(f==='p'||f==='d')?12:30;   // mm
-/* An air duct is sized from the airflow it carries: round, at about 12 m/s (a compact high-velocity duct, so it does not hide the plant). The flow is the largest
-   of the air system's fans and air-handling units; with neither, the design airflow of the Results settings. */
-const DUCT_V=12, _fl3={};
-function airFlow3(p){
-  const seen=new Set([p.a.u]),q=[p.a.u]; let V=0;
-  while(q.length){ const id=q.shift(),u=unit(id); if(!u) continue; const g=defOf(u).glyph; if(['ahuc','doas','mua','exhr'].includes(g)) V=Math.max(V,+lvRating(u,'flow')||0); else if(g==='fan') V=Math.max(V,specVal(u,'flow',psyOf().flow));
-    S.pipes.forEach(x=>{ if(x.f!=='a') return; const o=x.a.u===id?x.b.u:x.b.u===id?x.a.u:null; if(o&&!seen.has(o)){seen.add(o);q.push(o);} }); }
-  return V||psyOf().flow;
-}
-const ductRad3=p=>{ if(p.f!=='a') return pipeRad3(p.f); const V=airFlow3(p); return Math.round(Math.min(300,Math.max(70,Math.sqrt(4*V/3600/(Math.PI*DUCT_V))*500)));};   // mm
+/* One size for each kind in every drawing, whatever the flow: air ducts 384 mm, water and refrigerant pipes 60 mm, wires 24 mm across. */
+const pipeRad3=f=>f==='a'?192:(f==='p'||f==='d')?12:30;   // mm
 const AX=['x','y','z'];
 const segAxis=(a,b)=>Math.abs(a.x-b.x)>.5?'x':Math.abs(a.y-b.y)>.5?'y':'z';
 /* how two straight runs meet: 'overlap' (one along the other), 'cross' (they touch where they cross), or '' */
@@ -281,7 +272,7 @@ function routeCands3(p){
   const obst=S.units.filter(u=>u.id!==ua.id&&u.id!==ub.id&&!['zone','green'].includes(defOf(u).glyph)).map(u=>shrinkBox(box3(u),20));
   const walk=(steps)=>{let cur={...S0};const pts=[{...A.p},{...S0}];steps.forEach(([ax,v])=>{if(Math.abs(cur[ax]-v)>.5){cur={...cur,[ax]:v};pts.push({...cur});}});
     ['x','y','z'].forEach(ax=>{if(Math.abs(cur[ax]-S1[ax])>.5){cur={...cur,[ax]:S1[ax]};pts.push({...cur});}}); pts.push({...B.p}); return pts;};
-  const rad=ductRad3(p),own=[ua,ub].map(u=>shrinkBox(box3(u),20)),cands=[],W=wallsFor3(p.f); const air=p.f==='a',duct=air&&(locOf(ua)==='room'||locOf(ub)==='room')&&!(([ua,ub].some(u=>defOf(u).glyph==='trunk'))&&[ua,ub].every(u=>locOf(u)==='room')),hh0=house3(),zCeil=duct?Math.max(S0.z,S1.z,(hh0?hh0.H:Math.max(S0.z,S1.z)+800)-rad-100):null;
+  const rad=pipeRad3(p.f),own=[ua,ub].map(u=>shrinkBox(box3(u),20)),cands=[],W=wallsFor3(p.f); const air=p.f==='a',duct=air&&(locOf(ua)==='room'||locOf(ub)==='room')&&!(([ua,ub].some(u=>defOf(u).glyph==='trunk'))&&[ua,ub].every(u=>locOf(u)==='room')),hh0=house3(),zCeil=duct?Math.max(S0.z,S1.z,(hh0?hh0.H:Math.max(S0.z,S1.z)+800)-rad-100):null;
   const key=JSON.stringify([A,B,p.f,rad,zCeil,W&&hkey3(hh0)]),kept=_rc3.get(p.id); if(!_quick3&&kept&&kept.key===key) return {list:kept.list,obst,own,rad,W};
   let hs=!air&&CFG.pipes3!=='exposed'&&hh0,hc=hs?hiddenCands(hs,A,B,S0,S1):[]; if(!hc.length) hs=false;
   if(hs) hc.forEach(c=>cands.push(c));   // in the walls: across to the nearest wall, along inside the walls, out beside the other part
@@ -694,7 +685,7 @@ function build3Dbody(t,g){
 function pipe3(p){
   const t=T3,own='p'+p.id,old=t.pipeR.get(p.id); if(old){t.g.remove(old.extra);dispose3(old.extra);dropLabels3(own);t.pipeR.delete(p.id);}
   const pts=pipePath3D(p); if(pts.length<2) return; const items=[],extra=new THREE.Group(),add=x=>{if(x)items.push(x);};
-  const hid3=(a,b)=>p.f!=='a'&&segHidden3(a,b),rad=p.f==='a'?ductRad3(p)/1000:(p.f==='p'||p.f==='d')?.012:.03,col=FCOL3(p.f),wire=p.f==='p'||p.f==='d',V=mm3;
+  const hid3=(a,b)=>p.f!=='a'&&segHidden3(a,b),rad=pipeRad3(p.f)/1000,col=FCOL3(p.f),wire=p.f==='p'||p.f==='d',V=mm3;
   const vis=pipeMat(col),conc=pipeMatHid(col),bend=(q,h)=>add(piece3('bend',sphG(14,10),h?conc:vis,q,null,rad,rad,rad));
   for(let i=0;i<pts.length-1;i++){const h=hid3(pts[i],pts[i+1]); add(runPiece3(pts[i],pts[i+1],rad,h?conc:vis));}   // concealed pieces show through the wall or ground
   for(let i=1;i<pts.length-1;i++) bend(V(pts[i]),hid3(pts[i-1],pts[i])&&hid3(pts[i],pts[i+1]));

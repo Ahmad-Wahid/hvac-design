@@ -11,9 +11,9 @@ addParts([
 
 
 /* Starter: needs the ground, heat pump, storage and emitter families */
-addStarter({name:'Borehole heating loop',desc:'Ground loop, brine circulator, heat pump, buffer vessel and two wall radiators with a pump on their return',
- u:[['bh','Borehole ground loop',0,0.65],['p1','Circulator pump',1,0,'Brine pump'],['hp','Water-loop heat pump',2,0,null,{mir:true}],['p2','Circulator pump',3,0,'Heating pump'],['buf','Buffer vessel',4,0],['p3','Circulator pump',5,0.39,'Radiator return pump',{mir:true}],['r1','Wall radiator',6,-0.7],['r2','Wall radiator',6,1],['gr','Grid connection',2.2,-1.4]],
- p:[['bh.out','p1','y'],['p1','hp.evap_in','y'],['hp.cond_out','p2'],['p2','buf'],['buf','r1'],['buf','r2'],['hp.evap_out','bh.in','y'],['r1.out','p3.in'],['r2.out','p3.in'],['p3.out','buf.bot_in2'],['buf.bot_in','hp.cond_in'],['gr.bus','p1.pwr','p'],['gr.bus','hp.pwr','p'],['gr.bus2','p2.pwr','p'],['gr.bus2','p3.pwr','p']]});
+addStarter({name:'Borehole heating loop',desc:'Ground loop, brine circulator, heat pump, buffer vessel and wall radiators in the open office, the reception and the meeting room, with a pump on their return',
+ u:[['bh','Borehole ground loop',0,0.65],['p1','Circulator pump',1,0,'Brine pump'],['hp','Water-loop heat pump',2,0,null,{mir:true}],['p2','Circulator pump',3,0,'Heating pump'],['buf','Buffer vessel',4,0],['p3','Circulator pump',5,0.39,'Radiator return pump',{mir:true}],['r1','Wall radiator',6,-0.7,'Open office radiator',{s:{cap:1.5}}],['r2','Wall radiator',6,0.4,'Reception radiator',{s:{cap:0.9}}],['r3','Wall radiator',6,1.5,'Meeting room radiator',{s:{cap:0.6}}],['gr','Grid connection',2.2,-1.4]],
+ p:[['bh.out','p1','y'],['p1','hp.evap_in','y'],['hp.cond_out','p2'],['p2','buf'],['buf','r1'],['buf','r2'],['buf','r3'],['hp.evap_out','bh.in','y'],['r1.out','p3.in'],['r2.out','p3.in'],['r3.out','p3.in'],['p3.out','buf.bot_in2'],['buf.bot_in','hp.cond_in'],['gr.bus','p1.pwr','p'],['gr.bus','hp.pwr','p'],['gr.bus2','p2.pwr','p'],['gr.bus2','p3.pwr','p']]});
 
 /* Starter: the same cylinder and taps as the air-source hot-water loop, fed from the ground instead. Load both in the same climate to compare the COP and the electricity. */
 addStarter({name:'Ground-source hot-water loop',desc:'Borehole, brine pump and water-loop heat pump charging the cylinder and taps of the air-source starter. The ground holds about 10 °C all day and there is no defrost. Run it in the winter climate, then load the air-source loop and compare the COP and the electricity',

@@ -4,7 +4,23 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 
 ## Unreleased
 
-- Schematic: pipes and wires that are not joined no longer lie on top of each other or run so close that they look like one: side by side they keep a space of 8 units. Pipes that share a nozzle still share a line.
+## v0.1.1 (2026-12-23)
+
+- Commercial systems (#117 to #122): 20 new parts and six starters, in the library only when the building type is Commercial. Every part can be placed, wired and simulated, has its own 3D model and has its ratings in Inspect.
+  - Zones and VAV (#117): a Commercial zone with its own area, people, loads, hours and set-points, and VAV boxes with hot-water or electric reheat and a minimum airflow. The commercial air-handling unit can reset its supply-air temperature and its duct static pressure.
+  - Dedicated outdoor-air system (#118): energy recovery wheel, and fresh air from people plus floor area (ASHRAE 62.1 style) or cut back by CO₂.
+  - Room units (#119): 2-pipe and 4-pipe fan-coils, active and passive chilled beams, ducted VRF indoor units, and a refrigerant branch box that moves heat from rooms that cool to rooms that heat.
+  - Chilled-water plant (#120): hydraulic decoupler for primary-secondary loops, variable-primary pumping, chiller staging, a cooling tower with staged or variable-speed fan cells, and condenser-water reset.
+  - Exhaust and smoke (#121): kitchen hood, kitchen exhaust fan, make-up air unit and general exhaust with heat recovery. The stair pressurization and smoke-extract fans are sizing only: a first airflow and power, not a life-safety design.
+  - Building automation (#122): occupied hours, night setback, optimum start, and a demand limit that sheds HVAC power at the peak.
+  - Simulate adds tiles and charts for zone temperature, CO₂, zone airflow, HVAC power, stages and condenser water, a Commercial building part in the day summary, and columns in the CSV export.
+- Starters: every starter that heats, cools or ventilates rooms now serves the open office, the reception and the meeting room, each with its own named radiator, panel, beam, indoor unit or zone. The total load of the older starters stays the same, shared over the rooms. "Split cooling, two rooms" is now "Split cooling, three rooms".
+- Fix: several heating circuits on one heat source each could take its full output. They now share what it can give in proportion to what they ask for (browser and Python engine).
+- Fix: with several zones on one fan, each zone's badge showed the whole airflow; it now shows the zone's share.
+- Schematic: every pipe and wire now has a line of its own, also when several start at the same nozzle: they share only a short stub in front of it, and a dot marks where they part. Pipes go around parts instead of through them and, where there is room, keep 10 units apart. While you drag a part its pipes follow on a quick path; all of them are laid out again when you let go. Fit and the preview on the welcome page include pipes that run outside the parts.
+- Starters: in the primary-secondary plant the grid wires leave from two sides of the grid connection, and in the commercial air-handling unit the exhaust-air outlet no longer sits behind the chiller.
+- 3D: a kitchen. A drawing with a kitchen hood, a zone named Kitchen or a part whose Room is set to Kitchen gets a separate kitchen in the back corner beside the plant room. The kitchen starter has a kitchen zone with its hood in it. A smoke-extract fan now stands on the roof unless you choose another place; in the starter it draws from the kitchen.
+- 3D: pipes have one size for each kind in every drawing: air ducts 384 mm, water and refrigerant pipes 60 mm, wires 24 mm across. Before, a duct's size followed the airflow, so it ranged from 140 to 384 mm in the starters. In five starters some parts moved to make room for the ducts.
 - Schematic: every place where two pipes or wires cross without being joined now shows a jump (a small arch). Before, a crossing got one only when the level pipe was drawn after the upright one, about one in four in the starters. The moving flow of the simulation follows the jumps, and the flow arrows keep clear of them.
 - Faster 3D view (#135 to #141): dragging or nudging a part moves only that part and the pipes joined to it, and the whole model is built once when you let go. Show-menu boxes and selecting a part no longer rebuild anything. Parts share their geometry and pipes are drawn as instances, so there are fewer draw calls. Shadows are gone from the 3D view: they were only for looks. three.js goes from r128 to r188, loaded as ES modules, with three-mesh-bvh for picking. Pipe routes are worked out about ten times faster, with the same result, so the pause after each edit in 3D is gone.
 - 3D: new Show-menu option: Performance (build time, frame time, draw calls, triangles, meshes). Clicking a pipe selects it. Clicking a part without dragging it no longer fixes its position.
@@ -35,4 +51,7 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 - Fix: a radiator piped to a tap cylinder no longer stops the simulation from drawing; the warning now counts the radiators in one line.
 - One heat source can now charge several tanks. It serves the hot-water cylinder first, then the heating buffer, and the stored-heat gauge of a heating-only tank counts heat above 22 °C.
 - The heat-network and solar-assisted heat-pump starters now call their heating-only tank a "Buffer vessel" instead of "Hot-water cylinder".
+
+## v0.1.0 (2026-12-19)
+
 - 3D model view of the system, with realistic parts, wall routing and live gauges.

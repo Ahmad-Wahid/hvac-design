@@ -105,49 +105,6 @@ function routePipe(pp){
   const mid=bestPath(P,Q,{x:A.dx,y:A.dy},{x:B.dx,y:B.dy},obst,CFG.route);
   return dedupe([{x:A.x,y:A.y},...mid,{x:B.x,y:B.y}]);
 }
-/* ---------- lanes: a minimum space between runs that are not joined ----------
-   Every pipe finds its way on its own (routePipe), so two of them can end up on the same line, or so close that they look like one. Here such runs are moved
-   apart: a run between two bends slides sideways, and a run that is held by its nozzle steps aside behind the nozzle. Of the possible places the one with the
-   lowest cost is taken: never through a symbol to make room, then close runs, part names, crossings, bends and length. Pipes that share a nozzle are joined: they may keep
-   to one line, and then move together. */
-const LANE=8, NEAR=4;   // smallest space between two parallel runs; between a bend and another run
-function segs2(pts,id){ const o=[]; for(let i=1;i<pts.length;i++){ const a=pts[i-1],b=pts[i],lv=Math.abs(a.y-b.y)<.01,k=lv?'x':'y'; if(lv&&Math.abs(a.x-b.x)<.01) continue;
-  o.push({id,i,lv,at:lv?a.y:a.x,lo:Math.min(a[k],b[k]),hi:Math.max(a[k],b[k]),end:i===1||i===pts.length-1}); } return o; }
-/* how much two runs of different pipes are in each other's way */
-function laneCost2(s,t,joined){
-  if(s.lv===t.lv){ const d=Math.abs(s.at-t.at),ov=Math.min(s.hi,t.hi)-Math.max(s.lo,t.lo); return d>=LANE-.01||ov<=0||(joined&&d<.01)?0:200+10*ov; }
-  if(joined) return 0;
-  const a=Math.min(t.at-s.lo,s.hi-t.at),b=Math.min(s.at-t.lo,t.hi-s.at); if(a<=-NEAR||b<=-NEAR) return 0; return a<NEAR||b<NEAR?200:10;      // a bend that touches another run looks like a joint; a clean crossing gets a jump
-}
-function spreadRoutes(routes){
-  const P=S.pipes.filter(p=>routes[p.id]&&routes[p.id].length>1); if(P.length<2) return routes;
-  const R={...routes},G={},ends={},J=new Set(),pk=(a,b)=>a+'|'+b; P.forEach(p=>{G[p.id]=segs2(R[p.id],p.id);ends[p.id]=[p.a.u+'|'+p.a.p,p.b.u+'|'+p.b.p];});
-  P.forEach(p=>P.forEach(q=>{if(p!==q&&ends[p.id].some(k=>ends[q.id].includes(k)))J.add(pk(p.id,q.id));}));
-  const names=CFG.showLabels?S.units.filter(u=>u.name).map(u=>{ const b=bbox(u),L=labelLines(u.name),w=Math.max(...L.map(l=>l.length))*4.4; return {x:u.x-w/2,y:b.y+b.h+1,w,h:9*L.length+1}; }):[];      // where the part names stand
-  const obst=S.units.map(bbox),hit=(s,b,m)=>s.lv?s.at>b.y-m&&s.at<b.y+b.h+m&&s.hi>b.x-m&&s.lo<b.x+b.w+m:s.at>b.x-m&&s.at<b.x+b.w+m&&s.hi>b.y-m&&s.lo<b.y+b.h+m;
-  const clash=s=>P.some(q=>q.id!==s.id&&G[q.id].some(t=>laneCost2(s,t,J.has(pk(s.id,q.id)))>=200));
-  const cost=(ids,N)=>{ let c=0; ids.forEach((id,n)=>{ const sg=N[id]; c+=sg.length*30; sg.forEach(s=>{ c+=(s.hi-s.lo)*.5; obst.forEach(b=>{ if(hit(s,b,-1)) c+=1e5; else if(!s.end&&hit(s,b,4)) c+=60; }); names.forEach(b=>{ if(hit(s,b,0)) c+=s.lv?90:30; });
-      P.forEach(q=>{ const m=ids.indexOf(q.id); if(q.id===id||(m>=0&&m<n)) return; const jn=J.has(pk(id,q.id)); (m>=0?N[q.id]:G[q.id]).forEach(t=>{c+=laneCost2(s,t,jn);}); }); }); }); return c; };
-  /* the points of a pipe with run i moved to `at`; null when the pipe would no longer leave its nozzle straight */
-  const moved=(pts,i,at)=>{ const n=pts.length-1,q=pts.map(p=>({...p})),k=Math.abs(pts[i].y-pts[i-1].y)<.01?'y':'x',o=k==='y'?'x':'y'; let a=i-1,b=i;
-    if(i===1||i===n){ const L=14,dir=Math.sign(pts[i][o]-pts[i-1][o]),len=Math.abs(pts[i][o]-pts[i-1][o]),st=(i===1?L:0)+(i===n?L:0); if(len<st+LANE) return null;      // held by a nozzle: step aside behind it
-      if(i===n) q.splice(i,0,{[k]:pts[i][k],[o]:pts[i][o]-dir*L},{[k]:pts[i][k],[o]:pts[i][o]-dir*L}); if(i===1) q.splice(1,0,{[k]:pts[0][k],[o]:pts[0][o]+dir*L},{[k]:pts[0][k],[o]:pts[0][o]+dir*L});
-      a=i===1?2:i-1; b=i===1&&n===1?3:i===1?3:i; }
-    q[a][k]=at; q[b][k]=at;
-    const ok=(z,w,z0,w0)=>['x','y'].every(c=>Math.abs(w0[c]-z0[c])<.01?Math.abs(w[c]-z[c])<.01:(w[c]-z[c])*Math.sign(w0[c]-z0[c])>=8),e=q.length-1;
-    return ok(q[0],q[1],pts[0],pts[1])&&ok(q[e],q[e-1],pts[n],pts[n-1])?dedupe(q):null; };
-  for(let pass=0;pass<4;pass++){ let any=false;
-    for(const p of P) for(let n=0;n<G[p.id].length;n++){ const s=G[p.id][n]; if(!clash(s)) continue;
-      const grp=[s]; for(const g of grp) P.forEach(q=>{ if(J.has(pk(g.id,q.id))&&!grp.some(x=>x.id===q.id)){ const t=G[q.id].find(t=>t.lv===s.lv&&Math.abs(t.at-s.at)<.01&&t.hi>=g.lo&&t.lo<=g.hi); if(t) grp.push(t); } });      // joined pipes on this line
-      const ats=new Set(); for(let k=1;k<=6;k++){ats.add(s.at+k*LANE);ats.add(s.at-k*LANE);} P.forEach(q=>G[q.id].forEach(t=>{if(t.lv===s.lv&&Math.abs(t.at-s.at)<40){ats.add(t.at+LANE);ats.add(t.at-LANE);}}));
-      obst.forEach(b=>{ const e0=s.lv?b.y:b.x,e1=e0+(s.lv?b.h:b.w); for(let k=1;k<=4;k++){ats.add(e0-k*LANE);ats.add(e1+k*LANE);} });      // or round the outside of a symbol, when the way between two of them is full
-      let best=null,bc=0; for(const set of grp.length>1?[grp,[s]]:[grp]){ const ids=set.map(x=>x.id),was=cost(ids,G);
-        ats.forEach(at=>{ const N={},Q={}; for(const g of set){ const q=moved(R[g.id],g.i,at); if(!q) return; Q[g.id]=q; N[g.id]=segs2(q,g.id); }
-          const c=cost(ids,N)+Math.abs(at-s.at)*.1-was; if(c<bc-1){bc=c;best={Q,N};} }); }
-      if(best){ Object.assign(R,best.Q); Object.assign(G,best.N); any=true; } }
-    if(!any) break; }
-  return R;
-}
 function routeLength(pts){let l=0;for(let i=0;i<pts.length-1;i++)l+=Math.abs(pts[i+1].x-pts[i].x)+Math.abs(pts[i+1].y-pts[i].y);return l;}
 
 /* ---------- creation / editing ---------- */

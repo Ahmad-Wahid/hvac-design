@@ -27,7 +27,7 @@ const panelShown=side=>!$(side==='left'?'#left':'#right').classList.contains('of
 function togglePanels(){ const any=panelShown('left')||panelShown('right'); setPanel('left',!any); setPanel('right',!any); }
 /* small static drawing of the current system, for the welcome card */
 function miniSVG(){
-  const b=worldBounds(),pad=34; const keepSel={...SEL}; clearSel();
+  const b=drawBounds(),pad=34; const keepSel={...SEL}; clearSel();
   const pp=pipesSVG({exp:true}); const units=S.units.map(u=>unitSVG(u,{exp:true,fs:8})).join('');
   Object.assign(SEL,keepSel);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x-pad} ${b.y-pad} ${b.w+pad*2} ${b.h+pad*2}" preserveAspectRatio="xMidYMid meet" width="100%" height="100%">${pp.svg}${units}</svg>`;

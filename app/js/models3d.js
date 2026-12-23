@@ -131,7 +131,7 @@ function model3(u,W,D,H){
   else if(g==='green') { B(W,D,H,'glass'); [[x0,y0],[x1,y0],[x0,y1],[x1,y1]].forEach(([x,y])=>B(.05,.05,H,'alu',x,y,0)); [y0,y1].forEach(y=>B(W,.04,.04,'alu',0,y,zt)); B(W,.05,.05,'alu',0,0,zt); }
   else if(g==='ashp'||(g==='box'&&has(/outdoor unit/))) odu();
   else if(g==='chiller'&&has(/air-cooled/)||g==='tower'&&has(/dry|closed/)) topFans();
-  else if(g==='tower') { Bz(W,D,H*.08,'dkgrey',0,0,z0); const lh=H*.4; Bz(W*.98,D*.98,H*.6,'grey',0,0,z0+H*.08);
+  else if(g==='tower'&&!has(/fan cells/)) { Bz(W,D,H*.08,'dkgrey',0,0,z0); const lh=H*.4; Bz(W*.98,D*.98,H*.6,'grey',0,0,z0+H*.08);
     [['-y',0,y0-.004,W],['+y',0,y1+.004,W],['-x',x0-.004,0,D],['+x',x1+.004,0,D]].forEach(([f,x,y,w])=>P(w*.92,lh,'louvre',f,x,y,z0+H*.08+lh/2+.03));
     const r=mn(W,D)*.42; C(r,H*.32,'grey','z',0,0,z0+H*.68+H*.16,40,r*.9); Tor(r*.92,.015,'dkgrey','z',0,0,zt-.01); P(r*1.8,r*1.8,'fan','+z',0,0,zt+.002); }
   else if(g==='chiller'||g==='abs') shells(g==='abs'?'green':'blue');
@@ -179,6 +179,21 @@ function model3(u,W,D,H){
   else if(g==='wheelhx') { if(has(/rotary/)) { Bz(W,D,H,'galv',0,0,z0); P(mn(W,H)*.85,mn(W,H)*.85,'wheel','-y',0,fy-.002,0); }
     else { Bz(W,D,H,'white',0,0,z0); P(W*.8,H*.8,'xflow','-y',0,fy-.002,0); [x0+W*.1,x1-W*.1].forEach(x=>B(.02,.02,.1,'dkgrey',x,fy-.01,0)); } }
   else if(g==='trunk') { Bz(W,D,H,'galv',0,0,z0); for(let x=1;x<8;x++) Bz(.04,D*1.05,H*1.05,'dkgrey',x0+W*x/8,0,z0-H*.025); }
+  /* commercial systems */
+  else if(g==='vav') { B(W*.72,D,H,'galv',W*.06,0,0); C(mn(D,H)*.36,W*.24,'galv','x',x0+W*.12,0,0,28); B(.024,D+.03,H+.03,'galv',x1-W*.08,0,0); B(W*.16,D*.9,H*.9,'galv',x1-W*.08,0,0); Bz(W*.26,.1,H*.5,'grey',-W*.08,y0-.05,-H*.2);
+    if(has(/hot-water/)) [-.04,.04].forEach(x=>C(.014,.18,'copper','y',x1-W*.2+x,y0-.06,-H*.1,10)); else if(has(/electric/)) Bz(W*.16,.12,H*.7,'dkgrey',x1-W*.22,y0-.06,-H*.35); }
+  else if(g==='doas'||g==='mua'||g==='exhr') { [y0+D*.1,y1-D*.1].forEach(y=>Bz(W,.08,.1,'dark',0,y,z0)); const bh=H-.1,n=mx(2,Math.round(W/.9)); Bz(W,D,bh,'white',0,0,z0+.1); for(let i=1;i<n;i++) B(.012,.006,bh*.96,'dkgrey',x0+W*i/n,fy,.05);
+    for(let i=0;i<n;i++) B(.02,.03,.14,'dkgrey',x0+W*(i+1)/n-.08,fy-.012,.05); if(g!=='mua'){ B(W,.006,.012,'dkgrey',0,fy,.05); P(mn(W/n*.8,bh*.42),mn(W/n*.8,bh*.42),'wheel','-y',x0+W*(1.5)/n,fy-.005,.05); }
+    P(D*.8,bh*.34,'louvre','-x',x0-.003,0,H*.24); P(mn(W/n*.6,bh*.36),mn(W/n*.6,bh*.36),'fan','-y',x1-W*.5/n,fy-.005,H*.22); }
+  else if(g==='fcu'||g==='vrfi') { Bz(W,D,H*.92,'galv',0,0,z0+H*.08); B(W*.96,.012,H*.6,'dark',0,fy,0); P(W*.9,H*.5,'louvre','-y',0,fy-.01,0); Bz(W*.2,D*.3,H*.5,'grey',x1-W*.02,y1-D*.3,z0+H*.2); Bz(W*.96,D*.8,.02,'steel',0,0,z0); [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([i,j])=>C(.008,.25,'steel','z',i*W*.44,j*D*.44,zt+.12,8)); }
+  else if(g==='beam2') { Bz(W,D,.03,'white',0,0,z0); P(W*.94,D*.42,'perf','-z',0,0,z0-.002); [-1,1].forEach(j=>B(W*.94,.03,.004,'dark',0,j*D*.4,z0-.003)); if(has(/active/)) { Bz(W*.96,D*.5,H*.8,'galv',0,0,z0+.03); C(H*.3,D*.3,'galv','y',x0+W*.15,D*.35,0,20); } else for(let i=0;i<12;i++) B(.004,D*.7,H*.55,'alu',x0+W*(i+.5)/12,0,0); [-.05,.05].forEach(y=>C(.011,W*.98,'copper','x',0,y,H*.1,10)); }
+  else if(g==='bbox') { B(W,D,H,'galv',0,0,0); P(W*.3,H*.5,'grey','-y',x0+W*.22,fy-.002,0); [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([i,j])=>C(.008,.25,'steel','z',i*W*.44,j*D*.4,zt+.12,8)); for(let i=0;i<8;i++) C(i%2?.014:.009,.12,'copper','x',x1+.05,y0+D*(i+.5)/8,-H*.1,8); }
+  else if(g==='decoup') { const r=mn(W,D)*.42; C(r,H*.86,'blue','z',0,0,z0+H*.08+H*.43,28); Dome(r,'blue',0,0,z0+H*.94,.35,'+z'); Dome(r,'blue',0,0,z0+H*.08,.3,'-z'); Bz(W*.9,D*.9,H*.04,'dark',0,0,z0); }
+  else if(g==='hood') { const lip=H*.35; Bz(W,D,lip,'steel',0,0,z0); Bz(W*.72,D*.72,H*.3,'steel',0,D*.08,z0+lip); Bz(W*.3,D*.42,H*.35,'galv',0,D*.12,z0+H*.65); P(W*.92,D*.8,'louvre','-z',0,0,z0-.002); for(let i=0;i<3;i++) C(.05,.02,'glass','z',x0+W*(i+.5)/3,y0+D*.2,z0-.01,14);
+    P(W*.96,lip*.35,'perf','-y',0,fy-.002,z0+lip*.7); }
+  else if(g==='kfan') { const r=mn(W,H)*.4; Bz(W,D*.9,.06,'dark',0,0,z0); C(r,D*.5,has(/smoke/)?'red':'galv','y',0,0,0,36); C(r*.55,.03,'dark','y',0,-D*.26,0,28); P(r,r,'fan','-y',0,-D*.28,0); B(r*.9,D*.5,r*.7,has(/smoke/)?'red':'galv',x1-r*.45,0,r*.62); C(r*.4,x1*.9,'galv','x',x0/2,0,0,20); Bz(r*.7,D*.26,r*.6,'dkgrey',0,D*.36,z0+.06); }
+  else if(g==='tower'&&has(/fan cells/)) { const n=mx(1,Math.min(8,Math.round(comNum(u,'cells')))),cw=W/n; Bz(W,D,H*.08,'dkgrey',0,0,z0); Bz(W*.99,D*.98,H*.7,'grey',0,0,z0+H*.08); [['-y',0,y0-.004,W],['+y',0,y1+.004,W]].forEach(([f,x,y,w])=>P(w*.94,H*.4,'louvre',f,x,y,z0+H*.32));
+    for(let i=0;i<n;i++){ const cx=x0+cw*(i+.5),r=mn(cw,D)*.42; C(r,H*.22,'grey','z',cx,0,zt-H*.11,36,r*.92); P(r*1.8,r*1.8,'fan','+z',cx,0,zt+.002); if(i) B(.02,D,H*.68,'dkgrey',x0+cw*i,0,z0+H*.42); } }
   else if(g==='duct') { ductSec(); if(has(/attenuator/)) P(W*.85,H*.85,'perf','-y',0,fy-.002,0);
     else if(has(/fresh-air|intake|exhaust/)) P(D*.9,H*.9,'louvre','-x',x0-.03,0,0);
     else if(has(/variable|vav/)) { C(mn(D,H)*.3,W*.2,'galv','x',x0-W*.05,0,0,24); Bz(W*.25,.08,H*.35,'dkgrey',x0+W*.25,y0-.04,-H*.15); }

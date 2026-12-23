@@ -40,7 +40,7 @@ function specFields(u){
   else if(isHP(u)||isChiller(u)) f=[['Rated capacity','cap','','kW'],['COP / efficiency','cop',isChiller(u)?5:4,'']];
   else if(isFan(u)) f=[['Dry-bulb','T',ps.T,'°C'],['Relative humidity','RH',ps.RH,'%'],['Airflow','flow',ps.flow,'m³/h']];
   else if(isCoil(u)) f=[['Leaving temperature','Tl',13,'°C'],['Leaving RH','RHl',95,'%'],['Water ΔT','dT',5,'K']];
-  else if(defOf(u).glyph==='ahuc') f=[];      // its ratings are in the simulation rating block
+  else if(defOf(u).glyph==='ahuc'||COM_FIELDS[defOf(u).name]) f=[];      // its ratings are in the simulation rating block
   else f=[['Rated capacity','cap','','kW']];
   return f;
 }
@@ -48,6 +48,7 @@ const EMPTY_SEL='Select a unit or a pipe to edit it. Click a part in the library
 /* ratings that the simulation reads from a part */
 function ratingRows(u){
   if(simOf(defOf(u)).r==='hcirc') return heatRows(u);
+  if(COM_FIELDS[defOf(u).name]&&defOf(u).glyph!=='ahuc') return comRows(u);      // commercial parts list their fields in parts/commercial.js
   if(defOf(u).nosim&&defOf(u).glyph!=='ahuc'&&!isMixBox(u)) return '';   // a part the simulation does not simulate has no live rating
   const g0=defOf(u).glyph,tick=['ashp','boiler','tank','pv','bat'].includes(g0)?`<label class="c" style="margin-top:6px"><input type="checkbox" data-r="plot" ${u.s&&u.s.plot===false?'':'checked'}> Show in the live charts</label>`:'';   // off = this part's line is left out of the simulation's plots
   return tick+ratingRows0(u);
@@ -93,7 +94,7 @@ function ratingRows0(u){
       sel('econ',['Free cooling',[[0,'Off: minimum outdoor air only'],[1,'Dry-bulb changeover'],[2,'Enthalpy changeover']]])+n('tlim','Dry-bulb limit (outdoor below)','°C',5,30,0.5)+n('hlim','Enthalpy limit (outdoor below)','kJ/kg',20,80,1)+
       `<div class="small muted" style="margin-top:6px">Sections</div>`+n('wheel','Heat wheel effectiveness (0 = none)','%',0,90,1)+n('hcap','Heating coil capacity','kW',0,500,1)+n('ccap','Cooling coil capacity','kW',0,500,1)+n('dpf','Filter bank pressure drop','Pa',20,500,5)+n('dpx','External duct pressure','Pa',0,1000,10)+n('sfe','Fan total efficiency','%',30,85,1)+
       `<div class="small muted" style="margin-top:8px">Section pressure drops at ${Math.round(V)} m³/h</div><table class="small" style="width:100%">${D.sec.map(row).join('')}${row(['External duct',+v('dpx')])}<tr><td><b>Supply fan total</b></td><td style="text-align:right"><b>${Math.round(D.sup)} Pa</b> · ${D.supKw.toFixed(2)} kW</td></tr><tr><td><b>Return fan total</b></td><td style="text-align:right"><b>${Math.round(D.ret)} Pa</b> · ${D.retKw.toFixed(2)} kW</td></tr></table>`+
-      `<div class="small muted" style="margin:4px 0">Wire the fresh-air intake to <b>oa_in</b>, the zone's return to <b>ra_in</b> and the supply to the zone. The chilled-water nozzles go to a chiller loop; coil loads show in the simulation.</div>`; }
+      `<div class="small muted" style="margin:4px 0">Wire the fresh-air intake to <b>oa_in</b>, the zone's return to <b>ra_in</b> and the supply to the zone. The chilled-water nozzles go to a chiller loop; coil loads show in the simulation.</div>`+comRows(u); }
   if(isMixBox(u)) return `<div class="small muted" style="margin-top:6px">Simulation rating · mixing box</div>`+n('oamin','Outdoor air','%',0,100,1)+`<div class="small muted" style="margin:-2px 0 4px">Wire the fresh-air intake to <b>oa</b> and the room's return to <b>ra</b>. The rest of the air is room air. Without a room return it passes outdoor air only.</div>`;
   if(g==='dhw') return `<div class="small muted" style="margin-top:6px">Simulation rating</div><div class="fieldrow">Draw-off profile <select data-r="kind">${LV_OUTLETS.map(o=>`<option value="${o.kind}" ${o.kind===v('kind')?'selected':''}>${o.name} · ${o.flow} L/min at ${o.T} °C</option>`).join('')}</select></div>`;
   return '';
@@ -119,7 +120,7 @@ function renderSelection(){
     <div class="fieldrow">Name <input type="text" data-f="name" value="${esc(u.name)}" style="width:150px"></div>${ratingRows(u)}
     <div class="fieldrow"><button class="btn" data-act="rotL">↺ 90°</button><button class="btn" data-act="rotR">↻ 90°</button><button class="btn" data-act="mirror">Mirror</button><button class="btn" data-act="delete">Delete</button></div>
     ${place3D(u)}
-    <hr class="sp"><div><b>Ratings</b> <span class="small muted">leave empty for the default</span></div>
+    ${specFields(u).length?`<hr class="sp"><div><b>Ratings</b> <span class="small muted">leave empty for the default</span></div>`:''}
     ${specFields(u).map(([l,k,ph,un])=>`<div class="fieldrow" style="margin:7px 0">${l} <input type="number" data-s="${k}" value="${(u.s&&u.s[k]!==undefined)?u.s[k]:''}" placeholder="${ph}" style="width:62px"> ${un}</div>`).join('')}
     ${row&&row.res.length&&psyOf().on?`<div class="small" style="margin-top:6px"><b>Computed</b><br>${row.res.map(([l,v,un,dp])=>`${l} ${fmtRes(v,dp)} ${un}`).join('<br>')}</div>`:''}`;
   } else if(SEL.kind==='pipe'&&pipeById(SEL.id)){

@@ -15,6 +15,7 @@ const DIM3={box:[600,600,700],pump:[300,300,350],vpump:[300,300,400],subpump:[25
   pv:[1700,1000,40],pvt:[1600,926,1114],sensor:[100,100,150],server:[600,1000,2000],tee:[150,150,150],turb:[600,600,2600],well:[300,300,3000],
   wheel:[500,500,1000],wheelhx:[800,300,800],trunk:[9375,500,400],xfmr:[600,400,700],zone:[4000,3000,2700],bat:[600,300,500],rad:[1000,100,600],panelrad:[3000,50,2000],
   dhw:[200,200,300],pool:[8000,4000,1500],coolbeam:[2400,300,200],subsea:[3000,2500,2500],
+  vav:[900,500,400],doas:[4500,1500,2200],fcu:[1100,600,300],beam2:[2400,600,220],vrfi:[1000,700,300],bbox:[900,500,300],decoup:[300,300,1400],hood:[3000,1200,600],mua:[2400,1100,1100],kfan:[800,800,800],exhr:[1900,1000,1200],
   gasgrid:[500,250,600],acbus:[1000,200,200],dcbus:[1000,200,200],hbus:[1000,200,200]};
 const dimsOf=d=>d.d||DIM3[d.glyph]||DIM3.box;
 const FCOL3=f=>parseInt(((FLUIDS[f]||{}).color||'#888888').slice(1),16);
@@ -28,7 +29,7 @@ const FCOL3=f=>parseInt(((FLUIDS[f]||{}).color||'#888888').slice(1),16);
 const WALL3=['inv','rect','bat','acbus','dcbus','hbus','panel','ctrl','emeter','exp','header','rad','panelrad','idu','grille'];
 const LOC3={plant:'Plant room',room:'In a room (living space)',outdoor:'Outdoors',roof:'Rooftop',buried:'Underground / buried'};
 const LOC_BY_GLYPH={outdoor:['ashp','tower','chiller','gen','xfmr','grid','gasgrid','ev','intake','green','turb'],roof:['pv','pvt','col'],
-  buried:['bhe','ground','well','subsea','pool'],room:['dhw','rad','panelrad','coolbeam','idu','diff','grille','load','zone','trunk']};
+  buried:['bhe','ground','well','subsea','pool'],room:['dhw','rad','panelrad','coolbeam','idu','diff','grille','load','zone','trunk','vav','fcu','beam2','vrfi','hood']};
 /* the building is a commercial building (offices, a data hall, a plant) with a flat roof, 4 m storeys and a plant room */
 function locOf(u){ if(u.loc&&LOC3[u.loc]) return u.loc; const d=defOf(u),g=d.glyph;
   if(/^fresh-air intake$/i.test(d.name)) return 'outdoor';   // an intake and an exhaust outlet belong on the outside of the building: the intake beside the plant room, the exhaust on the roof
@@ -40,7 +41,7 @@ function locOf(u){ if(u.loc&&LOC3[u.loc]) return u.loc; const d=defOf(u),g=d.gly
    terminals (radiators, indoor units, beams, zones, grilles) are shared out over the rooms, bigger rooms taking more, and the rest goes in the open office.
    A diffuser or grille goes with the zone it is piped to. */
 const ROOM3={office:'Open office',reception:'Reception',meeting:'Meeting room'},ROOM_SHARE={office:3,reception:2,meeting:1};
-const SPREAD3=['zone','rad','panelrad','idu','coolbeam','diff','grille'];
+const SPREAD3=['zone','rad','panelrad','idu','coolbeam','diff','grille','fcu','beam2','vrfi'];
 const roomNamed3=u=>{const n=u.name||''; return ROOM3[u.room]?u.room:/reception|lobby/i.test(n)?'reception':/meeting|conference/i.test(n)?'meeting':/office/i.test(n)?'office':null;};
 function rooms3(){
   const out={},cnt={},add=(u,r)=>{const g=defOf(u).glyph; out[u.id]=r; (cnt[g]=cnt[g]||{office:0,reception:0,meeting:0})[r]++;},us=S.units.filter(u=>locOf(u)==='room');
@@ -52,7 +53,7 @@ function rooms3(){
 }
 const SITE={wall:250,storey:4000,pitch:0,com:true};
 /* height of a part's underside in its room: radiators 150 mm off the floor, taps at worktop height, wall boxes at eye level */
-const Z_IN={bat:300,hbus:1200,header:600,exp:1200,panel:600,rad:150,panelrad:150,dhw:900,idu:2050,coolbeam:2350,diff:2450,grille:2350,load:1400,inv:1100,rect:1100,ctrl:1300,emeter:1300,meter:1300,sensor:1500,dcbus:1500,acbus:1500,boiler:400};
+const Z_IN={vav:2900,fcu:2700,beam2:2700,vrfi:2700,bbox:2400,hood:2000,bat:300,hbus:1200,header:600,exp:1200,panel:600,rad:150,panelrad:150,dhw:900,idu:2050,coolbeam:2350,diff:2450,grille:2350,load:1400,inv:1100,rect:1100,ctrl:1300,emeter:1300,meter:1300,sensor:1500,dcbus:1500,acbus:1500,boiler:400};
 function siteLayout(){ return siteLayout0(true); }
 function siteLayout0(com){
   const wl=SITE.wall,gap=400,out={},fp=u=>{const e=dimsOf(defOf(u)),W=u.W||e[0],D=u.D||e[1],H=u.H||e[2];return {W,D,H,fw:W,fd:D};};   // the schematic's rotation does not turn a part on site: its nozzles are turned to their pipes below
@@ -69,7 +70,7 @@ function siteLayout0(com){
   place(PL,wl+gap,Dh-wl,false);
   /* the rooms, in the building's own coordinates (before the layout is turned round in x) */
   const RO=rooms3(),hw={W:Wh,D:Dh,Wp,H:SITE.storey,com},RW=roomWalls3(hw),half=RW.t/2,hall=RW.pieces.find(q=>q.f==='y').v,div=(RW.pieces.find(q=>q.f==='x')||{}).v,ox1=Wh-Wp-3*wl;
-  const mid=u=>['zone','coolbeam','diff'].includes(defOf(u).glyph),inR=(k,t)=>by.room.filter(u=>RO[u.id]===k&&!u.nopack&&t(u));
+  const mid=u=>['zone','coolbeam','diff','vav','fcu','beam2','vrfi','hood'].includes(defOf(u).glyph),inR=(k,t)=>by.room.filter(u=>RO[u.id]===k&&!u.nopack&&t(u));
   RW.rooms.forEach(R=>{ const k=Object.keys(ROOM3).find(q=>ROOM3[q]===R.name),off=k==='office',x0=R.x0===div?div+half:R.x0,x1=R.x1===div?div-half:R.x1===ox1?Wh-Wp-2*wl:R.x1,y0=off?hall+half:R.y0,y1=off?R.y1:hall-half;
     place(pack(inR(k,u=>!onWall(u)&&!mid(u)),off?6000:x1-x0-2*gap),Wh-(x1-gap),y1,false);      // standing parts, taps and load boxes: along the room's back wall, from the plant-room side
     /* zones, chilled beams and ceiling diffusers: spread evenly about the middle of the room */
@@ -200,7 +201,7 @@ const pipeRad3=f=>f==='a'?70:(f==='p'||f==='d')?12:30;   // mm
 const DUCT_V=12, _fl3={};
 function airFlow3(p){
   const seen=new Set([p.a.u]),q=[p.a.u]; let V=0;
-  while(q.length){ const id=q.shift(),u=unit(id); if(!u) continue; const g=defOf(u).glyph; if(g==='ahuc') V=Math.max(V,+lvRating(u,'flow')||0); else if(g==='fan') V=Math.max(V,specVal(u,'flow',psyOf().flow));
+  while(q.length){ const id=q.shift(),u=unit(id); if(!u) continue; const g=defOf(u).glyph; if(['ahuc','doas','mua','exhr'].includes(g)) V=Math.max(V,+lvRating(u,'flow')||0); else if(g==='fan') V=Math.max(V,specVal(u,'flow',psyOf().flow));
     S.pipes.forEach(x=>{ if(x.f!=='a') return; const o=x.a.u===id?x.b.u:x.b.u===id?x.a.u:null; if(o&&!seen.has(o)){seen.add(o);q.push(o);} }); }
   return V||psyOf().flow;
 }

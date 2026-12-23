@@ -4,6 +4,14 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 
 ## Unreleased
 
+- Commercial systems (#117 to #122): 20 new parts and six starters, in the library only when the building type is Commercial. Every part can be placed, wired and simulated, has its own 3D model and has its ratings in Inspect.
+  - Zones and VAV (#117): a Commercial zone with its own area, people, loads, hours and set-points, and VAV boxes with hot-water or electric reheat and a minimum airflow. The commercial air-handling unit can reset its supply-air temperature and its duct static pressure.
+  - Dedicated outdoor-air system (#118): energy recovery wheel, and fresh air from people plus floor area (ASHRAE 62.1 style) or cut back by CO₂.
+  - Room units (#119): 2-pipe and 4-pipe fan-coils, active and passive chilled beams, ducted VRF indoor units, and a refrigerant branch box that moves heat from rooms that cool to rooms that heat.
+  - Chilled-water plant (#120): hydraulic decoupler for primary-secondary loops, variable-primary pumping, chiller staging, a cooling tower with staged or variable-speed fan cells, and condenser-water reset.
+  - Exhaust and smoke (#121): kitchen hood, kitchen exhaust fan, make-up air unit and general exhaust with heat recovery. The stair pressurization and smoke-extract fans are sizing only: a first airflow and power, not a life-safety design.
+  - Building automation (#122): occupied hours, night setback, optimum start, and a demand limit that sheds HVAC power at the peak.
+  - Simulate adds tiles and charts for zone temperature, CO₂, zone airflow, HVAC power, stages and condenser water, a Commercial building part in the day summary, and columns in the CSV export.
 - Schematic: pipes and wires that are not joined no longer lie on top of each other or run so close that they look like one: side by side they keep a space of 8 units. Pipes that share a nozzle still share a line.
 - Schematic: every place where two pipes or wires cross without being joined now shows a jump (a small arch). Before, a crossing got one only when the level pipe was drawn after the upright one, about one in four in the starters. The moving flow of the simulation follows the jumps, and the flow arrows keep clear of them.
 - Faster 3D view (#135 to #141): dragging or nudging a part moves only that part and the pipes joined to it, and the whole model is built once when you let go. Show-menu boxes and selecting a part no longer rebuild anything. Parts share their geometry and pipes are drawn as instances, so there are fewer draw calls. Shadows are gone from the 3D view: they were only for looks. three.js goes from r128 to r188, loaded as ES modules, with three-mesh-bvh for picking. Pipe routes are worked out about ten times faster, with the same result, so the pause after each edit in 3D is gone.

@@ -27,6 +27,8 @@ const FCOL3=f=>parseInt(((FLUIDS[f]||{}).color||'#888888').slice(1),16);
    (a utility room or garage, apart from the living space), taps and radiators in the rooms, ground loops underground. */
 /* parts that hang on a wall: inverters, batteries, buses, switchboards, controllers, meters, expansion vessels, manifolds, radiators, split units, grilles */
 const WALL3=['inv','rect','bat','acbus','dcbus','hbus','panel','ctrl','emeter','exp','header','rad','panelrad','idu','grille'];
+/* splitters and combiners (parts/splitters.js): water and refrigerant ones hang on a wall with their branches up, air ones under the ceiling of the plant room */
+const isHdr3=u=>['split','comb'].includes(defOf(u).glyph);
 const LOC3={plant:'Plant room',room:'In a room (living space)',outdoor:'Outdoors',roof:'Rooftop',buried:'Underground / buried'};
 const LOC_BY_GLYPH={outdoor:['ashp','tower','chiller','gen','xfmr','grid','gasgrid','ev','intake','green','turb'],roof:['pv','pvt','col'],
   buried:['bhe','ground','well','subsea','pool'],room:['dhw','rad','panelrad','coolbeam','idu','diff','grille','load','zone','trunk','vav','fcu','beam2','vrfi','hood']};
@@ -55,15 +57,15 @@ function rooms3(){
 }
 const SITE={wall:250,storey:4000,pitch:0,com:true};
 /* height of a part's underside in its room: radiators 150 mm off the floor, taps at worktop height, wall boxes at eye level */
-const Z_IN={vav:2900,fcu:2700,beam2:2700,vrfi:2700,bbox:2400,hood:2000,bat:300,hbus:1200,header:600,exp:1200,panel:600,rad:150,panelrad:150,dhw:900,idu:2050,coolbeam:2350,diff:2450,grille:2350,load:1400,inv:1100,rect:1100,ctrl:1300,emeter:1300,meter:1300,sensor:1500,dcbus:1500,acbus:1500,boiler:400};
+const Z_IN={split:2700,comb:2700,vav:2900,fcu:2700,beam2:2700,vrfi:2700,bbox:2400,hood:2000,bat:300,hbus:1200,header:600,exp:1200,panel:600,rad:150,panelrad:150,dhw:900,idu:2050,coolbeam:2350,diff:2450,grille:2350,load:1400,inv:1100,rect:1100,ctrl:1300,emeter:1300,meter:1300,sensor:1500,dcbus:1500,acbus:2100,boiler:400};
 function siteLayout(){ return siteLayout0(true); }
 function siteLayout0(com){
   const wl=SITE.wall,gap=400,out={},fp=u=>{const e=dimsOf(defOf(u)),W=u.W||e[0],D=u.D||e[1],H=u.H||e[2];return {W,D,H,fw:W,fd:D};};   // the schematic's rotation does not turn a part on site: its nozzles are turned to their pipes below
-  const by={plant:[],room:[],outdoor:[],roof:[],buried:[]}; S.units.forEach(u=>by[locOf(u)].push(u));
+  const by={plant:[],room:[],outdoor:[],roof:[],buried:[]}; const hang=[]; S.units.forEach(u=>{const l=locOf(u); if(l==='plant'&&isHdr3(u)&&defOf(u).fluid==='a') hang.push(u); else by[l].push(u);});
   /* shelf packing against a wall: rows along X, the first row against the back wall, the next rows in front of it */
   const pack=(us,maxW)=>{const rows=[];let r=null;us.forEach(u=>{const f=fp(u);if(!r||r.w+f.fw>maxW&&r.items.length){r={w:0,d:0,items:[]};rows.push(r);}r.items.push({u,f,x:r.w});r.w+=f.fw+gap;r.d=Math.max(r.d,f.fd);});
     return {rows,w:Math.max(0,...rows.map(r=>r.w-gap)),d:rows.reduce((a,r)=>a+r.d+900,0)};};   // 900 mm aisle in front of each row
-  const onWall=u=>{const d=defOf(u),g=d.glyph;return WALL3.includes(g)&&!(g==='exp'&&/drain|separator/i.test(d.name));};
+  const onWall=u=>{const d=defOf(u),g=d.glyph;return (WALL3.includes(g)||isHdr3(u)&&d.fluid!=='a')&&!(g==='exp'&&/drain|separator/i.test(d.name));};
   const wP=by.plant.filter(onWall),wR=by.room.filter(onWall),wD=us=>Math.max(0,...us.map(u=>fp(u).D));
   const PL=pack(by.plant.filter(u=>!onWall(u)),3600),RO=rooms3(),RM=pack(by.room.filter(u=>!onWall(u)&&!u.nopack&&RO[u.id]!=='kitchen'),6000),RD={rows:[],w:0,d:wD(wR)+300};
   const Wp=Math.max(com?4500:2400,PL.w+2*gap),Wl=Math.max(com?14000:6000,RM.w+2*gap,RD.w+2*gap),Wh=Wp+Wl+3*wl,Dh=Math.max(com?12000:6000,PL.d+600+2*wl+wD(wP)+300,RM.d+RD.d+1200+2*wl);
@@ -101,7 +103,7 @@ function siteLayout0(com){
   const onWalls=(us,walls)=>{ let wi=0,pos=walls.length?walls[0].a:0,tier=0,tierH=0;
     us.forEach(u=>{const f=fp(u),g=defOf(u).glyph; let w=walls[wi];
       while(pos+f.W>w.b){ wi++; if(wi>=walls.length){wi=0;tier+=tierH+150;tierH=0;} w=walls[wi]; pos=w.a; }
-      const Z=(Z_IN[g]!=null?Z_IN[g]:1000)+tier; tierH=Math.max(tierH,f.H);
+      const Z=(isHdr3(u)?2000:Z_IN[g]!=null?Z_IN[g]:1000)+tier; tierH=Math.max(tierH,f.H);
       if(w.ax==='x') out[u.id]={X:pos,Y:w.s>0?w.c:w.c-f.D,Z,W:f.W,D:f.D,H:f.H,ex:f.W,or:{r:w.s>0?2:0,m:0},wall:1};
       else out[u.id]={X:w.s>0?w.c:w.c-f.D,Y:pos,Z,W:f.W,D:f.D,H:f.H,ex:f.D,or:{r:w.s>0?3:1,m:0},wall:1};
       pos+=f.W+250;}); };
@@ -137,7 +139,10 @@ function siteLayout0(com){
   /* underground: in the garden beside the outdoor units, the top 500 mm below ground */
   let bx=ox-2500;
   by.buried.forEach(u=>{const f=fp(u);out[u.id]={X:bx-f.fw,Y:Dh/2-f.fd/2,Z:-f.H-500,W:f.W,D:f.D,H:f.H,ex:f.fw,or:{r:0,m:0}};bx-=f.fw+1000;});
+  /* air splitters and combiners take no floor: under the ceiling beside the wall to the rooms, their long side along that wall, one after the other from the back */
+  let hy=Dh-wl-500,hx=wl+Wp-900; hang.forEach(u=>{const f=fp(u); if(hy-f.W<wl+300&&hy<Dh-wl-500){hy=Dh-wl-500;hx-=f.D+900;} out[u.id]={X:hx-f.D,Y:hy-f.W,Z:Z_IN.split,W:f.W,D:f.D,H:f.H,ex:f.D,or:{r:1,m:0}}; hy-=f.W+600;});
   Object.values(out).forEach(o=>{o.X=Wh-o.X-o.ex;});   // laid out from the plant-room end, then turned so the plant room and the outdoor units face the default view
+  hang.forEach(u=>{const o=out[u.id]; if(u.X!=null)o.X=u.X; if(u.Y!=null)o.Y=u.Y; if(u.Z!=null)o.Z=u.Z;});      // moved by hand: turned towards its ducts from where it hangs now
   /* turn each part (half a turn and/or mirrored, so it keeps its footprint) so that its nozzles face the parts they are piped to */
   const ctr=o=>{const sw=o.or&&o.or.r%2;return {x:o.X+(sw?o.D:o.W)/2,y:o.Y+(sw?o.W:o.D)/2,z:o.Z+o.H/2};};
   S.units.forEach(u=>{const o=out[u.id]; if(o&&!o.tilt&&o.or&&u.or3){const c=ctr(o),or={r:o.wall?o.or.r:u.or3.r%4,m:u.or3.m?1:0},sw=or.r%2; Object.assign(o,{or,X:c.x-(sw?o.D:o.W)/2,Y:c.y-(sw?o.W:o.D)/2});}});   // turned by hand (R / F in 3D): kept
@@ -170,11 +175,15 @@ function box3(u){const e=eff(u);
   if(e.tilt){const c=Math.cos(e.tilt),s=Math.sin(e.tilt);return {x0:e.X,y0:e.Y,z0:e.Z,x1:e.X+e.W,y1:e.Y+e.D*c,z1:e.Z+e.D*s+e.H,W:e.W,D:e.D*c,H:e.D*s+e.H,tilt:e.tilt,L:e.D};}
   const sw=e.or?e.or.r%2:((u.rot||0)/90)%2;const W=sw?e.D:e.W,D=sw?e.W:e.D;return {x0:e.X,y0:e.Y,z0:e.Z,x1:e.X+W,y1:e.Y+D,z1:e.Z+e.H,W,D,H:e.H};}
 /* a nozzle on a part placed on site: local x runs along its width (L to R nozzles), mirrored by or.m, then turned or.r quarter turns */
+const hdrOne=p=>p.id==='in'||p.id==='out';      // the single nozzle of a splitter or combiner
 function portOr(u,p,e){
   const r=e.or.r*Math.PI/2,c=Math.round(Math.cos(r)),s=Math.round(Math.sin(r)),rot=(x,y)=>({x:x*c-y*s,y:x*s+y*c}),sg=e.or.m?-1:1;
   const sw=e.or.r%2,cx=e.X+(sw?e.D:e.W)/2,cy=e.Y+(sw?e.W:e.D)/2;
+  if(isHdr3(u)&&!hdrOne(p)){ const o=rot(sg*(p.pos-.5)*e.W,0); if(p.fluid!=='a') return {p:{x:cx+o.x,y:cy+o.y,z:e.Z+e.H},dir:{x:0,y:0,z:1}};      // the branches sit side by side along the box: on top for pipes, on its long side for ducts
+    const d=rot(0,-1),q=rot(sg*(p.pos-.5)*e.W,-e.D/2); return {p:{x:cx+q.x,y:cy+q.y,z:e.Z+e.H/2},dir:{x:d.x,y:d.y,z:0}}; }
   if(p.side==='L'||p.side==='R'){ const d=rot((p.side==='R'?1:-1)*sg,0),o=rot((p.side==='R'?1:-1)*sg*e.W/2,0);
     return {p:{x:cx+o.x,y:cy+o.y,z:e.Z+e.H*(1-p.pos)},dir:{x:d.x,y:d.y,z:0}}; }
+  if(defOf(u).glyph==='acbus'&&(p.side==='T'||p.side==='B')){ const o=rot(sg*(p.pos-.5)*e.W,p.side==='T'?50:-50); return {p:{x:cx+o.x,y:cy+o.y,z:e.Z+e.H},dir:{x:0,y:0,z:1}}; }      // the wires leave an AC bus at the top, in two rows, so none has to go down and across the floor
   const o=rot(sg*(p.pos-.5)*e.W,0);
   return {p:{x:cx+o.x,y:cy+o.y,z:p.side==='T'?e.Z+e.H:e.Z},dir:{x:0,y:0,z:p.side==='T'?1:-1}};
 }
@@ -184,6 +193,7 @@ function portPoint3(u,p){
   { const e=eff(u); if(e.or&&!e.tilt) return portOr(u,p,e); }
   const b=box3(u),q=portLocal(defOf(u),p,usize(u).w,usize(u).h),d=xfd(u,q.dx,q.dy);
   const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;
+  if(isHdr3(u)&&!hdrOne(p)){ const a=p.fluid==='a',x=cx+(p.pos-.5)*b.W*(u.mir?-1:1); return a?{p:{x,y:b.y0,z:(b.z0+b.z1)/2},dir:{x:0,y:-1,z:0}}:{p:{x,y:cy,z:b.z1},dir:{x:0,y:0,z:1}}; }
   if(p.side==='L'||p.side==='R'){ const z=b.z0+b.H*(1-p.pos);
     const pt={x:cx+d.x*b.W/2,y:cy+d.y*b.D/2,z}; return {p:pt,dir:{x:d.x,y:d.y,z:0}}; }
   const sgn=u.mir?-1:1; const z=p.side==='T'?b.z1:b.z0;

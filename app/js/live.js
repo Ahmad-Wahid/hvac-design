@@ -45,7 +45,13 @@ function liveModel(){
   const pick=r=>S.units.filter(u=>role(u)===r);
   const hpU=pick('src'),pmU=pick('mover'),tpU=pick('sink'); let tkU=pick('store');
   const adj={}; S.units.forEach(u=>adj[u.id]=[]);
-  S.pipes.forEach(p=>{if(!lvElec(p)&&p.f!=='g'&&adj[p.a.u]&&adj[p.b.u]){const m=pipeModeStatic(p),d=m==='f'?1:m==='b'?-1:0; adj[p.a.u].push({to:p.b.u,pipe:p.id,d});adj[p.b.u].push({to:p.a.u,pipe:p.id,d:-d});}});      // d: 1 = water flows this way, -1 = against it, 0 = either
+  S.pipes.forEach(p=>{if(!lvElec(p)&&p.f!=='g'&&adj[p.a.u]&&adj[p.b.u]){const m=pipeModeStatic(p),d=m==='f'?1:m==='b'?-1:0; adj[p.a.u].push({to:p.b.u,pipe:p.id,pipes:[p.id],via:[],d});adj[p.b.u].push({to:p.a.u,pipe:p.id,pipes:[p.id],via:[],d:-d});}});      // d: 1 = water flows this way, -1 = against it, 0 = either
+  /* a splitter or a combiner is a piece of the pipe: each of its branches becomes one connection from the part at its single nozzle to the part on the branch, over
+     both pipes. Two branches are not connected to each other. */
+  S.units.filter(u=>simOf(defOf(u)).hdr).forEach(u=>{ const one=defOf(u).glyph==='split'?'in':'out',at=e=>{const p=pipeById(e.pipe),q=p.a.u===u.id?p.a:p.b;return q.p===one;},E=adj[u.id]; adj[u.id]=[];
+    const T=E.filter(at),B=E.filter(e=>!at(e)),rev=(e,to)=>({to,pipe:e.pipes[e.pipes.length-1],pipes:[...e.pipes].reverse(),via:[...e.via].reverse(),d:-e.d}); E.forEach(e=>{adj[e.to]=adj[e.to].filter(x=>x.to!==u.id);});
+    T.forEach(t=>B.forEach(b=>{ if(t.to===b.to) return; const back=rev(t,u.id),j={to:b.to,pipe:back.pipes[0],pipes:[...back.pipes,...b.pipes],via:[...back.via,u.id,...b.via],d:one==='in'?1:-1}; adj[t.to].push(j); adj[b.to].push(rev(j,t.to)); })); });
+  const step=(prev,c,ids,pipes)=>{const e=prev[c].e; ids.push(c,...[...e.via].reverse()); pipes.push(...[...e.pipes].reverse()); return prev[c].from;},barred=(ban,e)=>!!ban&&e.pipes.every(x=>ban.has(x));      // one step back along a found way, with the splitters on it
   /* a store or a two-way terminal on a chiller's loop holds or uses cold, not heat: the cooling day takes it (live-cool.js) */
   const cold=new Set(pick('cstore').map(u=>u.id));
   pick('chill').forEach(c=>{const seen=new Set([c.id]),q=[c.id]; while(q.length){const id=q.shift(),r=role(unit(id)); if(r==='store'||r==='emit'||r==='term') cold.add(id); if(id!==c.id&&!LV_PASS.concat('store').includes(r)) continue; adj[id].forEach(e=>{if(!seen.has(e.to)){seen.add(e.to);q.push(e.to);}});}});
@@ -55,9 +61,9 @@ function liveModel(){
   const route=(u,ban)=>{
     const prev={[u.id]:null},q=[u.id];
     while(q.length){const id=q.shift();
-      if(id!==u.id&&id in tankIdx){const ids=[],pipes=[];let c=id;while(c!==u.id){ids.push(c);pipes.push(prev[c].pipe);c=prev[c].from;}ids.push(u.id);return {tank:tankIdx[id],ids:ids.reverse(),pipes:pipes.reverse()};}
+      if(id!==u.id&&id in tankIdx){const ids=[],pipes=[];let c=id;while(c!==u.id){c=step(prev,c,ids,pipes);}ids.push(u.id);return {tank:tankIdx[id],ids:ids.reverse(),pipes:pipes.reverse()};}
       if(id!==u.id&&!LV_PASS.includes(role(unit(id)))) continue;       // water passes through circulator pumps and heat buses
-      adj[id].forEach(e=>{if(!(e.to in prev)&&!(ban&&ban.has(e.pipe))){prev[e.to]={from:id,pipe:e.pipe};q.push(e.to);}});
+      adj[id].forEach(e=>{if(!(e.to in prev)&&!barred(ban,e)){prev[e.to]={from:id,e};q.push(e.to);}});
     }
     return {tank:-1,ids:[u.id],pipes:[]};
   };
@@ -65,18 +71,18 @@ function liveModel(){
      route() decides what is connected to what; this tells the supply pipe from the return pipe. */
   const trace=(from,goal,dir,ban)=>{const prev={[from]:null},q=[from];
     while(q.length){const id=q.shift();
-      if(id===goal){const ids=[],pipes=[];let c=id;while(c!==from){ids.push(c);pipes.push(prev[c].pipe);c=prev[c].from;}ids.push(from);return {ids:ids.reverse(),pipes:pipes.reverse()};}
+      if(id===goal){const ids=[],pipes=[];let c=id;while(c!==from){c=step(prev,c,ids,pipes);}ids.push(from);return {ids:ids.reverse(),pipes:pipes.reverse()};}
       if(id!==from&&!LV_PASS.includes(role(unit(id)))) continue;
-      adj[id].forEach(e=>{if(!(e.to in prev)&&e.d!==-dir&&!(ban&&ban.has(e.pipe))){prev[e.to]={from:id,pipe:e.pipe};q.push(e.to);}});}
+      adj[id].forEach(e=>{if(!(e.to in prev)&&e.d!==-dir&&!barred(ban,e)){prev[e.to]={from:id,e};q.push(e.to);}});}
     return null;};
   const along=(u,r,dir)=>r.tank<0?r:{...r,...(trace(u.id,tkU[r.tank].id,dir)||{})};      // a route to a cylinder, taken along its supply pipes
   const flows=[],addFlow=(t,kind,back)=>{ if(t) flows.push({pipes:t.pipes,ids:back?[...t.ids].reverse():t.ids,kind}); };      // return pipes and source loops, for the drawing: ids in the order the water flows
   /* every cylinder reachable from a unit through circulator pumps and heat buses (a source can charge several: hot water first, then heating) */
   const routesAll=u=>{const prev={[u.id]:null},q=[u.id],out=[];
     while(q.length){const id=q.shift();
-      if(id!==u.id&&id in tankIdx){const ids=[],pipes=[];let c=id;while(c!==u.id){ids.push(c);pipes.push(prev[c].pipe);c=prev[c].from;}ids.push(u.id);out.push({tank:tankIdx[id],ids:ids.reverse(),pipes:pipes.reverse()});continue;}
+      if(id!==u.id&&id in tankIdx){const ids=[],pipes=[];let c=id;while(c!==u.id){c=step(prev,c,ids,pipes);}ids.push(u.id);out.push({tank:tankIdx[id],ids:ids.reverse(),pipes:pipes.reverse()});continue;}
       if(id!==u.id&&!LV_PASS.includes(role(unit(id)))) continue;
-      adj[id].forEach(e=>{if(!(e.to in prev)){prev[e.to]={from:id,pipe:e.pipe};q.push(e.to);}});}
+      adj[id].forEach(e=>{if(!(e.to in prev)){prev[e.to]={from:id,e};q.push(e.to);}});}
     return out;};
   /* everything reachable from a unit through circulator pumps only */
   const flood=id0=>{const seen=new Set([id0]),q=[id0];while(q.length){const id=q.shift();if(id!==id0&&!LV_PASS.includes(role(unit(id))))continue;adj[id].forEach(e=>{if(!seen.has(e.to)){seen.add(e.to);q.push(e.to);}});}return seen;};
@@ -133,9 +139,9 @@ function liveModel(){
   /* heating circuits (radiators, underfloor): piped to heat sources directly or through pumps and heat buses; they take heat from every source they reach, after that source's cylinder */
   const routesTo=(u,goal)=>{const prev={[u.id]:null},q=[u.id],out=[];
     while(q.length){const id=q.shift();
-      if(id!==u.id&&goal(id)){const ids=[],pipes=[];let c=id;while(c!==u.id){ids.push(c);pipes.push(prev[c].pipe);c=prev[c].from;}ids.push(u.id);out.push({k:hps.findIndex(h=>h.id===id),ids,pipes});continue;}      // ids run from the source to the circuit
+      if(id!==u.id&&goal(id)){const ids=[],pipes=[];let c=id;while(c!==u.id){c=step(prev,c,ids,pipes);}ids.push(u.id);out.push({k:hps.findIndex(h=>h.id===id),ids,pipes});continue;}      // ids run from the source to the circuit
       if(id!==u.id&&!LV_PASS.includes(role(unit(id)))) continue;
-      adj[id].forEach(e=>{if(!(e.to in prev)){prev[e.to]={from:id,pipe:e.pipe};q.push(e.to);}});}
+      adj[id].forEach(e=>{if(!(e.to in prev)){prev[e.to]={from:id,e};q.push(e.to);}});}
     return out;};
   hps.forEach(h=>h.circs=[]);
   const circs=pick('hcirc').filter(u=>!cold.has(u.id)).map((u,j)=>{const sm=simOf(defOf(u)),fmax=Math.max(25,Math.min(80,+lvRating(u,'fmax')||LV_DEF.fmax)),fmin=Math.max(20,Math.min(fmax,+lvRating(u,'fmin')||LV_DEF.fmin));

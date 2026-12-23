@@ -42,11 +42,11 @@ const GL = {
   pv:{w:64,h:48,ports:'R50:d=out>out',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#e9f1fb')+_L(r.x+r.w/3,r.y,r.x+r.w/3,r.y+r.h)+_L(r.x+2*r.w/3,r.y,r.x+2*r.w/3,r.y+r.h)+_L(r.x,r.cy,r.x+r.w,r.cy)},
   bat:{w:60,h:40,ports:'L50:d=bus,R50:d=bus2,T50:d=bus3,B50:d=bus4',draw:(r)=>_R(r.x,r.y+3,r.w-4,r.h-3,'','#eaf6ec')+_R(r.x+r.w-4,r.y+r.h/2-4,3,8,'',K)+_T(r.cx-2,r.cy+2,'+ −',9,'font-weight="bold"')},
   /* DC bus: one busbar that PV, battery and the DC nozzles of converters all land on, so none of them has to sit in series with another. */
-  dcbus:{w:96,h:28,ports:'L50:d=b1,R50:d=b2,T20:d=b7,T50:d=b3,T80:d=b8,B20:d=b4,B50:d=b5,B80:d=b6',draw:(r)=>_R(r.x,r.y+4,r.w,r.h-8,'','#fde6d3')},
+  dcbus:{w:96,h:28,ports:'L50:d=b1,R50:d=b2,T20:d=b7,T50:d=b3,T80:d=b8,B20:d=b4,B50:d=b5,B80:d=b6',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#fde6d3')},
   /* AC bus: the same busbar for AC wires, to join several AC parts (house, grid, converters) without chaining them. */
-  acbus:{w:96,h:28,ports:'L50:p=b1,R50:p=b2,T20:p=b7,T50:p=b3,T80:p=b8,B20:p=b4,B50:p=b5,B80:p=b6',draw:(r)=>_R(r.x,r.y+4,r.w,r.h-8,'','#e3edfb')},
+  acbus:{w:96,h:28,ports:'L50:p=b1,R50:p=b2,T20:p=b7,T50:p=b3,T80:p=b8,B20:p=b4,B50:p=b5,B80:p=b6',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#e3edfb')},
   /* Heat bus: a header for hot-water pipes, so several heat pumps, pumps, cylinders and taps can meet at one point. */
-  hbus:{w:96,h:28,ports:'L50=b1>bi,R50=b2>bi,T20=b7>bi,T50=b3>bi,T80=b8>bi,B20=b4>bi,B50=b5>bi,B80=b6>bi',draw:(r)=>_R(r.x,r.y+4,r.w,r.h-8,'','#fde0d6')},
+  hbus:{w:96,h:28,ports:'L50=b1>bi,R50=b2>bi,T20=b7>bi,T50=b3>bi,T80=b8>bi,B20=b4>bi,B50=b5>bi,B80=b6>bi',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#fde0d6')},
   /* Converters. DC side (PV, battery) and AC side (house, grid, heat pump) are different wires; only a converter joins them.
      The inverter takes DC in on the left and gives AC on the right; the rectifier takes AC in on the right and gives DC on the left. */
   inv:{w:64,h:44,ports:'L50:d=in>in,R50:p=out>out',draw:(r)=>_R(r.x,r.y,r.w,r.h,'','#fdf0e3')+_L(r.x,r.y+r.h,r.x+r.w,r.y)+_T(r.x+r.w*.27,r.y+r.h*.3,'=',11,'font-weight="bold"')+_T(r.x+r.w*.73,r.y+r.h*.72,'~',12,'font-weight="bold"')},

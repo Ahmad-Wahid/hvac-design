@@ -26,27 +26,27 @@ function lvCoolModel(role,adj,cold){
   S.units.filter(u=>R(u)==='chill').forEach(c=>{
     let L=inLoop[c.id]; if(!L){L={chillers:[],pumps:new Set(),stores:new Set(),loads:new Set(),pipes:new Set()};loops.push(L);}
     L.chillers.push(c); inLoop[c.id]=L;
-    const q=[],seen=new Set([c.id]),side=f=>S.pipes.filter(p=>liq(p)&&((p.a.u===c.id&&fl(c.id,p.a.p)===f)||(p.b.u===c.id&&fl(c.id,p.b.p)===f)));
-    side('c').forEach(p=>{L.pipes.add(p.id); const o=p.a.u===c.id?p.b.u:p.a.u; if(!seen.has(o)){seen.add(o);q.push(o);}});
+    const q=[],seen=new Set([c.id]),side=f=>adj[c.id].filter(e=>{const p=pipeById(e.pipe); return liq(p)&&((p.a.u===c.id&&fl(c.id,p.a.p)===f)||(p.b.u===c.id&&fl(c.id,p.b.p)===f));});
+    side('c').forEach(e=>{e.pipes.forEach(x=>L.pipes.add(x)); const o=e.to; if(!seen.has(o)){seen.add(o);q.push(o);}});
     while(q.length){ const id=q.shift(),u=unit(id),r=R(u);
       if(r==='chill'){ if(!L.chillers.includes(u)){L.chillers.push(u);inLoop[id]=L;} continue; }
       if(r==='mover') L.pumps.add(id); else if(r==='store'||r==='cstore') L.stores.add(id); else if(['coil','cload','emit','ahuc','doas','term'].includes(r)){L.loads.add(id); continue;}
       if(!pass.includes(r)) continue;
-      adj[id].forEach(e=>{const p=S.pipes.find(x=>x.id===e.pipe); if(!p||!liq(p)) return; L.pipes.add(p.id); if(!seen.has(e.to)){seen.add(e.to);q.push(e.to);}});}
+      adj[id].forEach(e=>{const p=pipeById(e.pipe); if(!p||!liq(p)) return; e.pipes.forEach(x=>L.pipes.add(x)); if(!seen.has(e.to)){seen.add(e.to);q.push(e.to);}});}
     /* the condenser side: a dry cooler or tower, and the pumps on the way */
     const cq=[],cs=new Set([c.id]); c.cpumps=[]; c.rej=null; c.cpipes=[];
-    side('w').forEach(p=>{c.cpipes.push(p.id); const o=p.a.u===c.id?p.b.u:p.a.u; if(!cs.has(o)){cs.add(o);cq.push(o);}});
+    side('w').forEach(e=>{c.cpipes.push(...e.pipes); const o=e.to; if(!cs.has(o)){cs.add(o);cq.push(o);}});
     while(cq.length){ const id=cq.shift(),u=unit(id),r=R(u); if(r==='rej'){c.rej=c.rej||u;continue;} if(r==='mover') c.cpumps.push(id); if(!LV_PASS.includes(r)) continue;
-      adj[id].forEach(e=>{const p=S.pipes.find(x=>x.id===e.pipe); if(!p||!liq(p)) return; c.cpipes.push(p.id); if(!cs.has(e.to)){cs.add(e.to);cq.push(e.to);}});}
+      adj[id].forEach(e=>{const p=pipeById(e.pipe); if(!p||!liq(p)) return; c.cpipes.push(...e.pipes); if(!cs.has(e.to)){cs.add(e.to);cq.push(e.to);}});}
   });
   /* pumps behind a hydraulic decoupler are secondary pumps: from its right-hand nozzles to the loads */
   loops.forEach(L=>{ L.sec=new Set(); L.dec=[]; const seen=new Set(); S.pipes.filter(p=>L.pipes.has(p.id)).forEach(p=>[p.a,p.b].forEach(e=>{const u=unit(e.u); if(simOf(defOf(u)).k==='decoup'&&!L.dec.includes(e.u)) L.dec.push(e.u);}));
-    const q=[]; S.pipes.forEach(p=>[[p.a,p.b],[p.b,p.a]].forEach(([e,o])=>{ if(L.dec.includes(e.u)&&/^s/.test(e.p)) q.push(o.u); }));
+    const q=[]; L.dec.forEach(id=>adj[id].forEach(e=>{ const p=pipeById(e.pipe); if([p.a,p.b].some(z=>z.u===id&&/^s/.test(z.p))) q.push(e.to); }));
     while(q.length){ const id=q.shift(); if(seen.has(id)||L.dec.includes(id)) continue; seen.add(id); const r=R(unit(id)); if(r==='mover') L.sec.add(id); if(pass.includes(r)) adj[id].forEach(e=>q.push(e.to)); } });
   const lp=loops.map(L=>({sec:[...L.sec],dec:L.dec,chillers:L.chillers,pumps:[...L.pumps],stores:[...L.stores],loads:[...L.loads],pipes:[...L.pipes]}));
   /* split and VRF systems: an outdoor unit and the indoor units on its refrigerant pipes. They have no water loop; each indoor unit asks for its room's cooling load. */
   S.units.filter(u=>R(u)==='odu').forEach(o=>{ const seen=new Set([o.id]),q=[o.id],idus=[],pipes=[]; o.cpumps=[]; o.rej=null; o.cpipes=[]; const units=[];
-    while(q.length){ const id=q.shift(); adj[id].forEach(e=>{ const p=S.pipes.find(x=>x.id===e.pipe); if(!p||p.f!=='r') return; pipes.push(p.id); if(seen.has(e.to)) return; seen.add(e.to); const t=unit(e.to),r=R(t); if(r==='idu') idus.push(t); else units.push(e.to); if(r!=='odu') q.push(e.to); }); }
+    while(q.length){ const id=q.shift(); adj[id].forEach(e=>{ const p=pipeById(e.pipe); if(!p||p.f!=='r') return; pipes.push(...e.pipes); if(seen.has(e.to)) return; seen.add(e.to); const t=unit(e.to),r=R(t); if(r==='idu') idus.push(t); else units.push(e.to); if(r!=='odu') q.push(e.to); }); }
     lp.push({units,split:true,chillers:[o],pumps:[],stores:[],loads:idus.map(u=>u.id),pipes:[...new Set(pipes)]}); });
   const com=lvComModel(role,lp); lp.forEach(L=>{ if(L.split) return; const c=com.plant.find(p=>L.chillers.some(u=>p.net.has(u.id))); L.plant=c?c.u:null; });      // commercial zones, air units, terminals and controls (live-com.js)
   const any=comps.length>0||lp.length>0||com.any;

@@ -4,6 +4,10 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 
 ## Unreleased
 
+- Splitters and combiners: new parts under Distribution that split one line into many or join many into one, for air (3 or 4 ways), water (3 or 6 ways) and refrigerant (3 or 4 ways).
+- Starters: every nozzle now has one pipe, duct or wire. Lines that serve several parts go through a splitter, a combiner or an AC bus. The simulation results stay the same.
+- 3D: air splitters hang under the plant-room ceiling, water and refrigerant ones on the wall. Wires leave an AC bus at the top, and the bus hangs higher on the wall.
+- The AC, DC and heat bus are drawn thicker in the schematic.
 - 3D: ducts and pipes no longer run along the floor. They go up beside their part, run under the ceiling or inside a wall, and come down beside the next part; only short links between neighbouring parts in the plant room stay low. Branches on the same nozzle share one riser. A few parts moved in three starters to make room.
 
 ## v0.1.1 (2026-12-23)

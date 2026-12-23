@@ -178,6 +178,9 @@ function model3(u,W,D,H){
     if(has(/steam/)) Bz(W*.3,D*.6,H*.3,'white',0,y0-D*.3,zt); }
   else if(g==='wheelhx') { if(has(/rotary/)) { Bz(W,D,H,'galv',0,0,z0); P(mn(W,H)*.85,mn(W,H)*.85,'wheel','-y',0,fy-.002,0); }
     else { Bz(W,D,H,'white',0,0,z0); P(W*.8,H*.8,'xflow','-y',0,fy-.002,0); [x0+W*.1,x1-W*.1].forEach(x=>B(.02,.02,.1,'dkgrey',x,fy-.01,0)); } }
+  else if(g==='split'||g==='comb') { const br=d.ports.filter(p=>p.id!=='in'&&p.id!=='out');
+    if(d.fluid==='a'){ Bz(W,D,H,'galv',0,0,z0); for(let x=1;x<br.length;x++) Bz(.03,D*1.04,H*1.04,'dkgrey',x0+W*x/br.length,0,z0-H*.02); }
+    else { const r=mn(D,H)*.38; C(r,W*.98,d.fluid==='r'?'copper':'steel','x',0,0,0,20); br.forEach(p=>C(r*.55,H*.5,'brass','z',(p.pos-.5)*W,0,H*.25,14)); } }
   else if(g==='trunk') { Bz(W,D,H,'galv',0,0,z0); for(let x=1;x<8;x++) Bz(.04,D*1.05,H*1.05,'dkgrey',x0+W*x/8,0,z0-H*.025); }
   /* commercial systems */
   else if(g==='vav') { B(W*.72,D,H,'galv',W*.06,0,0); C(mn(D,H)*.36,W*.24,'galv','x',x0+W*.12,0,0,28); B(.024,D+.03,H+.03,'galv',x1-W*.08,0,0); B(W*.16,D*.9,H*.9,'galv',x1-W*.08,0,0); Bz(W*.26,.1,H*.5,'grey',-W*.08,y0-.05,-H*.2);

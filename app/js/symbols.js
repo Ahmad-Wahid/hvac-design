@@ -1,4 +1,5 @@
 /* Symbols for the part families in js/parts/. Each draws a schematic body inside the rect r (x, y, w, h, cx, cy); c is the part's code. */
+function hdrLines(r,d,side){ const m=d.ports.filter(p=>p.side!==side),y=p=>p.pos*d.h,a=side==='L'?r.x:r.x+r.w,b=side==='L'?r.x+r.w:r.x; return _P(`M${a},${d.h/2} H${r.cx} M${r.cx},${y(m[0])} V${y(m[m.length-1])} `+m.map(p=>`M${r.cx},${y(p)} H${b}`).join(' ')); }
 Object.assign(GL,{
   /* commercial systems (parts/commercial.js) */
   vav:{w:70,h:44,f:'a',draw:(r,c)=>_R(r.x,r.y,r.w,r.h)+_L(r.x+r.w*.12,r.y+r.h*.8,r.x+r.w*.34,r.y+r.h*.2)+_T(r.x+r.w*.55,r.y+r.h*.27,c||'VAV',7,'font-weight="bold"')+_P(zig(r.x+r.w*.45,r.y+r.h*.7,r.x+r.w*.92,r.y+r.h*.7,4,3),'stroke="#e8452c"')},
@@ -13,6 +14,9 @@ Object.assign(GL,{
   kfan:{w:48,h:48,f:'a',draw:(r,c)=>{const q=mn(r.w,r.h)/2-1;return _C(r.cx,r.cy,q)+_P(`M${r.cx-q*.7},${r.cy-q*.7} L${r.cx+q},${r.cy-q*.1} M${r.cx-q*.7},${r.cy+q*.7} L${r.cx+q},${r.cy+q*.1}`)+_T(r.cx-1,r.cy,c||'FAN',7,'font-weight="bold"');}},
   exhr:{w:74,h:66,f:'a',draw:(r,c)=>_R(r.x,r.y,r.w,r.h)+_L(r.x+r.w*.2,r.y+r.h*.2,r.x+r.w*.8,r.y+r.h*.8)+_L(r.x+r.w*.2,r.y+r.h*.8,r.x+r.w*.8,r.y+r.h*.2)+_R(r.cx-14,r.cy-6,28,12)+_T(r.cx,r.cy,c||'EXR',7,'font-weight="bold"')},
   ahuc:{w:150,h:84,f:'a',ports:'L25:a=oa_in,L75:a=ra_in,R25:a=sa_out,R75:a=ea_out,T15:w=hw_in,T35:w=hw_out,B65:c=chw_in,B85:c=chw_out,T65:p=pwr',draw:(r,c)=>_R(r.x,r.y,r.w,r.h)+[1,2,3,4,5].map(i=>_L(r.x+r.w*i/6,r.y+14,r.x+r.w*i/6,r.y+r.h)).join('')+_T(r.cx,r.y+7,c||'AHU',8,'font-weight="bold"')+_L(r.x,r.y+14,r.x+r.w,r.y+14)+_L(r.x+r.w*1/6+4,r.y+r.h*.5,r.x+r.w*2/6-4,r.y+r.h*.5+8)+_P(zig(r.x+r.w*2/6+4,r.y+r.h*.5+4,r.x+r.w*3/6-4,r.y+r.h*.5+4,3,4))+_P(zig(r.x+r.w*3/6+4,r.y+r.h*.5+4,r.x+r.w*4/6-4,r.y+r.h*.5+4,3,4),'stroke="#119fd6"')+_C(r.x+r.w*5/6-0,r.y+r.h*.5+4,6)},
+  /* one line to many (split) or many to one (comb): a slim box, the lines inside show what joins what (parts/splitters.js) */
+  split:{w:36,h:72,draw:(r,c,d)=>_R(r.x,r.y,r.w,r.h,'','#eef2f7')+hdrLines(r,d,'L')},
+  comb:{w:36,h:72,draw:(r,c,d)=>_R(r.x,r.y,r.w,r.h,'','#eef2f7')+hdrLines(r,d,'R')},
   trunk:{w:160,h:34,f:'a',ports:'R50:a=main>bi,L50:a=end>bi,B10:a=b1>bi,B26:a=b2>bi,B42:a=b3>bi,B58:a=b4>bi,B74:a=b5>bi,B90:a=b6>bi',draw:(r,c)=>_R(r.x,r.y,r.w,r.h)+[.2,.4,.6,.8].map(t=>_L(r.x+r.w*t,r.y,r.x+r.w*t,r.y+r.h)).join('')+_T(r.cx,r.cy,c||'MAIN',7,'font-weight="bold"')},
   abs:{w:90,h:76,ports:'L25:w=gen_in,L75:w=gen_out,R25:c=chw_out,R75:c=chw_in',draw:(r,c)=>_R(r.x,r.y,r.w,r.h)+_T(r.cx,r.y+8,c||'ABS',7)+_R(r.x+6,r.y+18,r.w-12,r.h*.3)+_R(r.x+6,r.y+r.h*.58,r.w-12,r.h*.3)},
   ahu:{w:110,h:56,f:'a',ports:'L50:a=in,R50:a=out,T12:c=w_in,B88:c=w_out',draw:(r,c)=>_R(r.x,r.y,r.w,r.h)+[.25,.5,.75].map(t=>_L(r.x+r.w*t,r.y,r.x+r.w*t,r.y+r.h)).join('')+_T(r.cx,r.y+8,c||'AHU',8,'font-weight="bold"')+_C(r.x+r.w*.125,r.cy+6,5)+_P(zig(r.x+r.w*.38,r.cy+6,r.x+r.w*.62,r.cy+6,3,4))+_C(r.x+r.w*.875,r.cy+6,5)},

@@ -13,8 +13,8 @@ addParts([
 
 /* Starter: needs this family and the emitter family */
 addStarter({name:'Heat-network substation',desc:'Interface unit on a district heat network feeding a buffer vessel and radiators',
- u:[['hn','Heat-network interface unit',0,0],['pm','Circulator pump',1,0],['st','Buffer vessel',2,0],['r1','Wall radiator',3,-0.7],['r2','Wall radiator',3,0.6]],
- p:[['hn','pm'],['pm','st'],['st','r1'],['st','r2'],['r1.out','st.bot_in2'],['r2.out','st.bot_in2'],['st.bot_in','hn.sec_in']]});
+ u:[['hn','Heat-network interface unit',0,0],['pm','Circulator pump',1,0],['st','Buffer vessel',2,0],['p2','Circulator pump',3,0.39,'Radiator return pump',{mir:true}],['r1','Wall radiator',4,-0.7],['r2','Wall radiator',4,1]],
+ p:[['hn','pm'],['pm','st'],['st','r1'],['st','r2'],['r1.out','p2.in'],['r2.out','p2.in'],['p2.out','st.bot_in2'],['st.bot_in','hn.sec_in']]});
 
 /* How the live demo runs these parts: role, kind and default ratings */
 simParts({

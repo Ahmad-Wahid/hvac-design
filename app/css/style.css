@@ -428,8 +428,9 @@ table.tb tr.sepr td{border-top:1px solid var(--line)}
 /* ===== 3D view ===== */
 #v3{display:none;background:#fbfaf6}
 #v3.dark3 .zlbl{color:#cbd2db;text-shadow:none}
+#v3.dark3 .zoombar button:hover{background:#3d4550}
 #v3.dark3 .dimlbl{background:rgba(29,34,41,.85);color:#e5e7eb}
-#v3.dark3 .legend3,#v3.dark3 .gizmo,#v3.dark3 .statusline span{background:rgba(29,34,41,.9);color:#e5e7eb;border-color:#3d4550}
+#v3.dark3 .zoombar,#v3.dark3 .zoombar button,#v3.dark3 .legend3,#v3.dark3 .gizmo,#v3.dark3 .statusline span{background:rgba(29,34,41,.9);color:#e5e7eb;border-color:#3d4550}
 .vbar{position:absolute;left:12px;top:12px;right:12px;display:flex;flex-wrap:wrap;gap:6px;z-index:6;pointer-events:none}
 .vbar>*{pointer-events:auto}
 .vbar .tb{background:#fff;border:1px solid var(--line);border-radius:9px;height:32px;padding:0 10px;display:flex;align-items:center;gap:6px;font-size:12.5px;box-shadow:0 1px 3px rgba(30,25,10,.06)}
@@ -439,8 +440,8 @@ table.tb tr.sepr td{border-top:1px solid var(--line)}
 .vbar .tbg button:last-child{border-right:0}
 .vbar .tbg button:hover{background:var(--accent-l)}
 .vbar .tbg button.on{background:var(--accent);color:#fff}
-.statusline{position:absolute;bottom:10px;left:12px;right:130px;font:11.5px var(--mono);color:#444;pointer-events:none;z-index:5}
-.statusline span{background:rgba(255,255,255,.92);border:1px solid var(--line);padding:4px 10px;border-radius:7px}
+.statusline{position:absolute;bottom:12px;left:158px;right:130px;font:11.5px var(--mono);color:#444;pointer-events:none;z-index:5}
+.statusline span{display:inline-block;background:rgba(255,255,255,.92);border:1px solid var(--line);padding:4px 10px;border-radius:7px}
 .statusline span:empty{display:none}
 .vbar details.more{position:relative;padding:0;cursor:pointer}
 .vbar details.more summary{list-style:none;height:30px;display:flex;align-items:center;padding:0 10px;font-weight:500}
@@ -448,7 +449,7 @@ table.tb tr.sepr td{border-top:1px solid var(--line)}
 .vbar details.more .menu{position:absolute;top:36px;left:0;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;box-shadow:0 6px 20px rgba(20,25,35,.14);display:flex;flex-direction:column;gap:7px;min-width:210px;cursor:default}
 .vbar details.more .menu label,.vbar details.more .menu .ew{display:flex;align-items:center;gap:7px;white-space:nowrap}
 #gl canvas{display:block;width:100%;height:100%}
-.legend3{position:absolute;left:12px;bottom:44px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-size:12.5px}
+.legend3{position:absolute;left:12px;bottom:54px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-size:12.5px}
 .legend3 div{display:flex;align-items:center;gap:8px;line-height:1.55}
 .legend3 i{width:22px;height:6px;border-radius:3px;display:inline-block}
 .gizmo{position:absolute;right:12px;bottom:40px;width:104px;height:104px;background:#fff;border:1px solid var(--line);border-radius:12px}

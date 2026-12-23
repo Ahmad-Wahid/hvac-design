@@ -108,7 +108,7 @@ function onKey(e){
   if(mod&&e.key.toLowerCase()==='y'){e.preventDefault();redo();return;}
   const u=SEL.kind==='unit'?unit(SEL.id):null;
   if(e.key==='Delete'||e.key==='Backspace'){ if(u){removeUnit(u.id);clearSel();changed();e.preventDefault();} else if(SEL.kind==='pipe'){S.pipes=S.pipes.filter(p=>p.id!==SEL.id);clearSel();changed();e.preventDefault();} return; }
-  if(e.key==='+'||e.key==='='){$('#zIn').click();return;} if(e.key==='-'){$('#zOut').click();return;} if(e.key==='0'){fitView();return;}
+  if(e.key==='+'||e.key==='='){$(CFG.view==='3d'?'#zIn3':'#zIn').click();return;} if(e.key==='-'){$(CFG.view==='3d'?'#zOut3':'#zOut').click();return;} if(e.key==='0'){fitView();return;}
   if(!u) return;
   if(e.key==='r'||e.key==='R'){turnUnit(u,1);return;}
   if(e.key==='f'||e.key==='F'){turnUnit(u,0,1);return;}

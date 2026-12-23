@@ -213,15 +213,15 @@ LV_CHARTS.push(
      c.axis(Y,mx,[0,mx/2,mx]); c.line(c.tr.map(r=>r.tout),Yt,'#c9d1dc',1.2); S_.forEach((o,j)=>c.line(Array.from(o.ch[0].eer),Y,lvCol(j),lvW(j))); c.leg([['EER','#2b6fd6'],['outdoor (0–45 °C)','#c9d1dc']],104);}},
   {id:'cAhu',group:'distribution',title:'Air-handling unit  kW',label:'AHU coil loads, wheel recovery and outdoor-air share',show:()=>!!(LIVE.cx&&LIVE.cx.comps.some(o=>o.A)),
    draw:c=>{const o=LIVE.cx.comps.find(o=>o.A),mx=Math.max(5,...o.heat,...o.coil,...o.rec)*1.15,Y=v=>c.p.y0+c.p.h*(1-v/mx),Yp=v=>c.p.y0+c.p.h*(1-v);
-     c.axis(Y,mx,[0,mx/2,mx]); c.line(Array.from(o.ox),Yp,'#c9d1dc',1.2,'4 3'); c.line(Array.from(o.rec,v=>Math.max(0,v)),Y,'#7d52d8',1.4); c.line(Array.from(o.heat),Y,'#d98a00',1.8); c.line(Array.from(o.coil),Y,'#2b6fd6',1.8);
+     c.axis(Y,mx,[0,mx/2,mx]); c.line(Array.from(o.ox),Yp,'#c9d1dc',1.2,[4,3]); c.line(Array.from(o.rec,v=>Math.max(0,v)),Y,'#7d52d8',1.4); c.line(Array.from(o.heat),Y,'#d98a00',1.8); c.line(Array.from(o.coil),Y,'#2b6fd6',1.8);
      c.leg([['heating coil','#d98a00'],['cooling coil','#2b6fd6'],['wheel recovery','#7d52d8'],['outdoor air share (0–100 %)','#c9d1dc']],104);}},
   {id:'cAir',group:'distribution',title:'Air  °C',label:'Outdoor, intake, supply, extract and exhaust air',show:()=>!!(LIVE.cx&&LIVE.cx.comps.length),
    draw:c=>{const o=LIVE.cx.comps[0],tr=c.tr,Y=v=>c.p.y0+c.p.h*(1-(Math.min(40,Math.max(-10,v))+10)/50); c.axis(Y,40,[-10,0,20,40]);
      c.line(tr.map(r=>r.tout),Y,'#8ea0b8',1.2); c.line(Array.from(o.Tin),Y,'#f0932b',1.4); if(o.mix) c.line(Array.from(o.Tr),Y,'#2b6fd6',1.4); c.line(Array.from(o.Ts),Y,'#1a9a4a',1.8);
-     if(o.hasRec){ c.line(Array.from(o.Tx),Y,'#7d52d8',1.4,'4 3'); c.leg([['outdoor','#8ea0b8'],['intake','#f0932b'],['supply','#1a9a4a'],['exhaust (dashed)','#7d52d8']],104); } else c.leg([['outdoor','#8ea0b8'],['intake','#f0932b'],...(o.mix?[['mixed','#2b6fd6']]:[]),['supply','#1a9a4a']],104);}},
+     if(o.hasRec){ c.line(Array.from(o.Tx),Y,'#7d52d8',1.4,[4,3]); c.leg([['outdoor','#8ea0b8'],['intake','#f0932b'],['supply','#1a9a4a'],['exhaust (dashed)','#7d52d8']],104); } else c.leg([['outdoor','#8ea0b8'],['intake','#f0932b'],...(o.mix?[['mixed','#2b6fd6']]:[]),['supply','#1a9a4a']],104);}},
   {id:'cAirW',group:'distribution',title:'Air humidity  %',label:'Outdoor, supply, extract and exhaust air humidity',show:()=>!!(LIVE.cx&&LIVE.cx.comps.length),
    draw:c=>{const o=LIVE.cx.comps[0],tr=c.tr,Y=v=>c.p.y0+c.p.h*(1-Math.min(100,Math.max(0,v))/100); c.axis(Y,100,[0,50,100]);
      c.line(tr.map((r,i)=>Psy.RH(r.tout,o.Wo[i])),Y,'#8ea0b8',1.2); c.line(Array.from(o.Ts,(T,i)=>Psy.RH(T,o.Ws[i])),Y,'#1a9a4a',1.8); c.line(tr.map(()=>LV_ZONE_RH),Y,'#2b6fd6',1.2);
-     if(o.hasRec) c.line(Array.from(o.Tx,(T,i)=>Psy.RH(T,o.Wx[i])),Y,'#7d52d8',1.4,'4 3');
+     if(o.hasRec) c.line(Array.from(o.Tx,(T,i)=>Psy.RH(T,o.Wx[i])),Y,'#7d52d8',1.4,[4,3]);
      c.leg([['outdoor','#8ea0b8'],['supply','#1a9a4a'],['extract','#2b6fd6']].concat(o.hasRec?[['exhaust (dashed)','#7d52d8']]:[]),104);}}
 );

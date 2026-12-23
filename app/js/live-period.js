@@ -26,7 +26,7 @@ async function lvRunPeriod(n){
     for(let d=0;d<n;d++){
       if(id!==lvPerReq) return;
       P.climate=W[d].key; LIVE.dayOff=W[d].off;
-      const tr=M.power?lvStubDay():liveSim(M),pv=livePv(M,tr),cx=typeof lvCoolAir==='function'?lvCoolAir(M,tr,pv):null,s=M.power?null:LIVE.sum,x=cx?cx.T:null,p=pv&&pv.sum?pv.sum:null;
+      const tr=M.power?lvStubDay():liveSim(M),cx=typeof lvCoolAir==='function'?lvCoolAir(M,tr):null,pv=livePv(M,tr,cx),s=M.power?null:LIVE.sum,x=cx?cx.T:null,p=pv&&pv.sum?pv.sum:null;
       days.push({d,T:W[d].T,key:W[d].key,off:W[d].off,tmin:Math.min(...tr.map(r=>r.tout)),tmax:Math.max(...tr.map(r=>r.tout)),
         eel:s?s.eel:0,qc:s?s.qc:0,fuel:s?s.fuel:0,qs:s?s.qs:0,vol:s?s.vol:0,runH:s?s.runH:0,
         cool:x?x.cool:0,coolEl:x?x.chEl+x.pump:0,airEl:x?x.fan+x.heater:0,gen:p?p.gen:0,imp:p?p.imp:0,exp:p?p.exp:0});

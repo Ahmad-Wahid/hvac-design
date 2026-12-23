@@ -49,7 +49,7 @@ function lvCoolModel(role,adj,cold){
   return {any,comps,loops:lp,sig};
 }
 /* the cooling and air day: returns per-minute traces, day totals and the part badges */
-function lvCoolAir(M,tr,pv){
+function lvCoolAir(M,tr){
   const C=M.cool; if(!C||!C.any) return null;
   const P=LIVE.params,[rise,set,peak]=LV_SUN[P.climate],ps=psyOf(),Z=()=>new Float32Array(1440),cap=u=>Math.max(0,+lvRating(u,'cap')||0);
   const T={ahuH:0,free:0,fan:0,rec:0,recC:0,heater:0,coil:0,cool:0,chEl:0,pump:0,rej:0,heatIn:0,unmet:0,load:0};

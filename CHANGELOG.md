@@ -4,6 +4,8 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 
 ## Unreleased
 
+## v0.1.1 (2026-12-23)
+
 - Commercial systems (#117 to #122): 20 new parts and six starters, in the library only when the building type is Commercial. Every part can be placed, wired and simulated, has its own 3D model and has its ratings in Inspect.
   - Zones and VAV (#117): a Commercial zone with its own area, people, loads, hours and set-points, and VAV boxes with hot-water or electric reheat and a minimum airflow. The commercial air-handling unit can reset its supply-air temperature and its duct static pressure.
   - Dedicated outdoor-air system (#118): energy recovery wheel, and fresh air from people plus floor area (ASHRAE 62.1 style) or cut back by CO₂.
@@ -49,4 +51,7 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 - Fix: a radiator piped to a tap cylinder no longer stops the simulation from drawing; the warning now counts the radiators in one line.
 - One heat source can now charge several tanks. It serves the hot-water cylinder first, then the heating buffer, and the stored-heat gauge of a heating-only tank counts heat above 22 °C.
 - The heat-network and solar-assisted heat-pump starters now call their heating-only tank a "Buffer vessel" instead of "Hot-water cylinder".
+
+## v0.1.0 (2026-12-19)
+
 - 3D model view of the system, with realistic parts, wall routing and live gauges.

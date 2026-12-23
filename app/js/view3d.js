@@ -33,22 +33,24 @@ const LOC_BY_GLYPH={outdoor:['ashp','tower','chiller','gen','xfmr','grid','gasgr
 /* the building is a commercial building (offices, a data hall, a plant) with a flat roof, 4 m storeys and a plant room */
 function locOf(u){ if(u.loc&&LOC3[u.loc]) return u.loc; const d=defOf(u),g=d.glyph;
   if(/^fresh-air intake$/i.test(d.name)) return 'outdoor';   // an intake and an exhaust outlet belong on the outside of the building: the intake beside the plant room, the exhaust on the roof
-  if(/^exhaust-air outlet$/i.test(d.name)) return 'roof';
+  if(/^(exhaust-air outlet|smoke-extract fan)$/i.test(d.name)) return 'roof';   // a smoke-extract fan stands on the roof by its outlet, out of the space that may burn
   if(g==='chiller'&&!/air-cooled/i.test(d.name)) return 'plant';   // a water-cooled chiller is an indoor machine
   if(['tower','chiller','ashp'].includes(g)) return 'roof';   // the heat-rejection plant stands on the flat roof
   for(const k in LOC_BY_GLYPH) if(LOC_BY_GLYPH[k].includes(g)) return k; return 'plant'; }
 /* Which room a part of the living space goes in: the room chosen in Inspect (u.room), else the room its name says ("Meeting room", "Office 2"), else
    terminals (radiators, indoor units, beams, zones, grilles) are shared out over the rooms, bigger rooms taking more, and the rest goes in the open office.
    A diffuser or grille goes with the zone it is piped to. */
-const ROOM3={office:'Open office',reception:'Reception',meeting:'Meeting room'},ROOM_SHARE={office:3,reception:2,meeting:1};
+const ROOM3={office:'Open office',reception:'Reception',meeting:'Meeting room',kitchen:'Kitchen'},ROOM_SHARE={office:3,reception:2,meeting:1};
 const SPREAD3=['zone','rad','panelrad','idu','coolbeam','diff','grille','fcu','beam2','vrfi'];
-const roomNamed3=u=>{const n=u.name||''; return ROOM3[u.room]?u.room:/reception|lobby/i.test(n)?'reception':/meeting|conference/i.test(n)?'meeting':/office/i.test(n)?'office':null;};
+/* The kitchen is a room of its own only when the drawing has one: a kitchen hood, a zone named Kitchen, or a part set to it in Inspect. */
+const kitchen3=()=>S.units.some(u=>{ const g=defOf(u).glyph; return locOf(u)==='room'&&(ROOM3[u.room]?u.room==='kitchen':g==='hood'||g==='zone'&&/kitchen/i.test(u.name||'')); });
+const roomNamed3=(u,kit)=>{const n=u.name||''; return ROOM3[u.room]?u.room:kit&&(defOf(u).glyph==='hood'||/kitchen/i.test(n))?'kitchen':/reception|lobby/i.test(n)?'reception':/meeting|conference/i.test(n)?'meeting':/office/i.test(n)?'office':null;};
 function rooms3(){
-  const out={},cnt={},add=(u,r)=>{const g=defOf(u).glyph; out[u.id]=r; (cnt[g]=cnt[g]||{office:0,reception:0,meeting:0})[r]++;},us=S.units.filter(u=>locOf(u)==='room');
-  us.forEach(u=>{const r=roomNamed3(u); if(r) add(u,r);});
+  const out={},cnt={},kit=kitchen3(),add=(u,r)=>{const g=defOf(u).glyph; out[u.id]=r; (cnt[g]=cnt[g]||{office:0,reception:0,meeting:0,kitchen:0})[r]++;},us=S.units.filter(u=>locOf(u)==='room');
+  us.forEach(u=>{const r=roomNamed3(u,kit); if(r) add(u,r);});
   us.filter(u=>!out[u.id]).sort((a,b)=>(defOf(b).glyph==='zone')-(defOf(a).glyph==='zone')).forEach(u=>{ const g=defOf(u).glyph; if(!SPREAD3.includes(g)){add(u,'office');return;}
     if(g==='diff'||g==='grille'){ const z=S.pipes.filter(p=>p.a.u===u.id||p.b.u===u.id).map(p=>unit(p.a.u===u.id?p.b.u:p.a.u)).find(x=>x&&defOf(x).glyph==='zone'&&out[x.id]); if(z){add(u,out[z.id]);return;} }
-    const c=cnt[g]||{office:0,reception:0,meeting:0}; add(u,Object.keys(ROOM3).reduce((a,r)=>c[r]/ROOM_SHARE[r]<c[a]/ROOM_SHARE[a]?r:a)); });
+    const c=cnt[g]||{office:0,reception:0,meeting:0}; add(u,Object.keys(ROOM_SHARE).reduce((a,r)=>c[r]/ROOM_SHARE[r]<c[a]/ROOM_SHARE[a]?r:a)); });
   return out;
 }
 const SITE={wall:250,storey:4000,pitch:0,com:true};
@@ -63,15 +65,15 @@ function siteLayout0(com){
     return {rows,w:Math.max(0,...rows.map(r=>r.w-gap)),d:rows.reduce((a,r)=>a+r.d+900,0)};};   // 900 mm aisle in front of each row
   const onWall=u=>{const d=defOf(u),g=d.glyph;return WALL3.includes(g)&&!(g==='exp'&&/drain|separator/i.test(d.name));};
   const wP=by.plant.filter(onWall),wR=by.room.filter(onWall),wD=us=>Math.max(0,...us.map(u=>fp(u).D));
-  const PL=pack(by.plant.filter(u=>!onWall(u)),3600),RM=pack(by.room.filter(u=>!onWall(u)&&!u.nopack),6000),RD={rows:[],w:0,d:wD(wR)+300};
+  const PL=pack(by.plant.filter(u=>!onWall(u)),3600),RO=rooms3(),RM=pack(by.room.filter(u=>!onWall(u)&&!u.nopack&&RO[u.id]!=='kitchen'),6000),RD={rows:[],w:0,d:wD(wR)+300};
   const Wp=Math.max(com?4500:2400,PL.w+2*gap),Wl=Math.max(com?14000:6000,RM.w+2*gap,RD.w+2*gap),Wh=Wp+Wl+3*wl,Dh=Math.max(com?12000:6000,PL.d+600+2*wl+wD(wP)+300,RM.d+RD.d+1200+2*wl);
   const place=(P,x0,yBack,front)=>P.rows.forEach((r,i)=>{const yb=yBack-P.rows.slice(0,i).reduce((a,q)=>a+q.d+900,0);
     r.items.forEach(it=>{const g=defOf(it.u).glyph,y=front?wl+40+P.rows.slice(0,i).reduce((a,q)=>a+q.d+900,0):yb-it.f.fd-40;out[it.u.id]={X:x0+it.x,Y:y,Z:Z_IN[g]||0,W:it.f.W,D:it.f.D,H:it.f.H,ex:it.f.fw,or:{r:0,m:0}};});});
   place(PL,wl+gap,Dh-wl,false);
   /* the rooms, in the building's own coordinates (before the layout is turned round in x) */
-  const RO=rooms3(),hw={W:Wh,D:Dh,Wp,H:SITE.storey,com},RW=roomWalls3(hw),half=RW.t/2,hall=RW.pieces.find(q=>q.f==='y').v,div=(RW.pieces.find(q=>q.f==='x')||{}).v,ox1=Wh-Wp-3*wl;
+  const kit=kitchen3(),hw={W:Wh,D:Dh,Wp,H:SITE.storey,com,kit},RW=roomWalls3(hw),KT=RW.kit,half=RW.t/2,hall=RW.pieces.find(q=>q.f==='y').v,div=(RW.pieces.find(q=>q.f==='x')||{}).v,ox1=Wh-Wp-3*wl;
   const mid=u=>['zone','coolbeam','diff','vav','fcu','beam2','vrfi','hood'].includes(defOf(u).glyph),inR=(k,t)=>by.room.filter(u=>RO[u.id]===k&&!u.nopack&&t(u));
-  RW.rooms.forEach(R=>{ const k=Object.keys(ROOM3).find(q=>ROOM3[q]===R.name),off=k==='office',x0=R.x0===div?div+half:R.x0,x1=R.x1===div?div-half:R.x1===ox1?Wh-Wp-2*wl:R.x1,y0=off?hall+half:R.y0,y1=off?R.y1:hall-half;
+  RW.rooms.forEach(R=>{ const k=Object.keys(ROOM3).find(q=>ROOM3[q]===R.name),off=k==='office',kr=k==='kitchen',x0=R.x0===div?div+half:kr?KT.x+half:R.x0,x1=R.x1===div?div-half:off&&KT?KT.x-half:R.x1===ox1?Wh-Wp-2*wl:R.x1,y0=off?hall+half:kr?KT.y+half:R.y0,y1=off||kr?R.y1:hall-half;
     place(pack(inR(k,u=>!onWall(u)&&!mid(u)),off?6000:x1-x0-2*gap),Wh-(x1-gap),y1,false);      // standing parts, taps and load boxes: along the room's back wall, from the plant-room side
     /* zones, chilled beams and ceiling diffusers: spread evenly about the middle of the room */
     const groups={}; inR(k,mid).forEach(u=>(groups[defOf(u).glyph]=groups[defOf(u).glyph]||[]).push(u));
@@ -80,11 +82,12 @@ function siteLayout0(com){
         out[u.id]={X:Wh-x-f.W,Y:y,Z:Z_IN[defOf(u).glyph]||0,W:f.W,D:f.D,H:f.H,ex:f.W,or:{r:0,m:0}}; }); });
     /* wall-mounted parts: a radiator under a window, everything else on the inner walls clear of the doors. Each stretch of wall takes its share, evenly spaced.
        A stretch: fixed coordinate c of the wall's face along axis ax, the room on side s, from a to b. */
-    const inner=[],win=[]; RW.pieces.forEach(q=>{ if(q.f==='y'){ const a=Math.max(q.a,x0)+200,b=Math.min(q.b,x1)-200; if(b-a>300) inner.push({ax:'x',c:off?hall+half:hall-half,s:off?1:-1,a,b}); }
+    const inner=[],win=[]; RW.pieces.forEach(q=>{ if(!!q.kit!==kr) return; if(kr){ const y=q.f==='y',a=Math.max(q.a,y?x0:y0)+200,b=Math.min(q.b,y?x1:y1)-200; if(b-a>300) inner.push({ax:y?'x':'y',c:y?y0:x0,s:1,a,b}); return; }
+      if(q.f==='y'){ const a=Math.max(q.a,x0)+200,b=Math.min(q.b,x1)-200; if(b-a>300) inner.push({ax:'x',c:off?hall+half:hall-half,s:off?1:-1,a,b}); }
       else if(!off) inner.push({ax:'y',c:R.x1===div?div-half:div+half,s:R.x1===div?-1:1,a:y0+200,b:y1-200}); });
-    if(R.x1===ox1) inner.push({ax:'y',c:x1,s:-1,a:y0+200,b:y1-(off?1400:200)});
+    if(R.x1===ox1) inner.push({ax:'y',c:x1,s:-1,a:(off&&KT?KT.y+half:y0)+200,b:y1-(off&&!KT?1400:200)});
     inner.sort((p,q)=>(q.b-q.a)-(p.b-p.a));
-    openings3_(hw).filter(o=>o.z0>0).forEach(o=>{ if(o.f==='y'){ const back=o.v>Dh/2; if(back===off&&o.lo>=x0&&o.hi<=x1) win.push({ax:'x',c:back?Dh-wl:wl,s:back?-1:1,a:o.lo,b:o.hi}); } else if(R.x0===wl&&o.lo>=y0&&o.hi<=y1) win.push({ax:'y',c:wl,s:1,a:o.lo,b:o.hi}); });
+    openings3_(hw).filter(o=>o.z0>0).forEach(o=>{ if(o.f==='y'){ const back=o.v>Dh/2; if(back===(off||kr)&&o.lo>=x0&&o.hi<=x1) win.push({ax:'x',c:back?Dh-wl:wl,s:back?-1:1,a:o.lo,b:o.hi}); } else if(R.x0===wl&&o.lo>=y0&&o.hi<=y1) win.push({ax:'y',c:wl,s:1,a:o.lo,b:o.hi}); });
     win.sort((p,q)=>(q.ax==='x')-(p.ax==='x')||q.a-p.a);      // the windows nearest the plant room first
     [...inner,...win].forEach(w=>{w.it=[];w.sum=0;});
     const fit=(w,W)=>w.sum+W+250*(w.it.length?w.it.length+1:0)<=w.b-w.a;
@@ -148,7 +151,7 @@ function siteLayout0(com){
         sc+=Math.abs(v.x)+Math.abs(v.y); if(q.dir.x*v.x+q.dir.y*v.y<0) sc+=1500;});   // a nozzle that faces away from its pipe costs a long way round
       if(sc<bs-1){bs=sc;best=or;}}));
     Object.assign(o,at(best));}));
-  out._house={W:Wh,D:Dh,Wp,H:SITE.storey,com,meters:by.outdoor.some(u=>meters.includes(defOf(u).glyph)),buried:by.buried.length>0};
+  out._house={W:Wh,D:Dh,Wp,H:SITE.storey,com,kit,meters:by.outdoor.some(u=>meters.includes(defOf(u).glyph)),buried:by.buried.length>0};
   return out;
 }
 /* the box a unit takes in 3D. site = by location, or where you moved it (its own X/Y/Z); concept = from the schematic. */
@@ -319,7 +322,11 @@ function roomWalls3(h){ const wl=SITE.wall,t=200,ox0=wl,ox1=h.W-h.Wp-3*wl,oy0=wl
     const west=xc<xd; rooms.push({name:west?'Reception':'Meeting room',x0:ox0,x1:xd,y0:oy0,y1:hy},{name:west?'Meeting room':'Reception',x0:xd,x1:ox1,y0:oy0,y1:hy}); }
   else { hall(ox0,ox1); rooms.push({name:'Reception',x0:ox0,x1:ox1,y0:oy0,y1:hy}); }
   rooms.push({name:'Open office',x0:ox0,x1:ox1,y0:hy,y1:oy1});
-  return {t,pieces,rooms,doors}; }
+  /* the kitchen: the back corner of the open office beside the plant room, so its ducts are short; its side wall falls between two windows */
+  let kit=null; if(h.kit){ const n=Math.max(1,Math.floor((ox1-3600-550)/2400)),x=550+n*2400,y=Math.max(hy+2000,oy1-5000),m=(x+ox1)/2; kit={x,y};
+    pieces.push({f:'y',v:y,a:x-t/2,b:m-500,kit:1},{f:'y',v:y,a:m+500,b:ox1,kit:1},{f:'x',v:x,a:y+t/2,b:oy1,kit:1}); doors.push({f:'y',v:y,lo:m-500,hi:m+500,z0:0,z1:2100});
+    rooms[rooms.length-1].lx=(ox0+x)/2; rooms.push({name:'Kitchen',x0:x,x1:ox1,y0:y,y1:oy1}); }
+  return {t,pieces,rooms,doors,kit}; }
 /* every opening a run cannot pass through: the doors between rooms, the entrance door and the windows (the same sizes as drawn in drawHouse) */
 const _op3={}; const openings3=h=>_op3[hkey3(h)]||(_op3[hkey3(h)]=openings3_(h));
 function openings3_(h){ const wl=SITE.wall,lw=h.W-h.Wp-3*wl,xc=(wl+lw)/2,out=[...roomWalls3(h).doors],zw0=h.H/2+200-800,zw1=h.H/2+200+800;
@@ -327,10 +334,10 @@ function openings3_(h){ const wl=SITE.wall,lw=h.W-h.Wp-3*wl,xc=(wl+lw)/2,out=[..
   [wl/2,h.D-wl/2].forEach((v,k)=>{for(let x=wl+600;x+1800<lw;x+=2400){ if(k===0&&Math.abs(x+900-xc)<1900) continue; out.push({f:'y',v,lo:x,hi:x+1800,z0:zw0,z1:zw1}); }});
   for(let y=wl+1200;y+1800<h.D-wl;y+=2400) out.push({f:'x',v:wl/2,lo:y,hi:y+1800,z0:zw0,z1:zw1});
   return out; }
-const _wl3={}; const hkey3=h=>h.W+'|'+h.D+'|'+h.Wp+'|'+h.H;   // the walls depend only on the building's size: worked out once per size
+const _wl3={}; const hkey3=h=>h.W+'|'+h.D+'|'+h.Wp+'|'+h.H+(h.kit?'|k':'');   // the walls depend only on the building's size and whether it has a kitchen: worked out once for each
 function wallLines3(h,d=0){ const k=hkey3(h)+'|'+d; return _wl3[k]||(_wl3[k]=wallLines3_(h,d)); }
 function wallLines3_(h,d=0){ const wl=SITE.wall,x0=wl/2+d,x1=h.W-wl/2-d,y0=wl/2+d,y1=h.D-wl/2-d,xp=h.W-wl*1.5-h.Wp+d;
-  const ox1=h.W-h.Wp-3*wl,G={}; roomWalls3(h).pieces.forEach(q=>{const k=q.f+q.v,g=G[k]||(G[k]={f:q.f,v:q.v+d,lo:1e9,hi:-1e9,inner:true}); g.lo=Math.min(g.lo,q.a<=wl+1?wl/2+d:q.a); g.hi=Math.max(g.hi,q.f==='y'&&q.b>=ox1-1?xp:q.b);});   // one line per wall (door gaps stay on it: a run passes over or under them); ends reach the outer walls
+  const ox1=h.W-h.Wp-3*wl,G={}; roomWalls3(h).pieces.forEach(q=>{const k=q.f+q.v,g=G[k]||(G[k]={f:q.f,v:q.v+d,lo:1e9,hi:-1e9,inner:true}); g.lo=Math.min(g.lo,q.a<=wl+1?wl/2+d:q.kit&&q.f==='x'?q.a-200:q.a); g.hi=Math.max(g.hi,q.f==='y'&&q.b>=ox1-1?xp:q.f==='x'&&q.b>=h.D-wl-1?y1:q.b);});   // one line per wall (door gaps stay on it: a run passes over or under them); ends reach the outer walls
   const inner=Object.values(G);   // the fixed walls between rooms: runs may follow them too, ending in the outer walls
   return [{f:'y',v:y0,lo:x0,hi:x1},{f:'y',v:y1,lo:x0,hi:x1},{f:'x',v:x0,lo:y0,hi:y1},{f:'x',v:x1,lo:y0,hi:y1},{f:'x',v:xp,lo:y0,hi:y1},...inner]; }
 const onLine3=(L,q)=>{const o=L.f==='x'?'y':'x';return Math.abs(q[L.f]-L.v)<1&&q[o]>=L.lo-1&&q[o]<=L.hi+1;};
@@ -546,7 +553,7 @@ function drawHouse(g){
        [o.lo+fw/2,o.hi-fw/2].forEach(fx=>solid(fw,t+30,o.z1,fx,y,o.z1/2,fr,.75)); solid(w-2*fw,t+30,fw,x,y,o.z1-fw/2,fr,.75);
        shell(box(w-2*fw,45,o.z1-fw-10),0xb98a5a,.6,V(x,y,(o.z1-fw)/2+5),0x7a5a38);
        [-1,1].forEach(k=>solid(130,30,25,o.hi-fw-130,y+k*45,1050,0x3a3f47,.95)); });
-     R.rooms.forEach(r=>addLabel(r.name,V((r.x0+r.x1)/2,(r.y0+r.y1)/2,h.H+1400),'zlbl')); }
+     R.rooms.forEach(r=>addLabel(r.name,V(r.lx||(r.x0+r.x1)/2,(r.y0+r.y1)/2,h.H+1400),'zlbl')); }
     shell(box(h.W+120,h.D+120,300),0x8d96a3,.25,V(h.W/2,h.D/2,150));   // plinth
     const ob=S.units.filter(u=>locOf(u)==='outdoor').map(box3),px0=-1500,py0=-3500,px1=Math.max(h.W+1500,...ob.map(q=>q.x1+800)),py1=Math.max(h.D+1500,...ob.map(q=>q.y1+800));
     shell(box(px1-px0,py1-py0,60),0xdfe3d6,.4,V((px0+px1)/2,(py0+py1)/2,-60),0xb9bfae);   // paved apron

@@ -1,8 +1,8 @@
 /* The building a system goes in (S.bt): a house or a commercial building.
    fitIssues() says why a drawing does not suit a building. The limits are rules of thumb for the two buildings of the 3D model, not a load calculation. */
 const BUILDINGS={house:{name:'House',a:'a house'},commercial:{name:'Commercial building',a:'a commercial building'}};
-/* the most one house can take: heat pumps and boilers (kW), cooling (kW), fan airflow (m³/h), PV on the south slope (kWp), grid connection (kW), floor taken by plant (m²) */
-const HOUSE_MAX={hp:20,boiler:35,cool:12,flow:1000,kwp:15,grid:30,floor:6};
+/* the most one house can take: heat pumps and boilers (kW), cooling (kW), fan airflow (m³/h), PV on the south slope (kWp), grid connection (kW), floor taken by plant (m²), buried ice tank (m³) */
+const HOUSE_MAX={hp:20,boiler:35,cool:12,flow:1000,kwp:15,grid:30,floor:6,ice:20};
 /* the least that serves the rooms of the commercial building (about 170 m² at 60 W/m² heating and 70 W/m² cooling, and fresh air for some 30 people) */
 const COM_MIN={area:170,heat:10,cool:12,flow:1000};
 const BIG_GLYPHS=['tower','chiller','abs','ahu','ahuc','server','subsea','ice','elz','h2','green','xfmr'],BIG_NAMES=/VRF|microturbine|seasonal pit/i;
@@ -18,6 +18,7 @@ function fitIssues(bt){
     const over=(v,max,what,unit)=>{ if(v>max) out.push(`${what}: ${n1(v)} ${unit}. A house takes up to about ${max} ${unit}.`); };
     over(hp,HOUSE_MAX.hp,'Heat pumps','kW'); over(boil,HOUSE_MAX.boiler,'Boilers','kW'); over(odu+chill,HOUSE_MAX.cool,'Cooling','kW'); over(flow,HOUSE_MAX.flow,'Airflow of a fan','m³/h');
     over(sum(us.filter(u=>g(u)==='pv'),u=>R(u,'kwp')),HOUSE_MAX.kwp,'Solar PV','kWp'); over(sum(of('grid'),u=>R(u,'gimp')),HOUSE_MAX.grid,'Grid connection','kW');
+    over(sum(of('icetank'),u=>R(u,'icem3')),HOUSE_MAX.ice,'Buried ice tank','m³');
     over(Math.round(sum(us.filter(u=>locOf(u)==='plant'&&!WALL3.includes(g(u))&&!isHdr3(u)),u=>{const d=dimsOf(defOf(u)); return (u.W||d[0])*(u.D||d[1])/1e6;})*10)/10,HOUSE_MAX.floor,'Floor space for the plant','m²');
   } else {
     const under=(v,min,what,unit)=>{ if(v>0&&v<min) out.push(`${what}: ${n1(v)} ${unit}. The rooms (about ${COM_MIN.area} m²) need about ${n1(min)} ${unit}.`); };

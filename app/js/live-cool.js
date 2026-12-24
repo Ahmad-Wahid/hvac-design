@@ -166,7 +166,8 @@ function lvBadges(M){
   (M.circs||[]).forEach((c,j)=>B.push({uid:c.id,at:i=>{const x=tr[i].sh&&tr[i].sh[j]; if(!c.srcs.length) return ['NOT CONNECTED','#b3bcc9','pipe it to a heat pump or boiler, directly or through a pump',false];
     return x&&x.q>0.005?[`${f(x.q,2)} kW`,x.q<x.d-.05?'#d98a00':G,x.q<x.d-.05?`asks ${f(x.d,2)} kW · source busy or too weak at ${f(x.T,0)} °C`:`flow ${f(x.T,0)} °C · room ${f(c.room,0)} °C`,true]:['OFF',GR,x&&x.d>0?`asks ${f(x.d,2)} kW · hot water first`:`outdoor ${f(tr[i].tout)} °C: no heating needed`,false];}}));
   const [rise,set,peak]=LV_SUN[LIVE.params.climate],sunAt=i=>{const h=i/60;return h<=rise||h>=set?0:peak*Math.pow(Math.sin(Math.PI*(h-rise)/(set-rise)),LV_SUN_SHAPE);};
-  (M.hps||[]).forEach((H,k)=>{ if(!H.srcId) return;      // a ground loop, well, sea intake or solar collector that a heat pump draws its heat from
+  lvIceBadges(M,B);
+  (M.hps||[]).forEach((H,k)=>{ if(!H.srcId||H.ice>=0) return;      // a ground loop, well, sea intake or solar collector that a heat pump draws its heat from
     B.push({uid:H.srcId,at:i=>{const T=H.Tsrc!=null?H.Tsrc:tr[i].tout+25*sunAt(i),on=tr[i].hp[k]&&tr[i].hp[k].on; return on?[`SOURCE ${f(T)} °C`,G,'feeds the heat pump',true]:['IDLE',GR,`${f(T)} °C`,false];}});});
   if(pv&&pv.nd) Object.keys(pv.nd).forEach(id=>{const u=unit(id); if(!u) return; const r=SIM[defOf(u).name]||{},a=pv.nd[id];
     B.push({uid:id,at:i=>{const v=a[i]; if(r.r==='elz') return v>.005?[`${f(v,2)} kW`,BL,'making hydrogen from surplus',true]:['IDLE',GR,`hydrogen in store ${f(pv.h2[i],1)} kWh`,false];

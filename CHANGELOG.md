@@ -4,8 +4,12 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 
 ## Unreleased
 
+- Ice-source heat pump (#176): a new part, the Buried ice tank, and a starter, "Ice-source heating loop". A heat pump cools the tank until its water freezes, and an unglazed absorber warms it again from sun and mild air. The brine to the heat pump gets colder as ice thickens on its pipes, so the COP falls with it. At 95 % ice the heat pump stops and the electric backup takes over. You set the tank volume and the ice at start.
+- Simulation: over 7 days, 30 days or a year, the ice in a buried tank carries over from day to day. A year starts with the ice it ends with. Clicking a day replays it with that day's ice.
+- Simulate shows the ice share, water and brine temperature and heat flows of the tank on the part, in a tile, three charts, the day and period summaries, the CSV export and the 3D gauge.
+- Inspect: a note under the COP of water- and ground-source heat pumps says how to enter a brine datasheet value (0 °C source).
 - House: the 3D model has a house again, next to the commercial building. It has a pitched roof, a living room, kitchen, bedroom, bathroom, hall and plant room, windows, doors and a garden. Heat pumps stand outside, PV and collectors lie on the south roof slope, taps and radiators go to their own room, and ducts are 160 mm.
-- Starters: each one opens in the building it fits best. 18 open in the house, with rooms named living room, bedroom, kitchen and bathroom; 13 open in the commercial building.
+- Starters: each one opens in the building it fits best. 19 open in the house, with rooms named living room, bedroom, kitchen and bathroom; 13 open in the commercial building.
 - Building: a menu in the 3D view and in Options moves a system to the other building. When it does not suit that building, such as a chiller or a cooling tower in a house, or 3 kW of radiators in an office building, a warning lists the reasons before the switch, and a note stays on the drawing. The limits are typical values, not a load calculation.
 - Drawings: a saved file keeps its building (`building_type`). An older file opens in the building it fits.
 - Starters: the fans of the recovery ventilation with earth duct now move 300 m³/h, as in a house, instead of 3000 m³/h.

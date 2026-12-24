@@ -145,6 +145,9 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
     tot_vol = sum(t.vol for t in model.tanks) or 1
     tk = [_Tank(t, i, model.hps) for i, t in enumerate(model.tanks)]
     hs = [_Hp() for _ in model.hps]
+    # a heat pump that also serves heating circuits frosts there as well; heat missed in a defrost is made up afterwards (owe, kW x minutes)
+    hc_air = [not h.boiler and any(k in c.srcs for c in model.circs) for k, h in enumerate(model.hps)]
+    owe = [0.0] * nC
 
     ev = []                           # (start, duration, tap index)
     for k, p in enumerate(model.taps):
@@ -225,7 +228,9 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
                     if s.on:
                         s.on_for += 1
                         if s.on_for >= 8 and (not ok or ctrl >= setpoint - 3 * stage or t.T[0] >= setpoint + 3 or t.T[0] >= 59):
-                            s.on, s.off_for, s.def_left, s.run_acc = False, 0, 0, 0
+                            s.on, s.off_for = False, 0
+                            if not hc_air[k]:
+                                s.def_left, s.run_acc = 0, 0
                     else:
                         s.off_for += 1
                         if ok and s.off_for >= 3 and ctrl < setpoint - t.hys - 4 * stage:
@@ -276,19 +281,28 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
             qhc, peh, fuh, coh = [0.0] * nH, [0.0] * nH, [0.0] * nH, [0.0] * nH
             cq, cd, cT = [0.0] * nC, [0.0] * nC, [0.0] * nC
             asks = [c.ua * max(0.0, c.room - HC_GAIN - t_out) for c in model.circs]
+            # defrost, as for a storage: 4 minutes after 45 minutes at full output below 5 C; at part load frost builds up more slowly
+            hcd, avk = [False] * nH, [0.0] * nH
+            for k, s in enumerate(hs):
+                if hc_air[k] and not s.on and s.def_left > 0:
+                    s.def_left -= 1
+                    hcd[k] = dfr[k] = True
+                    peh[k] += 0.22 * model.hps[k].cap
             for j, c in enumerate(model.circs):
-                dem = asks[j]
+                base, late = asks[j], any(hcd[k] for k in c.srcs)
+                dem = base + (owe[j] / 10 if base > 0 and not late else 0.0)
                 tf = c.fmin + (c.fmax - c.fmin) * min(1.0, max(0.0, (HC_MILD - t_out) / (HC_MILD - HC_DESIGN)))
                 rem = dem
-                cd[j], cT[j] = dem, tf
+                cd[j], cT[j] = base, tf
                 for k in c.srcs:
                     H = model.hps[k]
-                    if rem <= 1e-9 or (H.tank >= 0 and hs[k].on):
+                    if rem <= 1e-9 or (H.tank >= 0 and hs[k].on) or hcd[k]:
                         continue
                     if H.boiler:
                         av, ef = H.cap, boiler_eff(tf - 10, H.eff)
                     else:
                         av, cp0 = hp_perf(t_out, tf, H.cap, H.cop)
+                    avk[k] = av
                     later = sum(a for a, o in zip(asks[j + 1:], model.circs[j + 1:]) if k in o.srcs)
                     q = min(max(0.0, av - qhc[k]) * rem / (rem + later), rem)
                     rem -= q
@@ -299,6 +313,13 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
                         peh[k] += q / cp0
                         coh[k] = cp0
                 cq[j] = dem - rem
+                owe[j] = min(30 * base, owe[j] + base - cq[j]) if late else max(0.0, owe[j] - max(0.0, cq[j] - base))
+            if t_out < 5:
+                for k, s in enumerate(hs):
+                    if hc_air[k] and qhc[k] > 0:
+                        s.run_acc += min(1.0, qhc[k] / avk[k])
+                        if s.run_acc >= 45:
+                            s.def_left, s.run_acc = 4, 0
             for k, hh in enumerate(model.hps):          # fuel burnt, after any charge limit
                 pel[k] += peh[k]
                 if not cop[k] > 0:
@@ -340,11 +361,11 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
                             T[k] = 62.0
 
             if rec:
-                run = lambda pi: any(hs[k].on for k in pi.ks) or any(cq[j] > 0 for j in pi.cs)   # a pump turns while its source runs or its circuit is served
+                run = lambda pi: any(hs[k].on for k in pi.ks) or any(cq[j] > 0 or any(hcd[k] for k in model.circs[j].srcs) for j in pi.cs)   # a pump turns while its source runs or its circuit is served
                 pp = [pi.pw if run(pi) else 0.0 for pi in model.pumps]
                 sum_pump = sum(pp)
                 # standby: an idle heat pump and a pump that is not turning still draw standby power
-                sum_sb = (sum(0.0 if (hs[k].on or qhc[k] > 0) else hh.sb for k, hh in enumerate(model.hps))
+                sum_sb = (sum(0.0 if (hs[k].on or qhc[k] > 0 or hcd[k]) else hh.sb for k, hh in enumerate(model.hps))
                           + sum(0.0 if run(pi) else pi.sb for pi in model.pumps))
                 sum_q = sum(qth) + sum(qhc)
                 sum_sh = sum(cq)
@@ -365,7 +386,7 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
                 qc += sum_q / 60
                 esh += sum_sh / 60
                 eshd += sum(cd) / 60
-                run_min += sum(1 for k in range(nH) if qhc[k] > 0 and not hs[k].on)
+                run_min += sum(1 for k in range(nH) if (qhc[k] > 0 or hcd[k]) and not hs[k].on)
                 store = [sum(t.T[k] * model.tanks[ti].vol for ti, t in enumerate(tk)) / tot_vol for k in range(N)]
                 tq = [{"chg": sum(qth[k] for k in t.hps),
                        "dis": qhT[ti] * 4.186 / 60 * max(0.0, top0[ti] - Tm),
@@ -375,7 +396,7 @@ def simulate(model: Model, climate: str = "winter", setpoint: float = 55.0, dema
                 hp_rec = []
                 for k, hh in enumerate(model.hps):
                     w = tk[hh.tank].Tw if hh.tank >= 0 else None
-                    hp_rec.append({"on": hs[k].on or qhc[k] > 0, "defrost": dfr[k], "q": qth[k] + qhc[k], "heating_q": qhc[k], "p": pel[k], "cop": cop[k],
+                    hp_rec.append({"on": hs[k].on or qhc[k] > 0 or hcd[k], "defrost": dfr[k], "q": qth[k] + qhc[k], "heating_q": qhc[k], "p": pel[k], "cop": cop[k],
                                    "starts": hs_starts[k], "limited": chg_lim[k], "eff": eff[k], "fuel": fuel_k[k],
                                    "supply_c": (w + 8 if hs[k].on else w) if w is not None else 20.0})
                 tr.append({"minute": i, "outdoor": t_out, "store": store, "tk": [list(t.T) for t in tk],

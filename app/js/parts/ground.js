@@ -26,9 +26,9 @@ addStarter({name:'Ground-source hot-water loop',desc:'Borehole, brine pump and w
 
 /* How the live demo runs these parts: role, kind and default ratings */
 simParts({
-  'Borehole ground loop':{r:'amb',T:10},
-  'Foundation heat pile':{r:'amb',T:11},
-  'Shallow ground collector':{r:'amb',T:6},
-  'Water well':{r:'amb',T:11},
-  'Screened sea intake':{r:'amb',T:9},
+  'Borehole ground loop':{r:'amb',T:10,d:{cap:10,hcap:10}},
+  'Foundation heat pile':{r:'amb',T:11,d:{cap:10,hcap:10}},
+  'Shallow ground collector':{r:'amb',T:6,d:{cap:10,hcap:10}},
+  'Water well':{r:'amb',T:11,d:{cap:10,hcap:10}},
+  'Screened sea intake':{r:'amb',T:9,d:{cap:10,hcap:10}},
   'Earth-to-air duct':{r:'aduct'}});

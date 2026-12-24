@@ -95,6 +95,7 @@ CASES = {
     "heating_only_underfloor": {"drawing": HEATING_ONLY, "params": {"climate": "cold"}},
     "heating_only_underfloor_weak_hp": {"drawing": with_units(HEATING_ONLY, {"hp": {"cap": 2}, "uf": {"ua": 0.25}}), "params": {"climate": "cold"}},
     "two_circuits_one_pump": {"drawing": with_units(HEATED, None, [_u("uf", UFH, ua=0.1)], [("bus", "uf")]), "params": {"climate": "winter"}},
+    "pump_head_with_circuit": {"drawing": with_units(HEATED, {"pump": {"head": 4, "eff": 60}}, [_u("uf", UFH, ua=0.1)], [("bus", "uf")]), "params": {"climate": "winter"}},
     "boiler_heating_and_hot_water": {"drawing": with_units(BOILER_ONLY, None, [_u("bus", BUS), _u("rc", RAD, ua=0.2)], [("boiler", "bus"), ("bus", "rc")]),
                                      "params": {"climate": "cold"}},
 }

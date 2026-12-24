@@ -100,6 +100,7 @@ EQ_RAW.forEach(eqDef);
 /* How the live demo runs a family part: SIM[name] = {r: role, k: kind, d: default ratings, ...}. A family file fills it with simParts(). */
 const SIM={}; function simParts(o){ Object.assign(SIM,o); }
 const simOf=d=>SIM[d.name]||{};
+/* a starter opens in the building it fits best: bt:'commercial' for large plant, otherwise the house */
 const MORE_TPL=[]; function addStarter(t){ MORE_TPL.push(t); }
 function addParts(rows){ rows.forEach(r=>{ if(!EQ_BY_NAME[r[0]]) eqDef(r).nosim=true; }); }
 

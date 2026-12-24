@@ -16,7 +16,7 @@ addStarter({name:'Micro-CHP with thermal store',desc:'Gas-fired cogeneration eng
   ['ab1','AC bus',1.66667,1.46087,'AC bus']],
  p:[['gg','chp','g'],['chp','pm','w'],['pm','st'],['st','tp'],['st.bot_in','chp.return'],['chp','sb','p'],['ab1.b6','ld.in1','p'],['sb.o2','gr.bus','p'],['ab1.b7','pm.pwr2','p'],
   ['sb.o1','ab1.b1','p']]});
-addStarter({name:'Solar-to-hydrogen island',desc:'PV and battery on a DC bus behind an inverter; surplus runs an electrolyser into a vessel; a fuel-cell stack returns power overnight',
+addStarter({name:'Solar-to-hydrogen island',bt:'commercial',desc:'PV and battery on a DC bus behind an inverter; surplus runs an electrolyser into a vessel; a fuel-cell stack returns power overnight',
  u:[['pv','Solar PV array',0,0],['dcb','DC bus',1,0.6],['inv','Inverter (DC to AC)',2,0],['sb','Switchboard',3,0],['bt','Battery',1,1.6],['el','Water electrolyser',2,1.6],['hv','Hydrogen vessel',3,1.6],['fc','Fuel-cell stack',4,1.6],['ld','Building load',4,0],['ld2','Building load',5,1.6,'Night load']],
  p:[['pv','dcb','d'],['bt','dcb','d'],['el','dcb','d'],['dcb','inv','d'],['inv','sb','p'],['sb','ld','p'],['el','hv','w'],['hv','fc','w'],['fc','ld2','p']]});
 

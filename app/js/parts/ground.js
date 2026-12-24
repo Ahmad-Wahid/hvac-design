@@ -11,8 +11,8 @@ addParts([
 
 
 /* Starter: needs the ground, heat pump, storage and emitter families */
-addStarter({name:'Borehole heating loop',desc:'Ground loop, brine circulator, heat pump, buffer vessel and wall radiators in the open office, the reception and the meeting room, with a pump on their return',
- u:[['bh','Borehole ground loop',0,0.65],['p1','Circulator pump',1,0,'Brine pump'],['hp','Water-loop heat pump',2,0,null,{mir:true}],['p2','Circulator pump',3,0,'Heating pump'],['buf','Buffer vessel',4,0],['p3','Circulator pump',4.53333,0.39,'Radiator return pump',{mir:true}],['r1','Wall radiator',6,-0.7,'Open office radiator',{s:{cap:1.5}}],['r2','Wall radiator',6,0.4,'Reception radiator',{s:{cap:0.9}}],['r3','Wall radiator',6,1.5,'Meeting room radiator',{s:{cap:0.6}}],['gr','Grid connection',2.2,-0.87826],
+addStarter({name:'Borehole heating loop',desc:'Ground loop, brine circulator, heat pump, buffer vessel and wall radiators in the living room, the bedroom and the bathroom, with a pump on their return',
+ u:[['bh','Borehole ground loop',0,0.65],['p1','Circulator pump',1,0,'Brine pump'],['hp','Water-loop heat pump',2,0,null,{mir:true}],['p2','Circulator pump',3,0,'Heating pump'],['buf','Buffer vessel',4,0],['p3','Circulator pump',4.53333,0.39,'Radiator return pump',{mir:true}],['r1','Wall radiator',6,-0.7,'Living room radiator',{s:{cap:1.5}}],['r2','Wall radiator',6,0.4,'Bedroom radiator',{s:{cap:0.9}}],['r3','Wall radiator',6,1.5,'Bathroom radiator',{s:{cap:0.6}}],['gr','Grid connection',2.2,-0.87826],
   ['cb1','Water combiner (3 to 1)',5.46667,0.39,'Heating combiner',{mir:true}],['ab1','AC bus',1.192,-0.87826,'AC bus 1',{mir:true}],['ab2','AC bus',3.192,-0.87826,'AC bus 2']],
  p:[['bh.out','p1','y'],['p1','hp.evap_in','y'],['hp.cond_out','p2'],['p2','buf'],['buf','r1'],['buf','r2'],['buf','r3'],['hp.evap_out','bh.in','y'],['r1.out','cb1.i1','w'],['r2.out','cb1.i2','w'],['r3.out','cb1.i3','w'],['p3.out','buf.bot_in2'],['buf.bot_in','hp.cond_in'],['ab1.b6','p1.pwr','p'],['ab1.b4','hp.pwr','p'],['ab2.b4','p2.pwr','p'],['ab2.b6','p3.pwr','p'],
   ['cb1.out','p3.in','w'],['gr.bus','ab1.b1','p'],['gr.bus2','ab2.b1','p']]});

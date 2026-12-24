@@ -25,7 +25,7 @@ function lvCoolModel(role,adj,cold){
   const pass=LV_PASS.concat('store','cstore'),loops=[],inLoop={};
   S.units.filter(u=>R(u)==='chill').forEach(c=>{
     let L=inLoop[c.id]; if(!L){L={chillers:[],pumps:new Set(),stores:new Set(),loads:new Set(),pipes:new Set()};loops.push(L);}
-    L.chillers.push(c); inLoop[c.id]=L;
+    if(!L.chillers.includes(c)) L.chillers.push(c); inLoop[c.id]=L;      // the walk from an earlier chiller may have met this one already
     const q=[],seen=new Set([c.id]),side=f=>adj[c.id].filter(e=>{const p=pipeById(e.pipe); return liq(p)&&((p.a.u===c.id&&fl(c.id,p.a.p)===f)||(p.b.u===c.id&&fl(c.id,p.b.p)===f));});
     side('c').forEach(e=>{e.pipes.forEach(x=>L.pipes.add(x)); const o=e.to; if(!seen.has(o)){seen.add(o);q.push(o);}});
     while(q.length){ const id=q.shift(),u=unit(id),r=R(u);

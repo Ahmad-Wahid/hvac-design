@@ -4,7 +4,7 @@ function renderStatus(){
   const st=$('#stProj'); if(st) st.textContent=S.name||'Untitled system';
   const c=$('#stCount'); if(c) c.textContent=`${S.units.length} unit${S.units.length===1?'':'s'} · ${S.pipes.length} pipe${S.pipes.length===1?'':'s'}`;
 }
-function renderAll(){ if(typeof liveSync==='function')liveSync(); renderStatus(); render2D(); renderSelection(); if(CFG.view==='3d') build3D(); }
+function renderAll(){ syncBuilding(); if(typeof liveSync==='function')liveSync(); renderStatus(); render2D(); renderSelection(); if(CFG.view==='3d') build3D(); }
 /* the schematic and the 3D model are two views of the same drawing */
 function setView(v){
   CFG.view=v; document.body.classList.toggle('v3',v==='3d'); $('#v2').style.display=v==='2d'?'block':'none'; $('#v3').style.display=v==='3d'?'block':'none';

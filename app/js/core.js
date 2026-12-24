@@ -161,7 +161,7 @@ function loadTemplate(t){
    Air conditions and per-unit ratings give the coil loads, the water flow they need, the pump shaft power and the plant power (load ÷ COP).
    S.psy holds the outdoor air and airflow; on = the calculation runs and Inspect shows each unit's Computed values. */
 const PSY0={on:false,T:32,RH:60,flow:3000,P:101.325};
-const isCom=()=>S.bt==='commercial';      // building type: parts marked com in the library appear only for a commercial building
+const isCom=()=>S.bt==='commercial';      // building type (house or commercial): sets the 3D building; parts marked com in the library appear only for a commercial building
 function psyOf(){ if(!S.psy) S.psy={...PSY0}; return S.psy; }
 /* Psychrometrics (ASHRAE, SI) */
 const Psy = {

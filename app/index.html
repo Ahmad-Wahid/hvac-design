@@ -89,6 +89,7 @@
         <div class="vbar" id="bar3">
           <div class="tbg"><button data-cam="iso">Iso</button><button data-cam="front">Front</button><button data-cam="side">Side</button><button data-cam="plan">Top</button><button data-cam="fit">Frame all</button><button data-cam="proj">Ortho / Persp</button></div>
           <label class="tb">Placement <select id="sel3d" title="Site places each part where it really goes (plant room, rooms, outdoors, roof, underground) and lets you move it; Concept follows the schematic"><option value="site">Site</option><option value="concept">Concept</option></select></label>
+          <label class="tb">Building <select id="bld3" title="The building the system goes in"><option value="house">House</option><option value="commercial">Commercial building</option></select></label>
           <label class="tb">Pipes <select id="pipe3" title="In the walls: pipes and cables go across to the nearest wall and run inside the walls (shown see-through); Exposed: on the surface, the shortest clear way"><option value="hidden">In the walls</option><option value="exposed">Exposed</option></select></label>
           <details class="tb more" id="show3"><summary>Show ▾</summary><div class="menu">
           <div class="ew">Background <select id="bg3" title="Background colour of the 3D view"><option value="light">Light</option><option value="white">White</option><option value="grey">Grey</option><option value="sky">Sky blue</option><option value="dark">Dark</option><option value="black">Black</option></select></div>
@@ -111,6 +112,7 @@
         <canvas class="gizmo" id="gizmo3" width="208" height="208"></canvas>
         <div class="statusline"><span id="st3"></span></div>
       </div>
+      <div id="fitBar" role="status"></div>
       <div class="toast hidden" id="toast"></div>
     </section>
 
@@ -132,6 +134,7 @@
 <div class="modalbg" id="airPanel"><div class="modal" style="width:720px"></div></div>
 <div class="modalbg" id="psyPanel"><div class="modal" style="width:760px"></div></div>
 <div class="modalbg" id="calcPanel"><div class="modal" style="width:820px"></div></div>
+<div class="modalbg" id="fitPanel"><div class="modal" style="width:520px"></div></div>
 <div class="modalbg" id="aboutPanel"><div class="modal" style="width:480px"></div></div>
 <div class="modalbg" id="helpOverlay"><div class="modal"></div></div>
 <div class="ctx" id="ctxMenu"></div>
@@ -174,6 +177,7 @@
 <script src="js/live-com.js"></script>
 <script src="js/live-cool.js"></script>
 <script src="js/live-period.js"></script>
+<script src="js/building.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

@@ -7,6 +7,7 @@ addParts([
 ['Tube-in-tube exchanger','W','phe','',{p:'L25:w=a_in>in,L75:w=a_out>out,R25:w=b_out>out,R75:w=b_in>in',w:52,h:60,grp:'Converters'}],
 ['Immersed plate exchanger','G','phe','',{p:'L25:w=in>in,L75:w=out>out,R50:w=mod>out',w:52,h:60,grp:'Converters'}],
 ['Heat-network interface unit','G','phe','DHS',{p:'L25:w=prim_in>in,L75:w=prim_out>out,R25:w=sec_out>out,R75:w=sec_in>in',w:70,h:64,grp:'Converters'}],
+['Natural cooling box','W','phe','NC',{p:'L25:y=src_in>in,L75:y=src_out>out,R25:w=out>out,R75:w=in>in',w:52,h:60,grp:'Converters'}],
 ['Greywater heat recovery','W','phe','',{p:'L25:w=a_in>in,L75:w=a_out>out,R25:w=b_out>out,R75:w=b_in>in',w:52,h:60,grp:'Converters'}]
 ]);
 
@@ -27,4 +28,5 @@ simParts({
   'Tube-in-tube exchanger':{r:'pass'},
   'Immersed plate exchanger':{r:'pass'},
   'Greywater heat recovery':{r:'pass'},
+  'Natural cooling box':{r:'ncool',d:{cap:5,room:25,hold:12}},
   'Heat-network interface unit':{r:'src',k:'dh',d:{bcap:10,beff:97}}});

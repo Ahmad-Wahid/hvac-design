@@ -28,6 +28,6 @@ simParts({
   'Flat-plate solar collector':{r:'sol',L:0.8,d:{cap:2.5}},
   'Vacuum-tube solar collector':{r:'sol',L:0.3,d:{cap:2.8}},
   'Trough concentrator':{r:'sol',L:0.2,d:{cap:4}},
-  'Unglazed absorber mat':{r:'sol',L:2.5,d:{cap:2}},
+  'Unglazed absorber mat':{r:'sol',L:2.5,d:{cap:2,lk:2.5}},
   'Hybrid PV-thermal panel':{r:'sol',L:1,d:{cap:1.5}},
   'Solar air heater':{r:'aheat',k:'sun',d:{cap:1.5}}});

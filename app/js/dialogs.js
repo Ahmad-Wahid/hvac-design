@@ -114,7 +114,7 @@ const FILE_RATING={cap:'heat_output_kw_at_7c',sb:'standby_power_w',pw:'electric_
   cpw:'converter_rated_power_kw',ceff:'converter_efficiency_percent',gimp:'grid_import_capacity_kw',gexp:'grid_export_limit_kw',pbuy:'buy_price_per_kwh',psell:'sell_price_per_kwh',pcheap:'cheap_buy_price_per_kwh',chfrom:'cheap_period_from_hour',chto:'cheap_period_to_hour',
   use:'building_use_kwh_per_day',sell:'pv_surplus_use',kind:'draw_off_profile',
   ua:'building_heat_loss_kw_per_k',room:'room_setpoint_c',fmax:'flow_temp_at_design_outdoor_c',fmin:'flow_temp_when_mild_c',
-  icem3:'ice_tank_volume_m3',ice0:'ice_at_start_percent'};
+  icem3:'ice_tank_volume_m3',ice0:'ice_at_start_percent',hold:'keep_ice_from_outdoor_c',lk:'air_exchange_percent_per_k'};
 const FILE_VALUE={sell:{bat:'charge_battery_first',sell:'sell_first',never:'never_sell'}};
 const FILE_MEDIUM={w:'water',p:'ac_power',d:'dc_power'};
 const inv=o=>Object.keys(o).reduce((a,k)=>(a[o[k]]=k,a),{});

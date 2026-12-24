@@ -41,7 +41,7 @@ function specFields(u){
   else if(isFan(u)) f=[['Dry-bulb','T',ps.T,'°C'],['Relative humidity','RH',ps.RH,'%'],['Airflow','flow',ps.flow,'m³/h']];
   else if(isCoil(u)) f=[['Leaving temperature','Tl',13,'°C'],['Leaving RH','RHl',95,'%'],['Water ΔT','dT',5,'K']];
   else if(defOf(u).glyph==='ahuc'||COM_FIELDS[defOf(u).name]) f=[];      // its ratings are in the simulation rating block
-  else if(simOf(defOf(u)).r==='ice') f=[];
+  else if(['ice','ncool'].includes(simOf(defOf(u)).r)) f=[];
   else f=[['Rated capacity','cap','','kW']];
   return f;
 }
@@ -51,6 +51,9 @@ function ratingRows(u){
   if(simOf(defOf(u)).r==='hcirc') return heatRows(u);
   if(COM_FIELDS[defOf(u).name]&&defOf(u).glyph!=='ahuc') return comRows(u);      // commercial parts list their fields in parts/commercial.js
   if(simOf(defOf(u)).r==='ice') return iceRows(u);
+  if(simOf(defOf(u)).r==='ncool') return ncRows(u);
+  if((simOf(defOf(u)).d||{}).lk!==undefined) return `<div class="small muted" style="margin-top:6px">Simulation rating · absorber</div><div class="fieldrow">Heat exchange with the air <input type="number" data-r="lk" min="0.5" max="15" step="0.5" value="${lvRating(u,'lk')}" style="width:70px"> % per K</div>
+    <div class="small muted">Share of the rated capacity that it takes from the air for each K it is colder, and loses for each K it is warmer. A two-layer pipe absorber measured about 6.5 % at 1.5 m/s wind; a flat mat has less. Piped to an ice tank and also to its heat pump, it feeds the heat pump directly whenever it is the warmer source.</div>`;
   if(defOf(u).nosim&&defOf(u).glyph!=='ahuc'&&!isMixBox(u)) return '';   // a part the simulation does not simulate has no live rating
   const g0=defOf(u).glyph,tick=['ashp','boiler','tank','pv','bat'].includes(g0)?`<label class="c" style="margin-top:6px"><input type="checkbox" data-r="plot" ${u.s&&u.s.plot===false?'':'checked'}> Show in the live charts</label>`:'';   // off = this part's line is left out of the simulation's plots
   return tick+ratingRows0(u);
@@ -60,6 +63,13 @@ function iceRows(u){
   const n=(k,lab,unit,min,max,step)=>`<div class="fieldrow">${lab} <input type="number" data-r="${k}" min="${min}" max="${max}" step="${step}" value="${lvRating(u,k)}" style="width:70px"> ${unit}</div>`,V=Math.max(1,+lvRating(u,'icem3')||10);
   return `<div class="small muted" style="margin-top:6px">Simulation rating · ice tank</div>`+n('icem3','Tank volume','m³',1,2000,1)+n('ice0','Ice at start','%',0,LV_ICE_MAX*100,5)+
     `<div class="small muted">Freezing all of it gives about ${Math.round(V*LV_ICE_LAT)} kWh of heat. With 0 % ice the day starts with water at ${LV_ICE_SOIL} °C. The brine to the heat pump gets colder as ice thickens on its pipes, most of all with a large heat pump on a small tank; at ${LV_ICE_BMIN} °C the heat pump turns down. Pipe the right side to a water-to-water heat pump and the left side to an unglazed absorber, each through a pump. At ${LV_ICE_MAX*100} % ice the heat pump stops and an electric heater or boiler on the same system takes over.</div>`;
+}
+/* natural cooling box: what it can do, the room it cools to and when the ice is kept for summer (LV_NC_... in live.js) */
+function ncRows(u){
+  const n=(k,lab,unit,min,max,step)=>`<div class="fieldrow">${lab} <input type="number" data-r="${k}" min="${min}" max="${max}" step="${step}" value="${lvRating(u,k)}" style="width:70px"> ${unit}</div>`;
+  return `<div class="small muted" style="margin-top:6px">Simulation rating · cooling from an ice tank</div>`+n('cap','Largest cooling output','kW',0.5,500,0.5)+n('room','Room when cooling','°C',22,30,0.5)+n('hold','Keep the ice from','°C outdoor',0,30,1)+
+    `<div class="small muted">Pipe the left side to the ice tank's brine, beside the heat pump, and the right side to underfloor loops. When the running mean outdoor temperature is ${LV_NC_ON} °C or more, the loops cool instead of heat: water of ${LV_NC_T} °C goes to the floors, so they stay dry, and their heat melts the ice. Cooling stops when the tank reaches ${LV_NC_TMAX} °C.</div>
+    <div class="small muted" style="margin-top:4px">From the outdoor temperature above, the absorber pauses so that ice is left for summer; it only runs when the tank is nearly frozen. A lower value keeps more ice, but the tank then starts winter colder.</div>`;
 }
 /* heating circuit: a building model (heat loss, room set-point) and a heat curve (flow temperature against outdoor temperature) */
 function heatRows(u){

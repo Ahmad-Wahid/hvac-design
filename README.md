@@ -40,9 +40,17 @@ and air systems (fans, recovery units, earth ducts, coils, duct heaters) run in 
 Each of these parts gets a pill on the drawing with what it does that minute. Drawings with family parts always use the
 browser engine.
 
+### House or commercial building
+
+Every drawing sits in a house or in a commercial building. Each starter opens in the one it fits best: small heat pumps, boilers,
+solar and home ventilation in the house; chillers, VRF, air-handling units and other large plant in the commercial building. The
+Building menu in the 3D view, or Options, moves a system to the other one. If it does not suit that building, the app says why and
+asks before it switches, and a note stays on the drawing. The limits (`app/js/building.js`) are typical values for the two building
+sizes, not a load calculation.
+
 ### Commercial systems
 
-Choose **Options → Building type → Commercial** to see these parts. Each has a starter.
+Choose **Options → Building type → Commercial building** to see these parts. Each has a starter.
 
 - **VAV with reheat:** several zones on one air-handling unit, each with its own load and hours; minimum airflow, supply-air-temperature reset and duct static-pressure reset.
 - **Outdoor-air system:** energy recovery wheel, and fresh air by people and floor area or by CO₂.
@@ -55,7 +63,7 @@ The room and plant models are simple minute-by-minute models for comparing optio
 
 ## The editor
 
-- 3D model (top-bar switch, or the 3D button on phones): every part at its real size in mm, pipes routed in 3D, clash check, size labels, iso/front/side/top cameras. Site placement (the default) puts each part where it really goes in and around a house: outdoor units outside beside the plant room, PV on the south roof slope, meter boxes on the front wall, plant in the plant room, taps and radiators in the rooms, ground loops underground; each part's Location can be changed in Inspect. Wall-mounted parts (inverters, batteries, buses, switchboards, radiators, split units…) hang flush on a wall at their mounting height. Parts are drawn as detailed models of the real equipment. Drag a part (Alt+drag or E/Q for height) and it keeps its new place; moving it out of its area, such as an outdoor heat pump into the house, shows an orange frame and a warning. A Building menu picks a house (the default) or a commercial building (flat roof, roof plant, offices). A Pipes menu chooses runs inside the walls (drawn see-through) or exposed runs. Pipes and wires are routed so they never run along or touch each other; they pass over or under instead. The Show menu also changes the background colour (light, white, grey, sky blue, dark, black). R turns a selected part a quarter turn and F mirrors it; the part then keeps that way (wall-mounted parts only mirror). While the simulation plays, fans, recovery wheels and wind rotors turn whenever their part is running. Flow arrows (Show menu) animate the flow only in pipes and wires that carry flow in the running simulation, as on the schematic. Concept placement follows the schematic. Each heat store carries a state-of-charge gauge on its front that the simulation fills (the same stored-heat % as the dashboard; a cold store on a chilled-water loop shows its cold charge, full at 6 °C and empty at 12 °C, with the loop temperature). The Show menu can also show a performance readout. three.js and three-mesh-bvh load from a CDN as ES modules the first time the view opens (the import map in `app/index.html` names the versions).
+- 3D model (top-bar switch, or the 3D button on phones): every part at its real size in mm, pipes routed in 3D, clash check, size labels, iso/front/side/top cameras. Site placement (the default) puts each part where it really goes in and around a house: or a commercial building: outdoor units outside beside the plant room (on the flat roof of a commercial building), PV on the south roof slope, meter boxes on the front wall, plant in the plant room, taps and radiators in the rooms, ground loops underground; each part's Location can be changed in Inspect. Wall-mounted parts (inverters, batteries, buses, switchboards, radiators, split units…) hang flush on a wall at their mounting height. Parts are drawn as detailed models of the real equipment. Drag a part (Alt+drag or E/Q for height) and it keeps its new place; moving it out of its area, such as an outdoor heat pump into the house, shows an orange frame and a warning. A Building menu picks a house (pitched roof, living room, kitchen, bedroom, bathroom, hall) or a commercial building (flat roof, roof plant, offices). A Pipes menu chooses runs inside the walls (drawn see-through) or exposed runs. Pipes and wires are routed so they never run along or touch each other; they pass over or under instead. The Show menu also changes the background colour (light, white, grey, sky blue, dark, black). R turns a selected part a quarter turn and F mirrors it; the part then keeps that way (wall-mounted parts only mirror). While the simulation plays, fans, recovery wheels and wind rotors turn whenever their part is running. Flow arrows (Show menu) animate the flow only in pipes and wires that carry flow in the running simulation, as on the schematic. Concept placement follows the schematic. Each heat store carries a state-of-charge gauge on its front that the simulation fills (the same stored-heat % as the dashboard; a cold store on a chilled-water loop shows its cold charge, full at 6 °C and empty at 12 °C, with the loop temperature). The Show menu can also show a performance readout. three.js and three-mesh-bvh load from a CDN as ES modules the first time the view opens (the import map in `app/index.html` names the versions).
 - Click two nozzles to connect; right-angle routing that goes around parts and gives every pipe and wire a line of its own, a jump wherever two of them cross without being joined, undo/redo, autosave.
 - Save and open: the Save and Open buttons in the top bar (or <kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>O</kbd>, or drop a file on the page) write and read a `.json` drawing with readable names (`storage_capacity_kwh`, `standing_loss_kwh_per_24h`, `medium: "water"`). Files from before this format (short keys such as `kwh`) still open. On a phone they sit in the **Starter system** menu. Opening is one undo step, and anything the app does not know is skipped and counted. `examples/` has files to try.
 - Ratings in Inspect: rated capacity, COP, pump head and efficiency, fan air state, coil leaving air and water ΔT. Leave a field empty for its default.
@@ -83,6 +91,7 @@ app/
   js/route2d.js     schematic router: a line of its own for every pipe
   js/view2d.js      schematic view
   js/live.js        24 h live simulation
+  js/building.js    house or commercial building: what fits, the warning and the switch
   js/live-com.js    commercial zones, air systems and plant control in the simulation
   js/panels.js      parts library (grouped by role) + inspector
   js/dialogs.js     options, guide, starter popup

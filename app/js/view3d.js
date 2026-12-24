@@ -32,41 +32,47 @@ const isHdr3=u=>['split','comb'].includes(defOf(u).glyph);
 const LOC3={plant:'Plant room',room:'In a room (living space)',outdoor:'Outdoors',roof:'Rooftop',buried:'Underground / buried'};
 const LOC_BY_GLYPH={outdoor:['ashp','tower','chiller','gen','xfmr','grid','gasgrid','ev','intake','green','turb'],roof:['pv','pvt','col'],
   buried:['bhe','ground','well','subsea','pool'],room:['dhw','rad','panelrad','coolbeam','idu','diff','grille','load','zone','trunk','vav','fcu','beam2','vrfi','hood']};
-/* the building is a commercial building (offices, a data hall, a plant) with a flat roof, 4 m storeys and a plant room */
+/* The building comes with the drawing (S.bt): a house with a pitched roof and 2.7 m storeys, or a commercial building (offices, a data hall, a plant) with a flat roof and 4 m storeys. Both have a plant room. */
 function locOf(u){ if(u.loc&&LOC3[u.loc]) return u.loc; const d=defOf(u),g=d.glyph;
   if(/^fresh-air intake$/i.test(d.name)) return 'outdoor';   // an intake and an exhaust outlet belong on the outside of the building: the intake beside the plant room, the exhaust on the roof
   if(/^(exhaust-air outlet|smoke-extract fan)$/i.test(d.name)) return 'roof';   // a smoke-extract fan stands on the roof by its outlet, out of the space that may burn
   if(g==='chiller'&&!/air-cooled/i.test(d.name)) return 'plant';   // a water-cooled chiller is an indoor machine
-  if(['tower','chiller','ashp'].includes(g)) return 'roof';   // the heat-rejection plant stands on the flat roof
+  if(isCom()&&['tower','chiller','ashp'].includes(g)) return 'roof';   // the heat-rejection plant stands on a flat roof; at a house it stands in the garden
   for(const k in LOC_BY_GLYPH) if(LOC_BY_GLYPH[k].includes(g)) return k; return 'plant'; }
 /* Which room a part of the living space goes in: the room chosen in Inspect (u.room), else the room its name says ("Meeting room", "Office 2"), else
    terminals (radiators, indoor units, beams, zones, grilles) are shared out over the rooms, bigger rooms taking more, and the rest goes in the open office.
    A diffuser or grille goes with the zone it is piped to. */
 const ROOM3={office:'Open office',reception:'Reception',meeting:'Meeting room',kitchen:'Kitchen'},ROOM_SHARE={office:3,reception:2,meeting:1};
+/* a house has the same kinds of room under their own names, so a part keeps a fitting room when the building changes, and a bathroom; its kitchen is always there */
+const ROOMH3={office:'Living room',meeting:'Bedroom',kitchen:'Kitchen',bath:'Bathroom',reception:'Hall'},ROOMH_SHARE={office:3,meeting:2,kitchen:1};
+const roomNames3=()=>isCom()?ROOM3:ROOMH3;
 const SPREAD3=['zone','rad','panelrad','idu','coolbeam','diff','grille','fcu','beam2','vrfi'];
 /* The kitchen is a room of its own only when the drawing has one: a kitchen hood, a zone named Kitchen, or a part set to it in Inspect. */
-const kitchen3=()=>S.units.some(u=>{ const g=defOf(u).glyph; return locOf(u)==='room'&&(ROOM3[u.room]?u.room==='kitchen':g==='hood'||g==='zone'&&/kitchen/i.test(u.name||'')); });
-const roomNamed3=(u,kit)=>{const n=u.name||''; return ROOM3[u.room]?u.room:kit&&(defOf(u).glyph==='hood'||/kitchen/i.test(n))?'kitchen':/reception|lobby/i.test(n)?'reception':/meeting|conference/i.test(n)?'meeting':/office/i.test(n)?'office':null;};
+const kitchen3=()=>isCom()&&S.units.some(u=>{ const g=defOf(u).glyph; return locOf(u)==='room'&&(ROOM3[u.room]?u.room==='kitchen':g==='hood'||g==='zone'&&/kitchen/i.test(u.name||'')); });
+const roomNamedH3=u=>{const n=u.name||'',tap=defOf(u).glyph==='dhw'; return ROOMH3[u.room]?u.room:/kitchen/i.test(n)?'kitchen':/bath|shower|toilet/i.test(n)||tap&&u.s&&u.s.kind==='shower'?'bath':/bed|nursery|study|guest|meeting/i.test(n)?'meeting':/hall|entrance|reception/i.test(n)?'reception':/living|lounge|dining|office/i.test(n)?'office':tap||defOf(u).glyph==='hood'?'kitchen':null;};
+const roomNamed3=(u,kit)=>{const n=u.name||''; if(!isCom()) return roomNamedH3(u); return ROOM3[u.room]?u.room:kit&&(defOf(u).glyph==='hood'||/kitchen/i.test(n))?'kitchen':/reception|lobby/i.test(n)?'reception':/meeting|conference/i.test(n)?'meeting':/office/i.test(n)?'office':null;};
 function rooms3(){
-  const out={},cnt={},kit=kitchen3(),add=(u,r)=>{const g=defOf(u).glyph; out[u.id]=r; (cnt[g]=cnt[g]||{office:0,reception:0,meeting:0,kitchen:0})[r]++;},us=S.units.filter(u=>locOf(u)==='room');
+  const none=()=>({office:0,reception:0,meeting:0,kitchen:0,bath:0}),SH=isCom()?ROOM_SHARE:ROOMH_SHARE,out={},cnt={},kit=kitchen3(),add=(u,r)=>{const g=defOf(u).glyph; out[u.id]=r; (cnt[g]=cnt[g]||none())[r]++;},us=S.units.filter(u=>locOf(u)==='room');
   us.forEach(u=>{const r=roomNamed3(u,kit); if(r) add(u,r);});
   us.filter(u=>!out[u.id]).sort((a,b)=>(defOf(b).glyph==='zone')-(defOf(a).glyph==='zone')).forEach(u=>{ const g=defOf(u).glyph; if(!SPREAD3.includes(g)){add(u,'office');return;}
     if(g==='diff'||g==='grille'){ const z=S.pipes.filter(p=>p.a.u===u.id||p.b.u===u.id).map(p=>unit(p.a.u===u.id?p.b.u:p.a.u)).find(x=>x&&defOf(x).glyph==='zone'&&out[x.id]); if(z){add(u,out[z.id]);return;} }
-    const c=cnt[g]||{office:0,reception:0,meeting:0}; add(u,Object.keys(ROOM_SHARE).reduce((a,r)=>c[r]/ROOM_SHARE[r]<c[a]/ROOM_SHARE[a]?r:a)); });
+    const c=cnt[g]||none(); add(u,Object.keys(SH).reduce((a,r)=>c[r]/SH[r]<c[a]/SH[a]?r:a)); });
   return out;
 }
-const SITE={wall:250,storey:4000,pitch:0,com:true};
+const SITE={wall:250,get storey(){return isCom()?4000:2700;},get pitch(){return isCom()?0:35*Math.PI/180;}};
 /* height of a part's underside in its room: radiators 150 mm off the floor, taps at worktop height, wall boxes at eye level */
 const Z_IN={split:2700,comb:2700,vav:2900,fcu:2700,beam2:2700,vrfi:2700,bbox:2400,hood:2000,bat:300,hbus:1200,header:600,exp:1200,panel:600,rad:150,panelrad:150,dhw:900,idu:2050,coolbeam:2350,diff:2450,grille:2350,load:1400,inv:1100,rect:1100,ctrl:1300,emeter:1300,meter:1300,sensor:1500,dcbus:1500,acbus:2100,boiler:400};
+const zIn3=(g,H,d=0)=>Math.min(Z_IN[g]!=null?Z_IN[g]:d,Math.max(0,SITE.storey-H-50));      // ...but always below the ceiling
+const HOUSE_SIZE3={zone:[2600,2200,2400],panelrad:[2000,50,1800]};      // rooms and radiant panels are smaller in a house
 /* Connected parts stand close together, so pipes, ducts and wires stay short. The floor parts of the plant room get the best order for their connections (floorOrder3);
    wall parts, air splitters, roof and outdoor plant each take the free place nearest to what they are piped to (near, in siteLayout0). A duct counts most, a wire least. */
 const PULL3=f=>f==='a'?3:(f==='p'||f==='d')?.35:1;
 let _sl3={},_fo3={};
-function siteLayout(){ const k=JSON.stringify([S.units.map(u=>[u.id,u.name,u.type,u.loc,u.room,u.nopack,u.W,u.D,u.H,u.X,u.Y,u.Z,u.or3,u.s&&u.s.kwp]),S.pipes.map(p=>[p.a,p.b,p.f])]);
-  if(_sl3.k!==k) _sl3={k,v:siteLayout0(true,floorOrder3())}; return _sl3.v; }
+function siteLayout(){ const k=JSON.stringify([isCom(),S.units.map(u=>[u.id,u.name,u.type,u.loc,u.room,u.nopack,u.W,u.D,u.H,u.X,u.Y,u.Z,u.or3,u.s&&u.s.kwp,u.s&&u.s.kind]),S.pipes.map(p=>[p.a,p.b,p.f])]);
+  if(_sl3.k!==k) _sl3={k,v:siteLayout0(isCom(),floorOrder3())}; return _sl3.v; }
 /* the order of the floor parts in the plant room: swap and shift them while that brings connected parts closer. It looks only at the connections and sizes, not at parts moved by hand, so dragging one part does not reshuffle the others. */
-function floorOrder3(){ const k=JSON.stringify([S.units.map(u=>[u.id,u.name,u.type,u.loc,u.room,u.nopack,u.W,u.D,u.H]),S.pipes.map(p=>[p.a.u,p.b.u,p.f])]); if(_fo3.k===k) return _fo3.v;
-  const L=siteLayout0(true,null),F=L._floor,ids=F.us.map(u=>u.id),n=ids.length; let v=null;
+function floorOrder3(){ const k=JSON.stringify([isCom(),S.units.map(u=>[u.id,u.name,u.type,u.loc,u.room,u.nopack,u.W,u.D,u.H]),S.pipes.map(p=>[p.a.u,p.b.u,p.f])]); if(_fo3.k===k) return _fo3.v;
+  const L=siteLayout0(isCom(),null),F=L._floor,ids=F.us.map(u=>u.id),n=ids.length; let v=null;
   if(n>1){ const soft={},fix={},on=new Set(ids),pull=[]; S.units.forEach(u=>{ const o=L[u.id]; if(o&&!on.has(u.id)&&locOf(u)==='room') fix[u.id]={x:L._house.W-o.X-o.ex/2,y:o.Y+(o.or&&o.or.r%2?o.W:o.D)/2}; });
     S.pipes.forEach(p=>{ const a=p.a.u,b=p.b.u,w=PULL3(p.f); if(a===b) return; const ha=on.has(a)||fix[a],hb=on.has(b)||fix[b]; if(ha&&hb) pull.push([a,b,w]); else if(ha||hb){ const s=ha?b:a; (soft[s]=soft[s]||[]).push([ha?a:b,w]); } });
     const air=[]; S.pipes.forEach(p=>[[p.a,p.b],[p.b,p.a]].forEach(([a,b])=>{ if(on.has(a.u)&&/^fresh-air intake$/i.test((defOf(unit(b.u))||{}).name||'')) air.push(a.u); }));      // a part with a fresh-air intake likes the outside wall
@@ -75,7 +81,7 @@ function floorOrder3(){ const k=JSON.stringify([S.units.map(u=>[u.id,u.name,u.ty
     v=ids.slice(); let bs=cost(v); for(let r=0,go=true;go&&r<12;r++){ go=false; for(let i=0;i<n;i++) for(let j=0;j<n;j++){ if(i===j) continue; for(const sh of [0,1]){ if(!sh&&j<i) continue; const o=v.slice(); if(sh) o.splice(j,0,o.splice(i,1)[0]); else [o[i],o[j]]=[o[j],o[i]]; const c=cost(o); if(c<bs-1){bs=c;v=o;go=true;} } } } }
   _fo3={k,v}; return v; }
 function siteLayout0(com,order){
-  const wl=SITE.wall,gap=400,out={},fp=u=>{const e=dimsOf(defOf(u)),W=u.W||e[0],D=u.D||e[1],H=u.H||e[2];return {W,D,H,fw:W,fd:D};};   // the schematic's rotation does not turn a part on site: its nozzles are turned to their pipes below
+  const wl=SITE.wall,gap=400,out={},fp=u=>{const e=(!com&&HOUSE_SIZE3[defOf(u).glyph])||dimsOf(defOf(u)),W=u.W||e[0],D=u.D||e[1],H=u.H||e[2];return {W,D,H,fw:W,fd:D};};   // the schematic's rotation does not turn a part on site: its nozzles are turned to their pipes below
   const by={plant:[],room:[],outdoor:[],roof:[],buried:[]}; const hang=[]; S.units.forEach(u=>{const l=locOf(u); if(l==='plant'&&isHdr3(u)&&defOf(u).fluid==='a') hang.push(u); else by[l].push(u);});
   /* shelf packing against a wall: rows along X, the first row against the back wall, the next rows in front of it */
   const pack=(us,maxW)=>{const rows=[];let r=null;us.forEach(u=>{const f=fp(u);if(!r||r.w+f.fw>maxW&&r.items.length){r={w:0,d:0,items:[]};rows.push(r);}r.items.push({u,f,x:r.w});r.w+=f.fw+gap;r.d=Math.max(r.d,f.fd);});
@@ -84,9 +90,9 @@ function siteLayout0(com,order){
   const wP=by.plant.filter(onWall),wR=by.room.filter(onWall),wD=us=>Math.max(0,...us.map(u=>fp(u).D));
   const flr=by.plant.filter(u=>!onWall(u)); if(order) flr.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
   const PL=pack(flr,3600),RO=rooms3(),RM=pack(by.room.filter(u=>!onWall(u)&&!u.nopack&&RO[u.id]!=='kitchen'),6000),RD={rows:[],w:0,d:wD(wR)+300};
-  const Wp=Math.max(com?4500:2400,PL.w+2*gap),Wl=Math.max(com?14000:6000,RM.w+2*gap,RD.w+2*gap),Wh=Wp+Wl+3*wl,Dh=Math.max(com?12000:6000,PL.d+600+2*wl+wD(wP)+300,RM.d+RD.d+1200+2*wl);
+  const Wp=Math.max(com?4500:2400,PL.w+2*gap),Wl=com?Math.max(14000,RM.w+2*gap,RD.w+2*gap):9000,Wh=Wp+Wl+3*wl,Dh=Math.max(com?12000:8000,PL.d+600+2*wl+wD(wP)+300,com?RM.d+RD.d+1200+2*wl:0);      // the rooms of a house keep their size; only its plant room grows
   const place=(P,x0,yBack,front)=>P.rows.forEach((r,i)=>{const yb=yBack-P.rows.slice(0,i).reduce((a,q)=>a+q.d+900,0);
-    r.items.forEach(it=>{const g=defOf(it.u).glyph,y=front?wl+40+P.rows.slice(0,i).reduce((a,q)=>a+q.d+900,0):yb-it.f.fd-40;out[it.u.id]={X:x0+it.x,Y:y,Z:Z_IN[g]||0,W:it.f.W,D:it.f.D,H:it.f.H,ex:it.f.fw,or:{r:0,m:0}};});});
+    r.items.forEach(it=>{const g=defOf(it.u).glyph,y=front?wl+40+P.rows.slice(0,i).reduce((a,q)=>a+q.d+900,0):yb-it.f.fd-40;out[it.u.id]={X:x0+it.x,Y:y,Z:zIn3(g,it.f.H),W:it.f.W,D:it.f.D,H:it.f.H,ex:it.f.fw,or:{r:0,m:0}};});});
   place(PL,wl+gap,Dh-wl,false);
   /* put each part on the free place nearest to the parts it is piped to: the one with the strongest pull first, then each once more now that the others stand.
      cs(u): the places it may take, as {X,Y,Z,or,...}; m: the space kept free around it */
@@ -105,19 +111,21 @@ function siteLayout0(com,order){
   /* the rooms, in the building's own coordinates (before the layout is turned round in x) */
   const kit=kitchen3(),hw={W:Wh,D:Dh,Wp,H:SITE.storey,com,kit},RW=roomWalls3(hw),KT=RW.kit,half=RW.t/2,hall=RW.pieces.find(q=>q.f==='y').v,div=(RW.pieces.find(q=>q.f==='x')||{}).v,ox1=Wh-Wp-3*wl;
   const mid=u=>['zone','coolbeam','diff','vav','fcu','beam2','vrfi','hood'].includes(defOf(u).glyph),inR=(k,t)=>by.room.filter(u=>RO[u.id]===k&&!u.nopack&&t(u));
-  RW.rooms.forEach(R=>{ const k=Object.keys(ROOM3).find(q=>ROOM3[q]===R.name),off=k==='office',kr=k==='kitchen',x0=R.x0===div?div+half:kr?KT.x+half:R.x0,x1=R.x1===div?div-half:off&&KT?KT.x-half:R.x1===ox1?Wh-Wp-2*wl:R.x1,y0=off?hall+half:kr?KT.y+half:R.y0,y1=off||kr?R.y1:hall-half;
-    place(pack(inR(k,u=>!onWall(u)&&!mid(u)),off?6000:x1-x0-2*gap),Wh-(x1-gap),y1,false);      // standing parts, taps and load boxes: along the room's back wall, from the plant-room side
+  RW.rooms.forEach(R=>{ const c=R.clear,k=R.key||Object.keys(ROOM3).find(q=>ROOM3[q]===R.name),off=k==='office',kr=k==='kitchen',x0=c?c.x0:R.x0===div?div+half:kr?KT.x+half:R.x0,x1=c?c.x1:R.x1===div?div-half:off&&KT?KT.x-half:R.x1===ox1?Wh-Wp-2*wl:R.x1,y0=c?c.y0:off?hall+half:kr?KT.y+half:R.y0,y1=c?c.y1:off||kr?R.y1:hall-half;
+    place(pack(inR(k,u=>!onWall(u)&&!mid(u)),off&&com?6000:x1-x0-2*gap),Wh-(x1-gap),y1,false);      // standing parts, taps and load boxes: along the room's back wall, from the plant-room side
     /* zones, chilled beams and ceiling diffusers: spread evenly about the middle of the room */
     const groups={}; inR(k,mid).forEach(u=>(groups[defOf(u).glyph]=groups[defOf(u).glyph]||[]).push(u));
     Object.values(groups).forEach(us=>{ const w=Math.max(...us.map(u=>fp(u).W)),d=Math.max(...us.map(u=>fp(u).D)),cols=Math.max(1,Math.floor((x1-x0-200)/(w+200))),rows=Math.ceil(us.length/cols);
       us.forEach((u,i)=>{ const f=fp(u),r=Math.floor(i/cols),n=r<rows-1?cols:us.length-cols*(rows-1),gx=(x1-x0-n*w)/(n+1),gy=(y1-y0-rows*d)/(rows+1),x=x0+gx+(i%cols)*(w+gx),y=Math.max(y0,y0+gy+r*(d+gy));
-        out[u.id]={X:Wh-x-f.W,Y:y,Z:Z_IN[defOf(u).glyph]||0,W:f.W,D:f.D,H:f.H,ex:f.W,or:{r:0,m:0}}; }); });
+        out[u.id]={X:Wh-x-f.W,Y:y,Z:zIn3(defOf(u).glyph,f.H),W:f.W,D:f.D,H:f.H,ex:f.W,or:{r:0,m:0}}; }); });
     /* wall-mounted parts: a radiator under a window, everything else on the inner walls clear of the doors. Each stretch of wall takes its share, evenly spaced.
        A stretch: fixed coordinate c of the wall's face along axis ax, the room on side s, from a to b. */
-    const inner=[],win=[]; RW.pieces.forEach(q=>{ if(!!q.kit!==kr) return; if(kr){ const y=q.f==='y',a=Math.max(q.a,y?x0:y0)+200,b=Math.min(q.b,y?x1:y1)-200; if(b-a>300) inner.push({ax:y?'x':'y',c:y?y0:x0,s:1,a,b}); return; }
+    const inner=[],win=[],span=(lo,hi,q)=>({a:Math.max(q.a,lo)+200,b:Math.min(q.b,hi)-200});
+    RW.pieces.forEach(q=>{ if(c){ const y=q.f==='y',lo=y?y0:x0,hi=y?y1:x1,s=Math.abs(q.v+half-lo)<1?1:Math.abs(q.v-half-hi)<1?-1:0,w=span(y?x0:y0,y?x1:y1,q); if(s&&w.b-w.a>300) inner.push({ax:y?'x':'y',c:s>0?lo:hi,s,...w}); return; }
+      if(!!q.kit!==kr) return; if(kr){ const y=q.f==='y',a=Math.max(q.a,y?x0:y0)+200,b=Math.min(q.b,y?x1:y1)-200; if(b-a>300) inner.push({ax:y?'x':'y',c:y?y0:x0,s:1,a,b}); return; }
       if(q.f==='y'){ const a=Math.max(q.a,x0)+200,b=Math.min(q.b,x1)-200; if(b-a>300) inner.push({ax:'x',c:off?hall+half:hall-half,s:off?1:-1,a,b}); }
       else if(!off) inner.push({ax:'y',c:R.x1===div?div-half:div+half,s:R.x1===div?-1:1,a:y0+200,b:y1-200}); });
-    if(R.x1===ox1) inner.push({ax:'y',c:x1,s:-1,a:(off&&KT?KT.y+half:y0)+200,b:y1-(off&&!KT?1400:200)});
+    if(R.x1===ox1) inner.push({ax:'y',c:x1,s:-1,a:(off&&KT?KT.y+half:y0)+200,b:y1-(off&&!KT&&com?1400:200)});
     inner.sort((p,q)=>(q.b-q.a)-(p.b-p.a));
     openings3_(hw).filter(o=>o.z0>0).forEach(o=>{ if(o.f==='y'){ const back=o.v>Dh/2; if(back===(off||kr)&&o.lo>=x0&&o.hi<=x1) win.push({ax:'x',c:back?Dh-wl:wl,s:back?-1:1,a:o.lo,b:o.hi}); } else if(R.x0===wl&&o.lo>=y0&&o.hi<=y1) win.push({ax:'y',c:wl,s:1,a:o.lo,b:o.hi}); });
     win.sort((p,q)=>(q.ax==='x')-(p.ax==='x')||q.a-p.a);      // the windows nearest the plant room first
@@ -126,19 +134,19 @@ function siteLayout0(com,order){
     inR(k,onWall).forEach(u=>{ const f=fp(u),under=defOf(u).glyph==='rad',pick=l=>l.filter(w=>fit(w,f.W)).reduce((a,w)=>!a||w.it.length<a.it.length?w:a,null);
       let w=(under&&pick(win))||pick(inner); if(!w){ const top=inner.filter(q=>!q.tier||q.tier===Math.max(0,...inner.map(z=>z.tier||0))),t=Math.max(0,...inner.map(z=>z.tier||0))+1; inner.push(...top.filter(q=>(q.tier||0)===t-1).map(q=>({...q,it:[],sum:0,tier:t}))); w=pick(inner)||inner[inner.length-1]; }      // all full: a second row above the first
       w.it.push({u,f}); w.sum+=f.W; });
-    [...inner,...win].forEach(w=>{ const g=Math.max(50,(w.b-w.a-w.sum)/(w.it.length+1)); let p=w.a+g; w.it.forEach(({u,f})=>{ const gl=defOf(u).glyph,Z=(Z_IN[gl]!=null?Z_IN[gl]:1000)+(w.tier||0)*(f.H+150),x=w.ax==='x'?p:w.s>0?w.c:w.c-f.D,y=w.ax==='y'?p:w.s>0?w.c:w.c-f.D,ex=w.ax==='x'?f.W:f.D;
+    [...inner,...win].forEach(w=>{ const g=Math.max(50,(w.b-w.a-w.sum)/(w.it.length+1)); let p=w.a+g; w.it.forEach(({u,f})=>{ const gl=defOf(u).glyph,Z=zIn3(gl,f.H,1000)+(w.tier||0)*(f.H+150),x=w.ax==='x'?p:w.s>0?w.c:w.c-f.D,y=w.ax==='y'?p:w.s>0?w.c:w.c-f.D,ex=w.ax==='x'?f.W:f.D;
       out[u.id]={X:Wh-x-ex,Y:y,Z,W:f.W,D:f.D,H:f.H,ex,or:{r:w.ax==='x'?(w.s>0?2:0):(w.s>0?1:3),m:0},wall:1}; p+=f.W+g; }); }); });
   /* wall-mounted parts hang flush on a wall of their room, back to the wall, at their mounting height; when a wall is full, the next ones go on the next wall, then a tier higher.
      A wall: fixed coordinate c of its inner face along axis ax, the room on side s, from a to b. Turn r so the part faces into the room (after the layout is mirrored in x). */
   const onWalls=(us,walls)=>{ let wi=0,pos=walls.length?walls[0].a:0,tier=0,tierH=0;
     us.forEach(u=>{const f=fp(u),g=defOf(u).glyph; let w=walls[wi];
       while(pos+f.W>w.b){ wi++; if(wi>=walls.length){wi=0;tier+=tierH+150;tierH=0;} w=walls[wi]; pos=w.a; }
-      const Z=(isHdr3(u)?2000:Z_IN[g]!=null?Z_IN[g]:1000)+tier; tierH=Math.max(tierH,f.H);
+      const Z=(isHdr3(u)?2000:zIn3(g,f.H,1000))+tier; tierH=Math.max(tierH,f.H);
       if(w.ax==='x') out[u.id]={X:pos,Y:w.s>0?w.c:w.c-f.D,Z,W:f.W,D:f.D,H:f.H,ex:f.W,or:{r:w.s>0?2:0,m:0},wall:1};
       else out[u.id]={X:w.s>0?w.c:w.c-f.D,Y:pos,Z,W:f.W,D:f.D,H:f.H,ex:f.D,or:{r:w.s>0?3:1,m:0},wall:1};
       pos+=f.W+250;}); };
   const PW=[{ax:'x',c:wl,s:1,a:wl+gap,b:wl+Wp-gap},{ax:'y',c:wl,s:1,a:wl+700,b:Dh-wl-gap},{ax:'y',c:wl+Wp,s:-1,a:wl+700,b:Dh-wl-gap}];
-  take(flr); const lostW=near(wP,u=>{ const f=fp(u),g=defOf(u).glyph,Z=isHdr3(u)?2000:Z_IN[g]!=null?Z_IN[g]:1000; return PW.flatMap(w=>steps(w.a,w.b-f.W,150).map(t=>w.ax==='x'?{X:t,Y:w.c,Z,W:f.W,D:f.D,H:f.H,ex:f.W,or:{r:2,m:0},wall:1}:{X:w.s>0?w.c:w.c-f.D,Y:t,Z,W:f.W,D:f.D,H:f.H,ex:f.D,or:{r:w.s>0?3:1,m:0},wall:1})); },300);
+  take(flr); const lostW=near(wP,u=>{ const f=fp(u),g=defOf(u).glyph,Z=isHdr3(u)?2000:zIn3(g,f.H,1000); return PW.flatMap(w=>steps(w.a,w.b-f.W,150).map(t=>w.ax==='x'?{X:t,Y:w.c,Z,W:f.W,D:f.D,H:f.H,ex:f.W,or:{r:2,m:0},wall:1}:{X:w.s>0?w.c:w.c-f.D,Y:t,Z,W:f.W,D:f.D,H:f.H,ex:f.D,or:{r:w.s>0?3:1,m:0},wall:1})); },300);
   if(lostW.length) onWalls(lostW,PW.slice(0,2).concat({...PW[2],b:Dh-wl-PL.d}));   // plant room: front wall, end wall, the wall to the living space
   /* outdoors: air units on the side wall next to the plant room (300 mm clear of the wall, on a 150 mm plinth); meter boxes on the front wall 500 mm up */
   let oy=Dh-300,ox=-300; const meters=['grid','gasgrid','ev'];
@@ -176,8 +184,8 @@ function siteLayout0(com,order){
   let bx=ox-2500;
   by.buried.forEach(u=>{const f=fp(u);out[u.id]={X:bx-f.fw,Y:Dh/2-f.fd/2,Z:-f.H-500,W:f.W,D:f.D,H:f.H,ex:f.fw,or:{r:0,m:0}};bx-=f.fw+1000;});
   /* air splitters and combiners take no floor: under the ceiling beside the wall to the rooms, their long side along that wall, one after the other from the back */
-  const lostH=near(hang,u=>{const f=fp(u);return [wl+Wp-900-f.D,wl+Wp-1500-f.D,wl+Wp-2100-f.D].filter(x=>x>=wl+700).flatMap(X=>steps(wl+500,Dh-wl-500-f.W,200).reverse().map(Y=>({X,Y,Z:Z_IN.split,W:f.W,D:f.D,H:f.H,ex:f.D,or:{r:1,m:0}})));},600);
-  let hy=Dh-wl-500,hx=wl+Wp-900; lostH.forEach(u=>{const f=fp(u); if(hy-f.W<wl+300&&hy<Dh-wl-500){hy=Dh-wl-500;hx-=f.D+900;} out[u.id]={X:hx-f.D,Y:hy-f.W,Z:Z_IN.split,W:f.W,D:f.D,H:f.H,ex:f.D,or:{r:1,m:0}}; hy-=f.W+600;});
+  const lostH=near(hang,u=>{const f=fp(u);return [wl+Wp-900-f.D,wl+Wp-1500-f.D,wl+Wp-2100-f.D].filter(x=>x>=wl+700).flatMap(X=>steps(wl+500,Dh-wl-500-f.W,200).reverse().map(Y=>({X,Y,Z:zIn3('split',f.H),W:f.W,D:f.D,H:f.H,ex:f.D,or:{r:1,m:0}})));},600);
+  let hy=Dh-wl-500,hx=wl+Wp-900; lostH.forEach(u=>{const f=fp(u); if(hy-f.W<wl+300&&hy<Dh-wl-500){hy=Dh-wl-500;hx-=f.D+900;} out[u.id]={X:hx-f.D,Y:hy-f.W,Z:zIn3('split',f.H),W:f.W,D:f.D,H:f.H,ex:f.D,or:{r:1,m:0}}; hy-=f.W+600;});
   out._floor={us:flr,at:o=>{ const Q=pack(o.map(unit),3600),r={_d:Q.d}; let d=0; Q.rows.forEach(w=>{ w.items.forEach(it=>{r[it.u.id]={x:wl+gap+it.x+it.f.fw/2,y:Dh-wl-40-d-it.f.fd/2};}); d+=w.d+900; }); return r; }};
   Object.values(out).forEach(o=>{if(o.X!=null)o.X=Wh-o.X-o.ex;});   // laid out from the plant-room end, then turned so the plant room and the outdoor units face the default view
   hang.forEach(u=>{const o=out[u.id]; if(u.X!=null)o.X=u.X; if(u.Y!=null)o.Y=u.Y; if(u.Z!=null)o.Z=u.Z;});      // moved by hand: turned towards its ducts from where it hangs now
@@ -246,8 +254,8 @@ function segHitsBox(a,b,bx){ // axis-aligned segment vs 3D box
    Every pipe and wire runs with right-angle bends. The pipes are routed one after another; each takes the route with the best score:
    short, few bends, not through a part it is not connected to, never along another pipe, and never across a pipe or wire of its own kind
    (runs pass over or under each other at a different height instead). */
-/* One size for each kind in every drawing, whatever the flow: air ducts 250 mm, water and refrigerant pipes 40 mm, wires 16 mm across. */
-const pipeRad3=f=>f==='a'?125:(f==='p'||f==='d')?8:20;   // mm
+/* One size for each kind, whatever the flow: air ducts 250 mm (160 mm in a house), water and refrigerant pipes 40 mm, wires 16 mm across. */
+const pipeRad3=f=>f==='a'?(isCom()?125:80):(f==='p'||f==='d')?8:20;   // mm
 const AX=['x','y','z'];
 const segAxis=(a,b)=>Math.abs(a.x-b.x)>.5?'x':Math.abs(a.y-b.y)>.5?'y':'z';
 /* how two straight runs meet: 'overlap' (one along the other), 'cross' (they touch where they cross), or '' */
@@ -314,7 +322,7 @@ function onAny3(Ls,a,b){ for(const L of Ls) if(onLine3(L,a)&&onLine3(L,b)) retur
 const _bb3={};
 function blockBoxes3(h){ const k=hkey3(h); if(_bb3[k]) return _bb3[k]; const R=roomWalls3(h);   // the doors and windows a run must not pass through, and the solid walls between rooms
   return _bb3[k]={op:openings3(h).map(o=>o.f==='y'?{x0:o.lo,x1:o.hi,y0:o.v-150,y1:o.v+150,z0:o.z0,z1:o.z1}:{x0:o.v-150,x1:o.v+150,y0:o.lo,y1:o.hi,z0:o.z0,z1:o.z1}),
-    sol:R.pieces.map(q=>q.f==='y'?{x0:q.a,x1:q.b,y0:q.v-R.t/2+20,y1:q.v+R.t/2-20,z0:0,z1:h.H}:{x0:q.v-R.t/2+20,x1:q.v+R.t/2-20,y0:q.a,y1:q.b,z0:0,z1:h.H}).concat(R.doors.map(o=>({x0:o.lo,x1:o.hi,y0:o.v-R.t/2+20,y1:o.v+R.t/2-20,z0:o.z1,z1:h.H})))}; }      // the wall above a door is solid too
+    sol:R.pieces.map(q=>q.f==='y'?{x0:q.a,x1:q.b,y0:q.v-R.t/2+20,y1:q.v+R.t/2-20,z0:0,z1:h.H}:{x0:q.v-R.t/2+20,x1:q.v+R.t/2-20,y0:q.a,y1:q.b,z0:0,z1:h.H}).concat(R.doors.map(o=>({x0:o.lo,x1:o.hi,y0:o.v-R.t/2+20,y1:o.v+R.t/2-20,z0:o.z1,z1:h.H})).map((b,i)=>{const o=R.doors[i]; return o.f==='y'?b:{...b,x0:o.v-R.t/2+20,x1:o.v+R.t/2-20,y0:o.lo,y1:o.hi};}))}; }      // the wall above a door is solid too
 /* the end of a duct in a room: a square ceiling diffuser with its cones (supply) or a louvred return grille */
 function ceilingTerminal3(g,pt,ret){ const w=.6,x=pt.x*M3,y=pt.y*M3,z=pt.z*M3;
   const plate=mesh3(boxG(),mt('white'),w,w,.03); plate.position.set(x,y,z-.015); g.add(plate);
@@ -381,7 +389,20 @@ function routeOne(p,done,memo){
 const WDEP3=[0,85,-85];   // depths inside a wall (it is 250 mm thick), so a riser and a run in the same wall pass each other
 /* the walls between rooms, fixed by the building's size: a hall wall across the front strip (35 % of the depth) with a door in each room, and a divider that keeps clear of the entrance door
    (reception beside the door, the meeting room next to it). A piece is a straight run: f = 'y' runs along x at y = v, f = 'x' runs along y at x = v, from a to b. */
-function roomWalls3(h){ const wl=SITE.wall,t=200,ox0=wl,ox1=h.W-h.Wp-3*wl,oy0=wl,oy1=h.D-wl,xc=(ox0+ox1)/2,hy=Math.round(oy0+(oy1-oy0)*.35);
+/* the rooms of a house: bedroom, hall (with the front door) and bathroom at the front, living room and kitchen at the back; bathroom and kitchen lie against the plant room, so their pipes are short.
+   clear: the free floor of a room between its walls. The doors: hall to living room, bedroom and bathroom, living room to kitchen. */
+function houseWalls3(h){ const wl=SITE.wall,t=200,k=t/2,x0=wl,xe=h.W-h.Wp-2*wl,ox1=xe-wl,y0=wl,y1=h.D-wl,hy=Math.round(y0+(y1-y0)*.44),xb=xe-2300,xa=xb-2000,xk=xe-3100;
+  const pieces=[],doors=[],wall=(f,v,a,b,lo,hi)=>{ pieces.push({f,v,a,b:lo},{f,v,a:hi,b}); doors.push({f,v,lo,hi,z0:0,z1:2050}); };
+  wall('y',hy,x0,ox1,xa+150,xa+1050); wall('x',xa,y0,hy+k,hy-1300,hy-400); wall('x',xb,y0,hy+k,hy-1300,hy-400); wall('x',xk,hy-k,y1,hy+1400,hy+2300);
+  const room=(key,a,b,c,d)=>({key,name:ROOMH3[key],x0:a,x1:b,y0:c,y1:d,clear:{x0:a===x0?a:a+k,x1:b===xe?b:b-k,y0:c===y0?c:c+k,y1:d===y1?d:d-k}});
+  return {t,pieces,doors,kit:null,rooms:[room('meeting',x0,xa,y0,hy),room('reception',xa,xb,y0,hy),room('bath',xb,xe,y0,hy),room('office',x0,xk,hy,y1),room('kitchen',xk,xe,hy,y1)]}; }
+function houseOpenings3(h){ const wl=SITE.wall,R=houseWalls3(h),out=[...R.doors],of=k=>R.rooms.find(r=>r.key===k).clear,L=of('office'),K=of('kitchen'),B=of('meeting'),H=of('reception'),W=of('bath');
+  const hole=(f,v,m,w,z0,z1,o)=>out.push({f,v,lo:m-w/2,hi:m+w/2,z0,z1,...o}),mid=(a,b)=>(a+b)/2,front=wl/2,back=h.D-wl/2;
+  hole('y',front,mid(H.x0,H.x1),1000,0,2100,{entry:1}); hole('y',front,mid(B.x0,B.x1),1800,900,2200); hole('y',front,mid(W.x0,W.x1),700,1500,2200);
+  [1,3].forEach(i=>hole('y',back,L.x0+(L.x1-L.x0)*i/4,1600,900,2200)); hole('y',back,mid(K.x0,K.x1),1300,1100,2200);
+  hole('x',wl/2,mid(L.y0,L.y1),1600,900,2200); hole('x',wl/2,mid(B.y0,B.y1),1200,900,2200);
+  return out; }
+function roomWalls3(h){ if(!h.com) return houseWalls3(h); const wl=SITE.wall,t=200,ox0=wl,ox1=h.W-h.Wp-3*wl,oy0=wl,oy1=h.D-wl,xc=(ox0+ox1)/2,hy=Math.round(oy0+(oy1-oy0)*.35);
   const xd=xc+1500<=ox1-3000?xc+2600:xc-1500>=ox0+3000?xc-2600:null,pieces=[],rooms=[];
   const doors=[],hall=(a,b)=>{const m=(a+b)/2,g=Math.min(500,(b-a)/2-200); pieces.push({f:'y',v:hy,a,b:m-g},{f:'y',v:hy,a:m+g,b}); doors.push({f:'y',v:hy,lo:m-g,hi:m+g,z0:0,z1:2100});};   // a hall-wall run with a 1 m door in the middle
   if(xd!=null){ hall(ox0,xd); hall(xd,ox1); pieces.push({f:'x',v:xd,a:oy0,b:hy+t/2});
@@ -395,12 +416,12 @@ function roomWalls3(h){ const wl=SITE.wall,t=200,ox0=wl,ox1=h.W-h.Wp-3*wl,oy0=wl
   return {t,pieces,rooms,doors,kit}; }
 /* every opening a run cannot pass through: the doors between rooms, the entrance door and the windows (the same sizes as drawn in drawHouse) */
 const _op3={}; const openings3=h=>_op3[hkey3(h)]||(_op3[hkey3(h)]=openings3_(h));
-function openings3_(h){ const wl=SITE.wall,lw=h.W-h.Wp-3*wl,xc=(wl+lw)/2,out=[...roomWalls3(h).doors],zw0=h.H/2+200-800,zw1=h.H/2+200+800;
+function openings3_(h){ if(!h.com) return houseOpenings3(h); const wl=SITE.wall,lw=h.W-h.Wp-3*wl,xc=(wl+lw)/2,out=[...roomWalls3(h).doors],zw0=h.H/2+200-800,zw1=h.H/2+200+800;
   out.push({f:'y',v:wl/2,lo:xc-900,hi:xc+900,z0:0,z1:2400});
   [wl/2,h.D-wl/2].forEach((v,k)=>{for(let x=wl+600;x+1800<lw;x+=2400){ if(k===0&&Math.abs(x+900-xc)<1900) continue; out.push({f:'y',v,lo:x,hi:x+1800,z0:zw0,z1:zw1}); }});
   for(let y=wl+1200;y+1800<h.D-wl;y+=2400) out.push({f:'x',v:wl/2,lo:y,hi:y+1800,z0:zw0,z1:zw1});
   return out; }
-const _wl3={}; const hkey3=h=>h.W+'|'+h.D+'|'+h.Wp+'|'+h.H+(h.kit?'|k':'');   // the walls depend only on the building's size and whether it has a kitchen: worked out once for each
+const _wl3={}; const hkey3=h=>h.W+'|'+h.D+'|'+h.Wp+'|'+h.H+(h.kit?'|k':'')+(h.com?'':'|house');   // the walls depend only on the building's size and whether it has a kitchen: worked out once for each
 function wallLines3(h,d=0){ const k=hkey3(h)+'|'+d; return _wl3[k]||(_wl3[k]=wallLines3_(h,d)); }
 function wallLines3_(h,d=0){ const wl=SITE.wall,x0=wl/2+d,x1=h.W-wl/2-d,y0=wl/2+d,y1=h.D-wl/2-d,xp=h.W-wl*1.5-h.Wp+d;
   const ox1=h.W-h.Wp-3*wl,G={}; roomWalls3(h).pieces.forEach(q=>{const k=q.f+q.v,g=G[k]||(G[k]={f:q.f,v:q.v+d,lo:1e9,hi:-1e9,inner:true}); g.lo=Math.min(g.lo,q.a<=wl+1?wl/2+d:q.kit&&q.f==='x'?q.a-200:q.a); g.hi=Math.max(g.hi,q.f==='y'&&q.b>=ox1-1?xp:q.f==='x'&&q.b>=h.D-wl-1?y1:q.b);});   // one line per wall (door gaps stay on it: a run passes over or under them); ends reach the outer walls
@@ -558,6 +579,7 @@ function init3D(){
   LAYER3.forEach(id=>$('#'+id).addEventListener('input',show3));
   if(CFG.mode3d==='dimension') CFG.mode3d='site';   // Dimensioned placement is now part of Site: a moved part keeps its X/Y/Z
   $('#bg3').value=BG3[CFG.bg3]?CFG.bg3:'light'; $('#bg3').onchange=e=>{CFG.bg3=e.target.value;saveCfg();applyBg3();if(T3.g)held3(()=>{ground3();dims3();show3();});}; applyBg3();
+  $('#bld3').onchange=e=>setBuilding(e.target.value);
   $('#pipe3').value=CFG.pipes3||'hidden'; $('#pipe3').onchange=e=>{CFG.pipes3=e.target.value;saveCfg();renderAll();};
   $('#sel3d').value=CFG.mode3d; $('#sel3d').onchange=e=>{CFG.mode3d=e.target.value;saveCfg();renderAll();};
   new ResizeObserver(()=>resize3D()).observe($('#v3'));
@@ -592,12 +614,28 @@ function drawHouse(g){
   shell([h.W*M3,h.D*M3,.05],0xd9d4c7,.5,V(h.W/2,h.D/2,-25));
   shell([h.W*M3,h.D*M3,h.H*M3],0xe9eef5,.10,V(h.W/2,h.D/2,h.H/2));
   shell([wl*M3,(h.D-2*wl)*M3,h.H*M3],0xdfe5ee,.22,V(h.W-wl*1.5-h.Wp,h.D/2,h.H/2));
+  const fr=0x3a4a5e,box=(w,d,ht)=>[w*M3,d*M3,ht*M3];
+  /* rooms: fixed walls (they depend only on the building, never on where parts stand), and the doors between them: the wall closes above a door, with a frame around it and a closed leaf with a handle */
+  const rooms=lz=>{ const R=roomWalls3(h),t=R.t,ox1=h.W-h.Wp-3*wl,xe=h.W-h.Wp-2*wl;      // a wall across the building meets the plant-room wall
+    const along=(f,w,d,ht)=>f==='y'?box(w,d,ht):box(d,w,ht),at=(f,p,v,z)=>f==='y'?V(p,v,z):V(v,p,z);
+    R.pieces.forEach(q=>{ const b=q.f==='y'&&q.b>=ox1-1?xe:q.b; shell(along(q.f,b-q.a,t,h.H),0xdfe5ee,.22,at(q.f,(q.a+b)/2,q.v,h.H/2)); });
+    R.doors.forEach(o=>{ const w=o.hi-o.lo,m=(o.lo+o.hi)/2,fw=60,solid=(l,d,ht,p,v,z,c,op)=>put(along(o.f,l,d,ht),glass3(c,op),at(o.f,p,v,z));
+      shell(along(o.f,w,t,h.H-o.z1),0xdfe5ee,.22,at(o.f,m,o.v,(h.H+o.z1)/2));
+      [o.lo+fw/2,o.hi-fw/2].forEach(p=>solid(fw,t+30,o.z1,p,o.v,o.z1/2,fr,.75)); solid(w-2*fw,t+30,fw,m,o.v,o.z1-fw/2,fr,.75);
+      shell(along(o.f,w-2*fw,45,o.z1-fw-10),0xb98a5a,.6,at(o.f,m,o.v,(o.z1-fw)/2+5),0x7a5a38);
+      [-1,1].forEach(k=>solid(130,30,25,o.hi-fw-130,o.v+k*45,1050,0x3a3f47,.95)); });
+    R.rooms.forEach(r=>addLabel(r.name,V(r.lx||(r.x0+r.x1)/2,(r.y0+r.y1)/2,lz),'zlbl')); };
+  const outdoors=()=>S.units.some(u=>locOf(u)==='outdoor'&&!['grid','gasgrid','ev'].includes(defOf(u).glyph));
+  const ground=c=>{ const ob=S.units.filter(u=>locOf(u)==='outdoor').map(box3),px0=-1500,py0=-3500,px1=Math.max(h.W+1500,...ob.map(q=>q.x1+800)),py1=Math.max(h.D+1500,...ob.map(q=>q.y1+800));
+    shell(box(px1-px0,py1-py0,60),c,.4,V((px0+px1)/2,(py0+py1)/2,-60),0xb9bfae); };
+  const buried=()=>{ if(!h.buried) return; const bs=S.units.filter(u=>locOf(u)==='buried').map(box3),x0=Math.min(...bs.map(q=>q.x0))-600,x1=Math.max(...bs.map(q=>q.x1))+600,y0=Math.min(...bs.map(q=>q.y0))-600,y1=Math.max(...bs.map(q=>q.y1))+600,z0=Math.min(...bs.map(q=>q.z0))-300;
+    shell([(x1-x0)*M3,(y1-y0)*M3,-z0*M3],0x9b7b55,.12,V((x0+x1)/2,(y0+y1)/2,z0/2),0xa08a6a); addLabel('Underground',V((x0+x1)/2,y0,-200),'zlbl'); };
   if(h.com){   // commercial: flat roof slab with a parapet, window bands on the long sides
     shell([h.W*M3,h.D*M3,.25],0x9aa3ae,.28,V(h.W/2,h.D/2,h.H+125));
     [[h.W/2,wl/2,h.W,wl],[h.W/2,h.D-wl/2,h.W,wl]].forEach(([x,y,w,d])=>shell([w*M3,d*M3,1],0xc9ced5,.3,V(x,y,h.H+250+500)));
     [[wl/2,h.D/2],[h.W-wl/2,h.D/2]].forEach(([x,y])=>shell([wl*M3,(h.D-2*wl)*M3,1],0xc9ced5,.3,V(x,y,h.H+250+500)));
     /* facade: framed windows on three sides, a glazed entrance door under a canopy, louvres on the plant room, a plinth and a paved apron */
-    const lw=h.W-h.Wp-3*wl,xc=(wl+lw)/2,fr=0x3a4a5e,box=(w,d,ht)=>[w*M3,d*M3,ht*M3];
+    const lw=h.W-h.Wp-3*wl,xc=(wl+lw)/2;
     const win=(x,y,z,w,d,ht,c)=>shell(box(w,d,ht),c||0x5b8fc7,.38,V(x,y,z),fr,1.4);
     [-2,h.D+2].forEach(y=>{for(let x=wl+600;x+1800<lw;x+=2400){ if(y<0&&Math.abs(x+900-xc)<1900) continue; win(x+900,y,h.H/2+200,1800,40,1600); }});
     for(let y=wl+1200;y+1800<h.D-wl;y+=2400) win(-2,y+900,h.H/2+200,40,1800,1600);   // the west end wall
@@ -608,28 +646,27 @@ function drawHouse(g){
     const lwid=Math.min(2400,Math.max(600,h.Wp-1200)),px=h.W-wl-h.Wp/2;   // plant-room louvres: a grille with slats
     shell(box(lwid,60,1500),0xb8c0cc,.3,V(px,-3,2100),fr);
     for(let i=0;i<7;i++)put(box(lwid-100,90,40),glass3(0x6b7686,.7),V(px,-30,1450+i*200));
-    /* rooms: fixed walls (they depend only on the building, never on where parts stand) */
-    {const R=roomWalls3(h),t=R.t;
-     const ox1=h.W-h.Wp-3*wl,xe=h.W-h.Wp-2*wl;      // a wall across the building meets the plant-room wall
-     R.pieces.forEach(q=>{ const [x0,y0,x1,y1]=q.f==='y'?[q.a,q.v-t/2,q.b>=ox1-1?xe:q.b,q.v+t/2]:[q.v-t/2,q.a,q.v+t/2,q.b];
-       shell(box(x1-x0,y1-y0,h.H),0xdfe5ee,.22,V((x0+x1)/2,(y0+y1)/2,h.H/2)); });
-     /* doors between rooms: the wall closes above the door, with a frame around it and a closed leaf with a handle */
-     const solid=(w,d,ht,x,y,z,c,o)=>put(box(w,d,ht),glass3(c,o),V(x,y,z));
-     R.doors.forEach(o=>{ const w=o.hi-o.lo,x=(o.lo+o.hi)/2,y=o.v,fw=60;
-       shell(box(w,t,h.H-o.z1),0xdfe5ee,.22,V(x,y,(h.H+o.z1)/2));
-       [o.lo+fw/2,o.hi-fw/2].forEach(fx=>solid(fw,t+30,o.z1,fx,y,o.z1/2,fr,.75)); solid(w-2*fw,t+30,fw,x,y,o.z1-fw/2,fr,.75);
-       shell(box(w-2*fw,45,o.z1-fw-10),0xb98a5a,.6,V(x,y,(o.z1-fw)/2+5),0x7a5a38);
-       [-1,1].forEach(k=>solid(130,30,25,o.hi-fw-130,y+k*45,1050,0x3a3f47,.95)); });
-     R.rooms.forEach(r=>addLabel(r.name,V(r.lx||(r.x0+r.x1)/2,(r.y0+r.y1)/2,h.H+1400),'zlbl')); }
+    rooms(h.H+1400);
     shell(box(h.W+120,h.D+120,300),0x8d96a3,.25,V(h.W/2,h.D/2,150));   // plinth
-    const ob=S.units.filter(u=>locOf(u)==='outdoor').map(box3),px0=-1500,py0=-3500,px1=Math.max(h.W+1500,...ob.map(q=>q.x1+800)),py1=Math.max(h.D+1500,...ob.map(q=>q.y1+800));
-    shell(box(px1-px0,py1-py0,60),0xdfe3d6,.4,V((px0+px1)/2,(py0+py1)/2,-60),0xb9bfae);   // paved apron
+    ground(0xdfe3d6);   // paved apron
     addLabel('Plant room',V(h.W-wl-h.Wp/2,wl+400,h.H+1400),'zlbl'); addLabel('South ↓',V(h.W/2,-900,0),'zlbl');
     if(S.units.some(u=>locOf(u)==='roof')) addLabel('Roof plant',V(h.W-1500,h.D-400,h.H+1400),'zlbl');
-    if(S.units.some(u=>locOf(u)==='outdoor'&&!['grid','gasgrid','ev'].includes(defOf(u).glyph))) addLabel('Outdoors',V(h.W+1400,h.D+500,0),'zlbl');
-    if(h.buried){ const bs=S.units.filter(u=>locOf(u)==='buried').map(box3),x0=Math.min(...bs.map(q=>q.x0))-600,x1=Math.max(...bs.map(q=>q.x1))+600,y0=Math.min(...bs.map(q=>q.y0))-600,y1=Math.max(...bs.map(q=>q.y1))+600,z0=Math.min(...bs.map(q=>q.z0))-300;
-      shell([(x1-x0)*M3,(y1-y0)*M3,-z0*M3],0x9b7b55,.12,V((x0+x1)/2,(y0+y1)/2,z0/2),0xa08a6a); addLabel('Underground',V((x0+x1)/2,y0,-200),'zlbl'); }
+    if(outdoors()) addLabel('Outdoors',V(h.W+1400,h.D+500,0),'zlbl');
+    buried();
     return true; }
+  /* a house: windows and a front door with a canopy, a pitched roof with the ridge along the house (the front slope faces south) and wide eaves, a garden */
+  openings3(h).filter(o=>o.v<wl||o.v>h.D-wl).forEach(o=>{ const y=o.f==='y',out=o.v<wl?-2:h.D+2,m=(o.lo+o.hi)/2,w=o.hi-o.lo,ht=o.z1-o.z0,z=(o.z0+o.z1)/2;
+    if(o.entry){ shell(box(w,60,ht),0x8a4f32,.75,V(m,out,z),fr,1.4); put(box(40,60,160),glass3(0x3a3f47,.95),V(o.hi-120,out-40,1050)); shell(box(w+700,900,90),0xb5584a,.45,V(m,-450,2350)); shell(box(w+500,1000,140),0xcfc9bb,.6,V(m,-500,-70)); return; }
+    shell(y?box(w,40,ht):box(40,w,ht),0x5b8fc7,.38,y?V(m,out,z):V(out,m,z),fr,1.4); put(y?box(w+160,130,50):box(130,w+160,50),glass3(0xcfc9bb,.9),y?V(m,out,o.z0-25):V(out,m,o.z0-25)); });
+  rooms(h.H+150);
+  shell(box(h.W+100,h.D+100,250),0x8d96a3,.25,V(h.W/2,h.D/2,125));   // plinth
+  { const e=350,drop=e*Math.tan(SITE.pitch),pts=[[-e,-e,h.H-drop],[h.W+e,-e,h.H-drop],[h.W+e,h.D/2,h.ridge],[-e,h.D/2,h.ridge],[-e,h.D+e,h.H-drop],[h.W+e,h.D+e,h.H-drop]].map(p=>V(...p)),tri=(i,mat)=>{ const q=new THREE.BufferGeometry().setFromPoints(i.map(n=>pts[n])); q.computeVertexNormals(); g.add(new THREE.Mesh(q,mat)); };
+    tri([0,1,2,0,2,3,3,2,5,3,5,4],glass3(0xb5584a,.26)); tri([0,3,4,1,5,2],glass3(0xe9eef5,.18));
+    [[0,1,2,3,0],[3,4,5,2]].forEach(l=>g.add(lineObj(l.map(n=>pts[n]),0x8a4a40))); }
+  ground(0xcfdcbc);   // garden
+  addLabel('Plant room',V(h.W-wl-h.Wp/2,h.D/2,h.H+150),'zlbl'); addLabel('South ↓',V(h.W/2,-1600,0),'zlbl');
+  if(outdoors()) addLabel('Garden',V(h.W+1400,h.D+500,0),'zlbl');
+  buried();
   return true;
 }
 function fit3D(){

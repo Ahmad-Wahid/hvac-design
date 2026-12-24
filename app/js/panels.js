@@ -106,7 +106,7 @@ function place3D(u){
   const autoRoom=(()=>{const k=u.room;delete u.room;const r=rooms3()[u.id];if(k!==undefined)u.room=k;return r;})();
   return `<hr class="sp"><div><b>3D placement</b> <span class="small muted">mm · X/Y = unit corner, Z = height of its underside${CFG.mode3d==='concept'?' · used in Site placement':' · empty = where its location puts it'}</span></div>
     <div class="fieldrow">Location <select data-f="loc"><option value="">Automatic: ${LOC3[auto]}</option>${Object.entries(LOC3).map(([k,t])=>`<option value="${k}"${u.loc===k?' selected':''}>${t}</option>`).join('')}</select></div>${locOf(u)==='room'?`
-    <div class="fieldrow">Room <select data-f="room"><option value="">Automatic: ${ROOM3[autoRoom]}</option>${Object.entries(ROOM3).map(([k,t])=>`<option value="${k}"${u.room===k?' selected':''}>${t}</option>`).join('')}</select></div>`:''}
+    <div class="fieldrow">Room <select data-f="room"><option value="">Automatic: ${roomNames3()[autoRoom]}</option>${Object.entries(roomNames3()).map(([k,t])=>`<option value="${k}"${u.room===k?' selected':''}>${t}</option>`).join('')}</select></div>`:''}
     <div class="fieldrow">X ${nf('X',66)} Y ${nf('Y',66)} Z ${nf('Z',56)}</div>
     <div class="fieldrow">Width ${nf('W',62)} Depth ${nf('D',62)} Height ${nf('H',62)}</div>
     <div class="fieldrow">3D edge weight (px) <input type="number" data-f="outline" min="0.5" max="6" step="0.5" value="${u.outline||''}" placeholder="All" style="width:62px"></div>`;

@@ -2,6 +2,10 @@
 
 Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page.
 
+## Unreleased
+
+- Simulation: a second chiller on the same chilled-water loop is no longer counted twice. This corrects the number of chillers, the load and power of each one, the condenser and secondary pump power, and the primary flow through the decoupler.
+
 ## v0.1.2 (2026-12-23)
 
 - 3D: connected parts now stand close together. The plant room orders its floor parts by their connections, and wall parts, air splitters and roof plant take the free place nearest to what they serve. This keeps pipes, ducts and wires short.

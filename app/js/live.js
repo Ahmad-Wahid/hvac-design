@@ -215,13 +215,14 @@ function liveModel(){
 }
 
 /* ---------------- physics ---------------- */
+const LV_COP_HOT=0.006;   // extra COP loss per K of water above 35 °C, on top of the Carnot curve: fitted to 21 air-source and 23 brine units measured at 35, 45 and 55 °C by the WPZ test centre (EN 14511)
 const LV_COP_REF=0.42*(35+5+273.15)/((35+5)-(7-6));   // the model's COP at 7 °C outdoor air and 35 °C water: what a rated COP is set against
 function lvOutdoor(h,C){return (LIVE.dayOff||0)+C.m+C.a*Math.cos(2*Math.PI*(h-15)/24)+0.8*Math.sin(h*1.3+1);}
 /* heat-pump output (kW) and COP at outdoor temperature Tout and tank-water temperature Tw */
 function lvHpPerf(Tout,Tw,capRated,copRated){
   const Tc=Tw+5,Te=Tout-6;
   const cap=capRated*Math.min(1.25,Math.max(0.5,1+0.028*(Tout-7)))*Math.min(1.1,Math.max(0.7,1-0.008*(Tw-40)));
-  const cop=Math.min(5,Math.max(1.3,0.42*(Tc+273.15)/Math.max(8,Tc-Te)));
+  const cop=Math.min(5,Math.max(1.3,0.42*(Tc+273.15)/Math.max(8,Tc-Te)*(1-LV_COP_HOT*Math.max(0,Tw-35))));
   return {cap,cop:cop*(copRated>0?copRated/LV_COP_REF:1)};   // a rated COP scales the whole curve; blank keeps the model's own
 }
 /* boiler efficiency (share of the fuel's heat that reaches the water) at return-water temperature Tr: the rated value holds up to 30 °C,

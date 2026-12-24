@@ -38,7 +38,7 @@ class Examples(unittest.TestCase):
     def test_the_water_example_runs_in_python(self):
         d = load_drawing(os.path.join(HERE, "examples", "starter.json"))
         r = simulate(build_model(d), "winter")
-        self.assertAlmostEqual(r.summary.electricity_kwh, 6.28, places=2)
+        self.assertAlmostEqual(r.summary.electricity_kwh, 6.48, places=2)
 
     def test_electric_drawing_is_refused_with_a_clear_message(self):
         d = load_drawing(os.path.join(HERE, "examples", "pv-battery.json"))

@@ -4,6 +4,7 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 
 ## Unreleased
 
+- Simulation: a heat pump's COP now falls faster as its water gets hotter: 0.6 % less per °C above 35 °C, which is 6 % less at 45 °C and 12 % less at 55 °C. The old curve was too kind to hot water. The value is fitted to independent test results of 21 air-source and 23 brine heat pumps at 35, 45 and 55 °C (WPZ test centre, EN 14511). Systems that heat water above 35 °C now use more electricity; heat output and results at 35 °C and below stay the same. Browser and Python engine.
 - Simulation: a second chiller on the same chilled-water loop is no longer counted twice. This corrects the number of chillers, the load and power of each one, the condenser and secondary pump power, and the primary flow through the decoupler.
 
 ## v0.1.2 (2026-12-23)

@@ -147,6 +147,8 @@ function model3(u,W,D,H){
   else if(g==='otank') { if(has(/pit|rock/)) { Bz(W,D,H*.92,'concrete',0,0,z0); Bz(W*.96,D*.96,.03,'dark',0,0,zt-H*.08); B(W*.9,D*.9,.02,'water',0,0,zt-H*.11); }
     else main=vessel('steel',{legs:1,bands:1}); }
   else if(g==='ice') { Bz(W,D,H*.9,'blue',0,0,z0); for(let i=1;i<6;i++){B(.03,D+.02,H*.88,'dkgrey',x0+W*i/6,0,z0+H*.45);} Bz(W*1.01,D*1.01,H*.1,'grey',0,0,z0+H*.9); }
+  else if(g==='icetank') { const r=mn(W,D)*.48; main=C(r,H*.9,'concrete','z',0,0,z0+H*.45,36); C(r*1.03,H*.06,'grey','z',0,0,z0+H*.93,36); C(r*.28,H*.1,'dkgrey','z',0,0,zt-H*.02,24);      // a concrete cistern with its lid and manhole; the coils inside do not show
+    for(let i=1;i<5;i++) C(r*1.006,.025,'grey','z',0,0,z0+H*.18*i,36); }
   else if(g==='exp') { if(has(/drain/)) { Bz(W,D,H*.3,'dkgrey',0,0,z0); P(W*.8,D*.8,'perf','+z',0,0,z0+H*.3+.002); }
     else if(has(/separator/)) { const r=mn(W,D)*.3; C(r,H*.6,'steel','z',0,0,0,24); Dome(r,'steel',0,0,H*.3,.5,'+z'); Dome(r,'steel',0,0,-H*.3,.5,'-z'); C(r*.25,H*.12,'brass','z',0,0,zt-H*.06); }
     else vessel('red',{legs:0}); }

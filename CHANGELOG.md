@@ -4,6 +4,10 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 
 ## Unreleased
 
+- Ice-source heat pump (#176): a new part, the Buried ice tank, and a starter, "Ice-source heating loop". A heat pump cools the tank until its water freezes, and an unglazed absorber warms it again from sun and mild air. The brine to the heat pump gets colder as ice thickens on its pipes, so the COP falls with it. At 95 % ice the heat pump stops and the electric backup takes over. You set the tank volume and the ice at start.
+- Simulation: over 7 days, 30 days or a year, the ice in a buried tank carries over from day to day. A year starts with the ice it ends with. Clicking a day replays it with that day's ice.
+- Simulate shows the ice share, water and brine temperature and heat flows of the tank on the part, in a tile, three charts, the day and period summaries, the CSV export and the 3D gauge.
+- Inspect: a note under the COP of water- and ground-source heat pumps says how to enter a brine datasheet value (0 °C source).
 - Simulation: a heat pump's COP now falls faster as its water gets hotter: 0.6 % less per °C above 35 °C, which is 6 % less at 45 °C and 12 % less at 55 °C. The old curve was too kind to hot water. The value is fitted to independent test results of 21 air-source and 23 brine heat pumps at 35, 45 and 55 °C (WPZ test centre, EN 14511). Systems that heat water above 35 °C now use more electricity; heat output and results at 35 °C and below stay the same. Browser and Python engine.
 - Simulation: a second chiller on the same chilled-water loop is no longer counted twice. This corrects the number of chillers, the load and power of each one, the condenser and secondary pump power, and the primary flow through the decoupler.
 

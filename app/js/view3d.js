@@ -11,7 +11,7 @@ const DIM3={box:[600,600,700],pump:[300,300,350],vpump:[300,300,400],subpump:[25
   bhe:[300,300,6000],col:[1700,1000,200],comp:[400,300,400],ctrl:[300,100,200],damper:[300,500,500],diff:[600,600,200],duct:[1000,500,400],eev:[100,100,150],
   elz:[800,500,1000],emeter:[200,100,250],ev:[400,300,1400],exp:[350,350,500],fc:[800,500,900],filter:[200,500,500],gen:[1200,700,900],green:[6000,4000,3000],
   grid:[600,250,700],grille:[600,300,300],ground:[8000,1000,300],h2:[3000,1000,1000],header:[200,200,1500],heater:[500,300,400],humid:[600,500,500],
-  ice:[1500,1500,1800],idu:[900,250,300],intake:[1000,1000,800],inv:[500,200,600],rect:[500,200,600],load:[400,300,400],meter:[150,150,200],panel:[600,200,900],
+  ice:[1500,1500,1800],icetank:[2700,2700,2200],idu:[900,250,300],intake:[1000,1000,800],inv:[500,200,600],rect:[500,200,600],load:[400,300,400],meter:[150,150,200],panel:[600,200,900],
   pv:[1700,1000,40],pvt:[1600,926,1114],sensor:[100,100,150],server:[600,1000,2000],tee:[150,150,150],turb:[600,600,2600],well:[300,300,3000],
   wheel:[500,500,1000],wheelhx:[800,300,800],trunk:[9375,500,400],xfmr:[600,400,700],zone:[4000,3000,2700],bat:[600,300,500],rad:[1000,100,600],panelrad:[3000,50,2000],
   dhw:[200,200,300],pool:[8000,4000,1500],coolbeam:[2400,300,200],subsea:[3000,2500,2500],
@@ -31,7 +31,7 @@ const WALL3=['inv','rect','bat','acbus','dcbus','hbus','panel','ctrl','emeter','
 const isHdr3=u=>['split','comb'].includes(defOf(u).glyph);
 const LOC3={plant:'Plant room',room:'In a room (living space)',outdoor:'Outdoors',roof:'Rooftop',buried:'Underground / buried'};
 const LOC_BY_GLYPH={outdoor:['ashp','tower','chiller','gen','xfmr','grid','gasgrid','ev','intake','green','turb'],roof:['pv','pvt','col'],
-  buried:['bhe','ground','well','subsea','pool'],room:['dhw','rad','panelrad','coolbeam','idu','diff','grille','load','zone','trunk','vav','fcu','beam2','vrfi','hood']};
+  buried:['bhe','ground','well','subsea','pool','icetank'],room:['dhw','rad','panelrad','coolbeam','idu','diff','grille','load','zone','trunk','vav','fcu','beam2','vrfi','hood']};
 /* the building is a commercial building (offices, a data hall, a plant) with a flat roof, 4 m storeys and a plant room */
 function locOf(u){ if(u.loc&&LOC3[u.loc]) return u.loc; const d=defOf(u),g=d.glyph;
   if(/^fresh-air intake$/i.test(d.name)) return 'outdoor';   // an intake and an exhaust outlet belong on the outside of the building: the intake beside the plant room, the exhaust on the roof
@@ -654,11 +654,13 @@ function unitMesh(u){
   else { const r=model3(u,e.W*M3,e.D*M3,e.H*M3); inner=r.grp; main=r.main;   // built in the part's own frame, then turned and mirrored like its nozzles
     const or=e.or||{r:(((u.rot||0)/90)%4+4)%4,m:0}; if(or.m) inner.scale.x=-1; inner.rotation.z=or.r*Math.PI/2; }
   grp.add(inner); inner.traverse(o=>{if(o.isMesh){o.userData.uid=u.id;T3.pick.push(o);ms.push(o);} if(o.userData.spin){const v=o.userData.spin; T3.spins.push({m:o,uid:u.id,ax:new THREE.Vector3(v[0],v[1],v[2]),q0:o.quaternion.clone(),a:0});}});   // fans, wheels and rotors
-  if(['tank','tankc','otank','ice'].includes(g)&&!b.tilt){   // a state-of-charge gauge on the front of the store; the simulation fills it
+  if(['tank','tankc','otank','ice','icetank'].includes(g)&&!b.tilt){   // a state-of-charge gauge on the front of the store; the simulation fills it
     const c=document.createElement('canvas'); c.width=128; c.height=512; const tex=new THREE.CanvasTexture(c); drawGauge3(c,null); tex.anisotropy=4;
     const r=['tank','tankc'].includes(g)||(g==='otank'&&main)?Math.min(e.W,e.D)/2*.97*M3:e.D/2*M3, gh=Math.min(e.H*M3*.5,.9), gw=gh/4;
     const pl=new THREE.Mesh(planeG('+z'),new THREE.MeshBasicMaterial({map:tex})); pl.scale.set(gw,gh,1); pl.rotation.x=Math.PI/2; pl.position.set(0,-r-.012,e.H*M3*.05);
-    if(e.or&&e.or.m) pl.scale.x=-gw; inner.add(pl); T3.liveTex[u.id]={tex,c}; }
+    if(e.or&&e.or.m) pl.scale.x=-gw; inner.add(pl);
+    if(g==='icetank') for(let k=1;k<4;k++){ const q=new THREE.Group(),c2=pl.clone(); q.rotation.z=k*Math.PI/2; q.add(c2); inner.add(q); }      // a round tank turns towards its pipes: the gauge is on all four sides, so one always faces you
+    T3.liveTex[u.id]={tex,c}; }
   T3.unitR.set(u.id,{grp,ms,frame:null}); place3(u); frame3(u);
   return grp;
 }
@@ -860,15 +862,17 @@ function live3D(M,st){
   const cx=typeof LIVE!=='undefined'&&LIVE.cx; ((M.cool&&M.cool.loops)||[]).forEach((L,li)=>{ const o=cx&&cx.loops&&cx.loops[li]; if(!o||!o.Tl) return; const Tl=o.Tl[st.i]; if(!(Tl>-50)) return;
     L.stores.forEach(id=>{ const G=T3.liveTex[id]; if(!G) return; const pct=Math.max(0,Math.min(100,(12-Tl)/6*100)); if(G.last!=null&&Math.abs(G.last-pct)<.2) return;
       G.last=pct; drawGauge3(G.c,pct,'Cold SoC',Tl); G.tex.needsUpdate=true; any=true; }); });
+  ((st.ice&&M.ices)||[]).forEach((I,n)=>{ const G=T3.liveTex[I.id],x=st.ice[n]; if(!G||!x) return; const key=x.f*100+x.T; if(G.last!=null&&Math.abs(G.last-key)<.2) return;
+    G.last=key; drawGauge3(G.c,x.f*100,'Ice',x.T,lvIceCol(x.f)); G.tex.needsUpdate=true; any=true; });      // a buried ice tank: its share of ice and its water temperature
   if(any) T3.needs=true;
 }
 /* the gauge face: SoC heading, the percentage, a bar filled from the bottom (red under 20 %, amber under 45 %, else green); null = no simulation yet */
-function drawGauge3(c,pct,head,Tl){ const x=c.getContext('2d'),W=c.width,H=c.height; x.clearRect(0,0,W,H);
+function drawGauge3(c,pct,head,Tl,col){ const x=c.getContext('2d'),W=c.width,H=c.height; x.clearRect(0,0,W,H);
   x.fillStyle='#0f172a'; x.beginPath(); x.roundRect?x.roundRect(0,0,W,H,18):x.rect(0,0,W,H); x.fill();
   x.fillStyle='#94a3b8'; x.font='bold 26px Inter,Arial,sans-serif'; x.textAlign='center'; x.font=head?'bold 20px Inter,Arial,sans-serif':x.font; x.fillText(head||'SoC',W/2,36);
   x.fillStyle='#fff'; x.font='bold 34px Inter,Arial,sans-serif'; x.fillText(pct==null?'—':Math.round(pct)+'%',W/2,80);
   const t=104,b=Tl!=null?H-56:H-18,bw=56,bx=(W-bw)/2; x.fillStyle='#334155'; x.fillRect(bx,t,bw,b-t);
-  if(pct!=null){ const f=Math.max(0,Math.min(1,pct/100)); x.fillStyle=typeof lvSocCol==='function'?lvSocCol(pct):'#1a9a4a'; x.fillRect(bx,b-(b-t)*f,bw,(b-t)*f); }
+  if(pct!=null){ const f=Math.max(0,Math.min(1,pct/100)); x.fillStyle=col?col:typeof lvSocCol==='function'?lvSocCol(pct):'#1a9a4a'; x.fillRect(bx,b-(b-t)*f,bw,(b-t)*f); }
   x.strokeStyle='#64748b'; x.lineWidth=2; [.25,.5,.75].forEach(q=>{const y=b-(b-t)*q; x.beginPath(); x.moveTo(bx-10,y); x.lineTo(bx,y); x.moveTo(bx+bw,y); x.lineTo(bx+bw+10,y); x.stroke();}); x.strokeRect(bx,t,bw,b-t);
   if(Tl!=null){ x.fillStyle='#7dd3fc'; x.font='bold 24px Inter,Arial,sans-serif'; x.fillText(Tl.toFixed(1)+' °C',W/2,H-20); } }
 function capture3D(){if(!T3)return null;draw3D();const c=document.createElement('canvas');c.width=T3.renderer.domElement.width;c.height=T3.renderer.domElement.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(T3.renderer.domElement,0,0);return c;}

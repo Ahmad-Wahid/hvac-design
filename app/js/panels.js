@@ -41,6 +41,7 @@ function specFields(u){
   else if(isFan(u)) f=[['Dry-bulb','T',ps.T,'°C'],['Relative humidity','RH',ps.RH,'%'],['Airflow','flow',ps.flow,'m³/h']];
   else if(isCoil(u)) f=[['Leaving temperature','Tl',13,'°C'],['Leaving RH','RHl',95,'%'],['Water ΔT','dT',5,'K']];
   else if(defOf(u).glyph==='ahuc'||COM_FIELDS[defOf(u).name]) f=[];      // its ratings are in the simulation rating block
+  else if(simOf(defOf(u)).r==='ice') f=[];
   else f=[['Rated capacity','cap','','kW']];
   return f;
 }
@@ -49,9 +50,16 @@ const EMPTY_SEL='Select a unit or a pipe to edit it. Click a part in the library
 function ratingRows(u){
   if(simOf(defOf(u)).r==='hcirc') return heatRows(u);
   if(COM_FIELDS[defOf(u).name]&&defOf(u).glyph!=='ahuc') return comRows(u);      // commercial parts list their fields in parts/commercial.js
+  if(simOf(defOf(u)).r==='ice') return iceRows(u);
   if(defOf(u).nosim&&defOf(u).glyph!=='ahuc'&&!isMixBox(u)) return '';   // a part the simulation does not simulate has no live rating
   const g0=defOf(u).glyph,tick=['ashp','boiler','tank','pv','bat'].includes(g0)?`<label class="c" style="margin-top:6px"><input type="checkbox" data-r="plot" ${u.s&&u.s.plot===false?'':'checked'}> Show in the live charts</label>`:'';   // off = this part's line is left out of the simulation's plots
   return tick+ratingRows0(u);
+}
+/* buried ice tank: its two settings; the soil and the 95 % limit are fixed (LV_ICE_... in live.js) */
+function iceRows(u){
+  const n=(k,lab,unit,min,max,step)=>`<div class="fieldrow">${lab} <input type="number" data-r="${k}" min="${min}" max="${max}" step="${step}" value="${lvRating(u,k)}" style="width:70px"> ${unit}</div>`,V=Math.max(1,+lvRating(u,'icem3')||10);
+  return `<div class="small muted" style="margin-top:6px">Simulation rating · ice tank</div>`+n('icem3','Tank volume','m³',1,2000,1)+n('ice0','Ice at start','%',0,LV_ICE_MAX*100,5)+
+    `<div class="small muted">Freezing all of it gives about ${Math.round(V*LV_ICE_LAT)} kWh of heat. With 0 % ice the day starts with water at ${LV_ICE_SOIL} °C. The brine to the heat pump gets colder as ice thickens on its pipes, most of all with a large heat pump on a small tank; at ${LV_ICE_BMIN} °C the heat pump turns down. Pipe the right side to a water-to-water heat pump and the left side to an unglazed absorber, each through a pump. At ${LV_ICE_MAX*100} % ice the heat pump stops and an electric heater or boiler on the same system takes over.</div>`;
 }
 /* heating circuit: a building model (heat loss, room set-point) and a heat curve (flow temperature against outdoor temperature) */
 function heatRows(u){
@@ -121,7 +129,7 @@ function renderSelection(){
     <div class="fieldrow"><button class="btn" data-act="rotL">↺ 90°</button><button class="btn" data-act="rotR">↻ 90°</button><button class="btn" data-act="mirror">Mirror</button><button class="btn" data-act="delete">Delete</button></div>
     ${place3D(u)}
     ${specFields(u).length?`<hr class="sp"><div><b>Ratings</b> <span class="small muted">leave empty for the default</span></div>`:''}
-    ${specFields(u).map(([l,k,ph,un])=>`<div class="fieldrow" style="margin:7px 0">${l} <input type="number" data-s="${k}" value="${(u.s&&u.s[k]!==undefined)?u.s[k]:''}" placeholder="${ph}" style="width:62px"> ${un}</div>`).join('')}
+    ${specFields(u).map(([l,k,ph,un])=>`<div class="fieldrow" style="margin:7px 0">${l} <input type="number" data-s="${k}" value="${(u.s&&u.s[k]!==undefined)?u.s[k]:''}" placeholder="${ph}" style="width:62px"> ${un}</div>`).join('')}${simOf(d).k==='hp'?`<div class="small muted">The COP is for a 7 °C source and 35 °C water. Brine datasheets give it at 0 °C (B0/W35): enter about 1.18 × that value, so 4.7 becomes 5.5.</div>`:''}
     ${row&&row.res.length&&psyOf().on?`<div class="small" style="margin-top:6px"><b>Computed</b><br>${row.res.map(([l,v,un,dp])=>`${l} ${fmtRes(v,dp)} ${un}`).join('<br>')}</div>`:''}`;
   } else if(SEL.kind==='pipe'&&pipeById(SEL.id)){
     const p=pipeById(SEL.id); b.className='';

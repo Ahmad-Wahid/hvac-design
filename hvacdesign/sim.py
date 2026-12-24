@@ -17,6 +17,7 @@ def outdoor(hour: float, climate: dict) -> float:
     return climate["mean"] + climate["amp"] * math.cos(2 * math.pi * (hour - 15) / 24) + 0.8 * math.sin(hour * 1.3 + 1)
 
 
+COP_HOT = 0.006   # extra COP loss per K of water above 35 C (see LV_COP_HOT in app/js/live.js)
 COP_REF = 0.42 * (35 + 5 + 273.15) / ((35 + 5) - (7 - 6))   # the model's COP at 7 C air and 35 C water
 
 
@@ -25,7 +26,7 @@ def hp_perf(t_out: float, t_water: float, cap_rated: float, cop_rated: float = 0
     tc, te = t_water + 5, t_out - 6
     cap = (cap_rated * min(1.25, max(0.5, 1 + 0.028 * (t_out - 7)))
            * min(1.1, max(0.7, 1 - 0.008 * (t_water - 40))))
-    cop = min(5.0, max(1.3, 0.42 * (tc + 273.15) / max(8.0, tc - te)))
+    cop = min(5.0, max(1.3, 0.42 * (tc + 273.15) / max(8.0, tc - te) * (1 - COP_HOT * max(0.0, t_water - 35))))
     return cap, cop * (cop_rated / COP_REF if cop_rated > 0 else 1.0)
 
 

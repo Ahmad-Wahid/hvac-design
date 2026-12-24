@@ -40,7 +40,7 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 6.282098888743905,
+   "electricity_kwh": 6.482821414413471,
    "pumps_kwh": 0.2724999999999995,
    "standby_kwh": 0.20405000000000129,
    "fuel_kwh": 0,
@@ -49,9 +49,11 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 16.355804454774695,
-   "spf": 2.6035573053586574,
+   "spf": 2.522945398188865,
    "tap_water_l": 375,
    "tap_heat_kwh": 14.825416666666667,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 3,
    "standing_loss_kwh": 1.3828060974841363,
    "charge_limited_min": 0,
@@ -62,9 +64,7 @@
    "outdoor_min_c": -2.2973844158010857,
    "outdoor_max_c": 8.299528652965954,
    "top_min_c": 52.72047424316406,
-   "top_max_c": 54.99981689453125,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 54.99981689453125
   },
   "samples": [
    {
@@ -73,6 +73,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       24.506298065185547,
@@ -102,11 +106,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -114,6 +114,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       24.340463638305664,
@@ -143,11 +147,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
@@ -155,6 +155,10 @@
     "elec_kw": 0.9314583154194305,
     "heat_kw": 3.1276886799140216,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 3.1276886799140216,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       15.590215682983398,
@@ -184,11 +188,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 3.1276886799140216,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -196,6 +196,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       54.5177116394043,
@@ -225,11 +229,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -237,6 +237,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       25.308889389038086,
@@ -266,18 +270,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
-    "outdoor": 0.3844649251724348,
+    "outdoor": 0.3844649251724347,
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       26.087919235229492,
@@ -307,11 +311,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -356,7 +356,7 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 10.144552247491802,
+   "electricity_kwh": 10.35321367876805,
    "pumps_kwh": 0.540833333333339,
    "standby_kwh": 0.14501666666666552,
    "fuel_kwh": 0,
@@ -365,9 +365,11 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 24.711675223498275,
-   "spf": 2.435955241849943,
+   "spf": 2.3868603498617995,
    "tap_water_l": 577,
    "tap_heat_kwh": 23.6828159595812,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 2,
    "standing_loss_kwh": 1.0674097392020439,
    "charge_limited_min": 0,
@@ -378,17 +380,19 @@
    "outdoor_min_c": -8.797617620382729,
    "outdoor_max_c": 0.7995714891789505,
    "top_min_c": 34.72607421875,
-   "top_max_c": 50.04609298706055,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 50.04609298706055
   },
   "samples": [
    {
     "minute": 0,
     "outdoor": -6.155250336899874,
-    "elec_kw": 1.0232049126095755,
+    "elec_kw": 1.0871804938919678,
     "heat_kw": 2.11739538506755,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 2.11739538506755,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       45.46009826660156,
@@ -418,11 +422,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 2.11739538506755,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -430,6 +430,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       49.37709045410156,
@@ -459,18 +463,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
-    "outdoor": -6.4696017609704075,
-    "elec_kw": 0.6875160464042058,
-    "heat_kw": 2.39797693016739,
+    "outdoor": -6.469601760970408,
+    "elec_kw": 0.6875160464042057,
+    "heat_kw": 2.3979769301673897,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 2.3979769301673897,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       9.914362907409668,
@@ -488,7 +492,7 @@
      ]
     ],
     "hp_q": [
-     2.39797693016739
+     2.3979769301673897
     ],
     "hp_on": [
      true
@@ -500,11 +504,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 2.39797693016739,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -512,6 +512,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       49.886417388916016,
@@ -541,11 +545,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -553,6 +553,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       13.176309585571289,
@@ -582,11 +586,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
@@ -594,6 +594,10 @@
     "elec_kw": 0.8200000000000001,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       45.29990768432617,
@@ -623,11 +627,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -672,7 +672,7 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 3.0578020809856,
+   "electricity_kwh": 3.156575621964348,
    "pumps_kwh": 0.13916666666666683,
    "standby_kwh": 0.23338333333333583,
    "fuel_kwh": 0,
@@ -681,9 +681,11 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 12.065491808973555,
-   "spf": 3.9458053495354313,
+   "spf": 3.822335737822481,
    "tap_water_l": 375,
    "tap_heat_kwh": 11.337083333333341,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 4,
    "standing_loss_kwh": 1.4200994255937038,
    "charge_limited_min": 0,
@@ -694,9 +696,7 @@
    "outdoor_min_c": 16.203315197943844,
    "outdoor_max_c": 29.799400144326963,
    "top_min_c": 52.94740295410156,
-   "top_max_c": 54.981544494628906,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 54.981544494628906
   },
   "samples": [
    {
@@ -705,6 +705,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       31.04644775390625,
@@ -734,11 +738,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -746,6 +746,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       30.71391487121582,
@@ -775,18 +779,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
     "outdoor": 19.606901012559526,
-    "elec_kw": 1.0179922893109257,
+    "elec_kw": 1.0315463405467447,
     "heat_kw": 4.469448226120869,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 4.469448226120869,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       27.02505111694336,
@@ -816,11 +820,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 4.469448226120869,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -828,6 +828,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       42.83046340942383,
@@ -857,11 +861,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -869,6 +869,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       26.359636306762695,
@@ -898,11 +902,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
@@ -910,6 +910,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       25.306814193725586,
@@ -939,11 +943,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -988,7 +988,7 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 6.968146277785509,
+   "electricity_kwh": 7.224080781947171,
    "pumps_kwh": 0.30000000000000016,
    "standby_kwh": 0.19800000000000104,
    "fuel_kwh": 0,
@@ -997,9 +997,11 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 18.04030382119564,
-   "spf": 2.5889674386871344,
+   "spf": 2.4972455826183433,
    "tap_water_l": 375,
    "tap_heat_kwh": 14.825416666666667,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 2,
    "standing_loss_kwh": 3.271556148617971,
    "charge_limited_min": 0,
@@ -1010,9 +1012,7 @@
    "outdoor_min_c": -2.2973844158010857,
    "outdoor_max_c": 8.299528652965954,
    "top_min_c": 50.26011276245117,
-   "top_max_c": 55.018272399902344,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 55.018272399902344
   },
   "samples": [
    {
@@ -1021,6 +1021,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       16.6503963470459,
@@ -1050,11 +1054,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -1062,6 +1062,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       16.734758377075195,
@@ -1091,11 +1095,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
@@ -1103,6 +1103,10 @@
     "elec_kw": 0.8964354644606614,
     "heat_kw": 3.1276886799140216,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 3.1276886799140216,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       13.721895217895508,
@@ -1132,11 +1136,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 3.1276886799140216,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -1144,6 +1144,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       54.04670333862305,
@@ -1173,11 +1177,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -1185,6 +1185,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       24.602752685546875,
@@ -1214,18 +1218,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
-    "outdoor": 0.3844649251724348,
+    "outdoor": 0.3844649251724347,
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       16.28611946105957,
@@ -1255,11 +1259,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -1304,7 +1304,7 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 6.83604885907611,
+   "electricity_kwh": 7.087866866377463,
    "pumps_kwh": 0.5758333333333399,
    "standby_kwh": 0.1373166666666652,
    "fuel_kwh": 0,
@@ -1313,9 +1313,11 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 16.17500000000015,
-   "spf": 2.3661328836941924,
+   "spf": 2.282068823376056,
    "tap_water_l": 375,
    "tap_heat_kwh": 14.825416666666667,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 2,
    "standing_loss_kwh": 1.3555572865088694,
    "charge_limited_min": 647,
@@ -1326,17 +1328,19 @@
    "outdoor_min_c": -2.2973844158010857,
    "outdoor_max_c": 8.299528652965954,
    "top_min_c": 50.87150192260742,
-   "top_max_c": 55.03033447265625,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 55.03033447265625
   },
   "samples": [
    {
     "minute": 0,
     "outdoor": 0.4911962725068517,
-    "elec_kw": 0.6920338913854649,
+    "elec_kw": 0.7470294138602658,
     "heat_kw": 1.5,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 1.5,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       43.95860290527344,
@@ -1366,11 +1370,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 1.5,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -1378,6 +1378,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       54.38121795654297,
@@ -1407,11 +1411,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
@@ -1419,6 +1419,10 @@
     "elec_kw": 0.47692757227259663,
     "heat_kw": 1.5,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 1.5,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       12.78562068939209,
@@ -1448,11 +1452,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 1.5,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -1460,6 +1460,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       52.743934631347656,
@@ -1489,11 +1493,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -1501,6 +1501,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       24.76732635498047,
@@ -1530,18 +1534,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
-    "outdoor": 0.3844649251724348,
-    "elec_kw": 0.692217537814065,
+    "outdoor": 0.3844649251724347,
+    "elec_kw": 0.7467310369021696,
     "heat_kw": 1.5,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 1.5,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       43.744163513183594,
@@ -1571,11 +1575,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 1.5,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -1620,7 +1620,7 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 2.2014327519683383,
+   "electricity_kwh": 2.2821781177637197,
    "pumps_kwh": 0.08416666666666672,
    "standby_kwh": 0.24548333333333633,
    "fuel_kwh": 0,
@@ -1629,9 +1629,11 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 4.96652171273533,
-   "spf": 2.2560406209522768,
+   "spf": 2.176220021600228,
    "tap_water_l": 91.27916736612384,
    "tap_heat_kwh": 3.666666666666671,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 2,
    "standing_loss_kwh": 1.405040158764821,
    "charge_limited_min": 0,
@@ -1642,9 +1644,7 @@
    "outdoor_min_c": -2.2973844158010857,
    "outdoor_max_c": 8.299528652965954,
    "top_min_c": 52.73527526855469,
-   "top_max_c": 55.025634765625,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 55.025634765625
   },
   "samples": [
    {
@@ -1653,6 +1653,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       24.51878547668457,
@@ -1682,11 +1686,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -1694,6 +1694,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       24.352632522583008,
@@ -1723,11 +1727,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
@@ -1735,6 +1735,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       16.796955108642578,
@@ -1764,11 +1768,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -1776,6 +1776,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       36.745906829833984,
@@ -1805,11 +1809,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -1817,6 +1817,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       29.021133422851562,
@@ -1846,18 +1850,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
-    "outdoor": 0.3844649251724348,
+    "outdoor": 0.3844649251724347,
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       23.849641799926758,
@@ -1887,11 +1891,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -1936,7 +1936,7 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 9.172344494157516,
+   "electricity_kwh": 9.908674715128766,
    "pumps_kwh": 0.36833333333333507,
    "standby_kwh": 0.18296666666666708,
    "fuel_kwh": 0,
@@ -1945,9 +1945,11 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 20.552861981445616,
-   "spf": 2.2407424835097633,
+   "spf": 2.074229154991342,
    "tap_water_l": 375,
    "tap_heat_kwh": 14.825416666666667,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 4,
    "standing_loss_kwh": 1.7464508401888654,
    "charge_limited_min": 0,
@@ -1958,9 +1960,7 @@
    "outdoor_min_c": -2.2973844158010857,
    "outdoor_max_c": 8.299528652965954,
    "top_min_c": 61.35069274902344,
-   "top_max_c": 62,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 62
   },
   "samples": [
    {
@@ -1969,6 +1969,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       32.88546371459961,
@@ -1998,11 +2002,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -2010,6 +2010,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       35.80796432495117,
@@ -2039,18 +2043,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
     "outdoor": 0.2995239324120753,
-    "elec_kw": 1.1339886557014052,
+    "elec_kw": 1.1714105488920648,
     "heat_kw": 2.8305757803919755,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 2.8305757803919755,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       19.041990280151367,
@@ -2080,11 +2084,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 2.8305757803919755,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -2092,6 +2092,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       40.89219284057617,
@@ -2121,11 +2125,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -2133,6 +2133,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       34.5634880065918,
@@ -2162,18 +2166,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
-    "outdoor": 0.3844649251724348,
+    "outdoor": 0.3844649251724347,
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       32.46780776977539,
@@ -2203,11 +2207,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -2252,7 +2252,7 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 7.098298888743935,
+   "electricity_kwh": 7.299021414413501,
    "pumps_kwh": 0.2724999999999995,
    "standby_kwh": 1.0202500000000096,
    "fuel_kwh": 0,
@@ -2261,9 +2261,11 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 16.355804454774695,
-   "spf": 2.3041864975157313,
+   "spf": 2.240821546635911,
    "tap_water_l": 375,
    "tap_heat_kwh": 14.825416666666667,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 3,
    "standing_loss_kwh": 1.3828060974841363,
    "charge_limited_min": 0,
@@ -2274,9 +2276,7 @@
    "outdoor_min_c": -2.2973844158010857,
    "outdoor_max_c": 8.299528652965954,
    "top_min_c": 52.72047424316406,
-   "top_max_c": 54.99981689453125,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 54.99981689453125
   },
   "samples": [
    {
@@ -2285,6 +2285,10 @@
     "elec_kw": 0.055,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       24.506298065185547,
@@ -2314,11 +2318,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -2326,6 +2326,10 @@
     "elec_kw": 0.055,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       24.340463638305664,
@@ -2355,11 +2359,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
@@ -2367,6 +2367,10 @@
     "elec_kw": 0.9314583154194305,
     "heat_kw": 3.1276886799140216,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 3.1276886799140216,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       15.590215682983398,
@@ -2396,11 +2400,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 3.1276886799140216,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -2408,6 +2408,10 @@
     "elec_kw": 0.055,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       54.5177116394043,
@@ -2437,11 +2441,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -2449,6 +2449,10 @@
     "elec_kw": 0.055,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       25.308889389038086,
@@ -2478,18 +2482,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
-    "outdoor": 0.3844649251724348,
+    "outdoor": 0.3844649251724347,
     "elec_kw": 0.055,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       26.087919235229492,
@@ -2519,11 +2523,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -2568,7 +2568,7 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 6.5076883996534445,
+   "electricity_kwh": 6.733591118512781,
    "pumps_kwh": 0.2816666666666664,
    "standby_kwh": 0.20203333333333454,
    "fuel_kwh": 0,
@@ -2577,9 +2577,11 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 16.7790295907381,
-   "spf": 2.578339428733502,
+   "spf": 2.4918396878312405,
    "tap_water_l": 375,
    "tap_heat_kwh": 14.825416666666667,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 2,
    "standing_loss_kwh": 1.374906755875208,
    "charge_limited_min": 0,
@@ -2590,9 +2592,7 @@
    "outdoor_min_c": -2.2973844158010857,
    "outdoor_max_c": 8.299528652965954,
    "top_min_c": 53.35047912597656,
-   "top_max_c": 55.0108757019043,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 55.0108757019043
   },
   "samples": [
    {
@@ -2601,6 +2601,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       17.37993621826172,
@@ -2630,11 +2634,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -2642,6 +2642,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       17.390518188476562,
@@ -2671,11 +2675,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
@@ -2683,6 +2683,10 @@
     "elec_kw": 0.9393453822670699,
     "heat_kw": 3.1276886799140216,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 3.1276886799140216,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       14.533634185791016,
@@ -2712,11 +2716,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 3.1276886799140216,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -2724,6 +2724,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       53.545738220214844,
@@ -2753,11 +2757,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -2765,6 +2765,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       31.720361709594727,
@@ -2794,18 +2798,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
-    "outdoor": 0.3844649251724348,
+    "outdoor": 0.3844649251724347,
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       20.131107330322266,
@@ -2835,11 +2839,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -2895,7 +2895,7 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 6.409244799255588,
+   "electricity_kwh": 6.568277863945819,
    "pumps_kwh": 0.3391666666666676,
    "standby_kwh": 0.4792333333333362,
    "fuel_kwh": 0,
@@ -2904,9 +2904,11 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 16.155512667880977,
-   "spf": 2.5206577645087584,
+   "spf": 2.459626861488429,
    "tap_water_l": 375,
    "tap_heat_kwh": 14.825416666666667,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 5,
    "standing_loss_kwh": 1.3426315773809743,
    "charge_limited_min": 0,
@@ -2917,9 +2919,7 @@
    "outdoor_min_c": -2.2973844158010857,
    "outdoor_max_c": 8.299528652965954,
    "top_min_c": 52.67305374145508,
-   "top_max_c": 55.05756378173828,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 55.05756378173828
   },
   "samples": [
    {
@@ -2928,6 +2928,10 @@
     "elec_kw": 0.022,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       16.631610870361328,
@@ -2959,11 +2963,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -2971,6 +2971,10 @@
     "elec_kw": 0.022,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       16.666488647460938,
@@ -3002,18 +3006,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
     "outdoor": 0.2995239324120753,
-    "elec_kw": 3.4688879073592522,
+    "elec_kw": 3.555607704330029,
     "heat_kw": 8.572890644086261,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 8.572890644086261,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       28.2216854095459,
@@ -3045,11 +3049,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 8.572890644086261,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -3057,6 +3057,10 @@
     "elec_kw": 0.022,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       38.71923065185547,
@@ -3088,11 +3092,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -3100,6 +3100,10 @@
     "elec_kw": 0.022,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       19.479516983032227,
@@ -3131,18 +3135,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
-    "outdoor": 0.3844649251724348,
+    "outdoor": 0.3844649251724347,
     "elec_kw": 0.022,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       16.643280029296875,
@@ -3174,11 +3178,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -3224,7 +3224,7 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 5.790367917016056,
+   "electricity_kwh": 6.008232528893597,
    "pumps_kwh": 0.7253333333333364,
    "standby_kwh": 0.23680000000000473,
    "fuel_kwh": 0,
@@ -3233,9 +3233,11 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 16.078513271406585,
-   "spf": 2.7767688516228706,
+   "spf": 2.6760803937073003,
    "tap_water_l": 375,
    "tap_heat_kwh": 13.51729166666666,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 3,
    "standing_loss_kwh": 1.369011356300869,
    "charge_limited_min": 0,
@@ -3246,9 +3248,7 @@
    "outdoor_min_c": 4.202848788780559,
    "outdoor_max_c": 15.799485816752957,
    "top_min_c": 52.51017379760742,
-   "top_max_c": 55.02421951293945,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 55.02421951293945
   },
   "samples": [
    {
@@ -3257,6 +3257,10 @@
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       20.546295166015625,
@@ -3286,11 +3290,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -3298,6 +3298,10 @@
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       20.481395721435547,
@@ -3327,18 +3331,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
-    "outdoor": 7.068649625794559,
+    "outdoor": 7.068649625794558,
     "elec_kw": 1.140521724129342,
     "heat_kw": 3.820317795095564,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 3.820317795095564,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       20.08740997314453,
@@ -3368,11 +3372,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 3.820317795095564,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -3380,6 +3380,10 @@
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       54.45794677734375,
@@ -3409,11 +3413,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -3421,6 +3421,10 @@
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       27.375749588012695,
@@ -3450,11 +3454,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
@@ -3462,6 +3462,10 @@
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       32.10261917114258,
@@ -3491,11 +3495,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -3564,7 +3564,7 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 12.326947285261634,
+   "electricity_kwh": 12.742132006944592,
    "pumps_kwh": 0.6016666666666701,
    "standby_kwh": 0.39563333333333234,
    "fuel_kwh": 0,
@@ -3573,9 +3573,11 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 27.324771253585595,
-   "spf": 2.2166697578285004,
+   "spf": 2.144442644189631,
    "tap_water_l": 600,
    "tap_heat_kwh": 24.592750000000024,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 5,
    "standing_loss_kwh": 2.818610660111728,
    "charge_limited_min": 0,
@@ -3586,9 +3588,7 @@
    "outdoor_min_c": -8.797617620382729,
    "outdoor_max_c": 0.7995714891789505,
    "top_min_c": 51.65547561645508,
-   "top_max_c": 54.921234130859375,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 54.921234130859375
   },
   "samples": [
    {
@@ -3597,6 +3597,10 @@
     "elec_kw": 0.022,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       33.108760833740234,
@@ -3644,11 +3648,7 @@
      0,
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -3656,6 +3656,10 @@
     "elec_kw": 0.022,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       32.723663330078125,
@@ -3703,18 +3707,18 @@
      0,
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
-    "outdoor": -6.4696017609704075,
-    "elec_kw": 1.494460805677236,
-    "heat_kw": 4.79595386033478,
+    "outdoor": -6.469601760970408,
+    "elec_kw": 1.4944608056772357,
+    "heat_kw": 4.795953860334779,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 4.795953860334779,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       12.185709953308105,
@@ -3746,8 +3750,8 @@
      ]
     ],
     "hp_q": [
-     2.39797693016739,
-     2.39797693016739
+     2.3979769301673897,
+     2.3979769301673897
     ],
     "hp_on": [
      true,
@@ -3762,11 +3766,7 @@
      0,
      0,
      40
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 4.79595386033478,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -3774,6 +3774,10 @@
     "elec_kw": 0.022,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       54.68388366699219,
@@ -3821,11 +3825,7 @@
      0,
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -3833,6 +3833,10 @@
     "elec_kw": 0.022,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       24.02532196044922,
@@ -3880,11 +3884,7 @@
      0,
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
@@ -3892,6 +3892,10 @@
     "elec_kw": 0.022,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       31.559818267822266,
@@ -3939,11 +3943,7 @@
      0,
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -3997,7 +3997,7 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 6.522098888744061,
+   "electricity_kwh": 6.722821414413616,
    "pumps_kwh": 0.2724999999999995,
    "standby_kwh": 0.4440500000000042,
    "fuel_kwh": 0,
@@ -4006,9 +4006,11 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 16.355804454774695,
-   "spf": 2.5077516814413525,
+   "spf": 2.432878020485287,
    "tap_water_l": 375,
    "tap_heat_kwh": 14.825416666666667,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 3,
    "standing_loss_kwh": 1.3828060974841363,
    "charge_limited_min": 0,
@@ -4019,9 +4021,7 @@
    "outdoor_min_c": -2.2973844158010857,
    "outdoor_max_c": 8.299528652965954,
    "top_min_c": 52.72047424316406,
-   "top_max_c": 54.99981689453125,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 54.99981689453125
   },
   "samples": [
    {
@@ -4030,6 +4030,10 @@
     "elec_kw": 0.021,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       24.506298065185547,
@@ -4061,11 +4065,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -4073,6 +4073,10 @@
     "elec_kw": 0.021,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       24.340463638305664,
@@ -4104,11 +4108,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
@@ -4116,6 +4116,10 @@
     "elec_kw": 0.9414583154194305,
     "heat_kw": 3.1276886799140216,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 3.1276886799140216,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       15.590215682983398,
@@ -4147,11 +4151,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 3.1276886799140216,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -4159,6 +4159,10 @@
     "elec_kw": 0.021,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       54.5177116394043,
@@ -4190,11 +4194,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -4202,6 +4202,10 @@
     "elec_kw": 0.021,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       25.308889389038086,
@@ -4233,18 +4237,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
-    "outdoor": 0.3844649251724348,
+    "outdoor": 0.3844649251724347,
     "elec_kw": 0.021,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       26.087919235229492,
@@ -4276,11 +4280,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -4325,7 +4325,7 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 11.568662358755796,
+   "electricity_kwh": 11.910200349400876,
    "pumps_kwh": 0.5441666666666725,
    "standby_kwh": 0.14428333333333215,
    "fuel_kwh": 0,
@@ -4334,9 +4334,11 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 30.384553089435126,
-   "spf": 2.6264534435511844,
+   "spf": 2.55113702524438,
    "tap_water_l": 750,
    "tap_heat_kwh": 29.190534627185965,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 4,
    "standing_loss_kwh": 1.2550595121375145,
    "charge_limited_min": 0,
@@ -4347,9 +4349,7 @@
    "outdoor_min_c": -2.2973844158010857,
    "outdoor_max_c": 8.299528652965954,
    "top_min_c": 37.85306930541992,
-   "top_max_c": 54.99541091918945,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 54.99541091918945
   },
   "samples": [
    {
@@ -4358,6 +4358,10 @@
     "elec_kw": 0.8353751214171588,
     "heat_kw": 3.148350958176239,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 3.148350958176239,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       10.4494047164917,
@@ -4387,18 +4391,18 @@
     "tap_temp": [
      0,
      40
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 3.148350958176239,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
     "outdoor": -0.14671433561018288,
-    "elec_kw": 1.1746771028097405,
+    "elec_kw": 1.2611864075242933,
     "heat_kw": 2.6449885677121654,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 2.6449885677121654,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       47.06250762939453,
@@ -4428,11 +4432,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 2.6449885677121654,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
@@ -4440,6 +4440,10 @@
     "elec_kw": 1.0000038882788311,
     "heat_kw": 3.0968988795264187,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 3.0968988795264187,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       15.676392555236816,
@@ -4469,11 +4473,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 3.0968988795264187,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -4481,6 +4481,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       42.54911422729492,
@@ -4510,11 +4514,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -4522,6 +4522,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       20.89072036743164,
@@ -4551,18 +4555,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
-    "outdoor": 0.3844649251724348,
+    "outdoor": 0.3844649251724347,
     "elec_kw": 0.8593210641522667,
     "heat_kw": 3.1368453189335885,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 3.1368453189335885,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       10.610160827636719,
@@ -4592,11 +4596,7 @@
     "tap_temp": [
      0,
      40
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 3.1368453189335885,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -5600,7 +5600,7 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 4.486021014126879,
+   "electricity_kwh": 4.616566517262998,
    "pumps_kwh": 0.23249999999999935,
    "standby_kwh": 0.24218333333333772,
    "fuel_kwh": 6.608482199366605,
@@ -5609,9 +5609,11 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 15.882192240604594,
-   "spf": 2.1137199782935308,
+   "spf": 2.053949012788459,
    "tap_water_l": 375,
    "tap_heat_kwh": 15.697500000000003,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 7,
    "standing_loss_kwh": 1.357093596104247,
    "charge_limited_min": 0,
@@ -5622,9 +5624,7 @@
    "outdoor_min_c": -8.797617620382729,
    "outdoor_max_c": 0.7995714891789505,
    "top_min_c": 53.12840270996094,
-   "top_max_c": 55.014984130859375,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 55.014984130859375
   },
   "samples": [
    {
@@ -5633,6 +5633,10 @@
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       24.323347091674805,
@@ -5664,11 +5668,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -5676,6 +5676,10 @@
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       24.162174224853516,
@@ -5707,18 +5711,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
-    "outdoor": -6.4696017609704075,
-    "elec_kw": 0.9960521238111405,
-    "heat_kw": 2.1570080857878544,
+    "outdoor": -6.469601760970408,
+    "elec_kw": 1.0332835411604047,
+    "heat_kw": 2.157008085787854,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 2.157008085787854,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       28.012409210205078,
@@ -5736,7 +5740,7 @@
      ]
     ],
     "hp_q": [
-     2.1570080857878544,
+     2.157008085787854,
      0
     ],
     "hp_on": [
@@ -5750,11 +5754,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 2.1570080857878544,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -5762,6 +5762,10 @@
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       34.40863037109375,
@@ -5793,11 +5797,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -5805,6 +5805,10 @@
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       16.569650650024414,
@@ -5836,11 +5840,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
@@ -5848,6 +5848,10 @@
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       14.418155670166016,
@@ -5879,11 +5883,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -6933,31 +6933,31 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 2.3038162888857308,
-   "pumps_kwh": 0.12833333333333358,
-   "standby_kwh": 0.2676000000000029,
-   "fuel_kwh": 9.954798206440866,
-   "boiler_heat_kwh": 9.399999999999999,
+   "electricity_kwh": 1.4064196103625854,
+   "pumps_kwh": 0.09500000000000003,
+   "standby_kwh": 0.27593333333333525,
+   "fuel_kwh": 11.204783498545213,
+   "boiler_heat_kwh": 10.599999999999994,
    "gas_kwh": 0,
    "gas_cost": 0,
    "gas_co2_kg": 0,
-   "heat_kwh": 16.492798425383068,
-   "spf": 3.078717022533767,
+   "heat_kwh": 14.955396124051521,
+   "spf": 3.0967970667933686,
    "tap_water_l": 375,
    "tap_heat_kwh": 13.51729166666666,
-   "starts": 9,
-   "standing_loss_kwh": 1.3530541445056656,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
+   "starts": 7,
+   "standing_loss_kwh": 1.3482904871932224,
    "charge_limited_min": 0,
    "discharge_limited_tap_min": 0,
-   "running_hours": 2.566666666666667,
+   "running_hours": 1.9,
    "min_delivery_c": 40,
    "lukewarm_tap_min": 0,
    "outdoor_min_c": 4.202848788780559,
    "outdoor_max_c": 15.799485816752957,
-   "top_min_c": 52.13923263549805,
-   "top_max_c": 55.62750244140625,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_min_c": 52.121612548828125,
+   "top_max_c": 55.53501892089844
   },
   "samples": [
    {
@@ -6966,20 +6966,24 @@
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
-      17.363882064819336,
-      26.85106658935547,
-      38.3087043762207,
-      48.06425094604492,
-      50.882171630859375,
-      52.752777099609375,
-      53.74040222167969,
-      54.09504699707031,
-      54.19462585449219,
-      54.21816635131836,
-      54.222991943359375,
-      54.22386169433594
+      27.188617706298828,
+      39.78212356567383,
+      51.252586364746094,
+      54.325904846191406,
+      54.731590270996094,
+      54.76315689086914,
+      54.76470947265625,
+      54.7647590637207,
+      54.76476287841797,
+      54.76476287841797,
+      54.76476287841797,
+      54.76476287841797
      ]
     ],
     "hp_q": [
@@ -6997,11 +7001,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -7009,20 +7009,24 @@
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
-      35.68516159057617,
-      44.93053436279297,
-      54.2782096862793,
-      54.2782096862793,
-      54.2782096862793,
-      54.2782096862793,
-      54.2782096862793,
-      54.2782096862793,
-      54.2782096862793,
-      54.2782096862793,
-      54.2782096862793,
-      54.2782096862793
+      26.95441436767578,
+      39.226932525634766,
+      50.405033111572266,
+      53.40001678466797,
+      53.79536437988281,
+      53.82612609863281,
+      53.827640533447266,
+      53.82768630981445,
+      53.82769012451172,
+      53.82769012451172,
+      53.82769012451172,
+      53.82769012451172
      ]
     ],
     "hp_q": [
@@ -7040,32 +7044,32 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
-    "outdoor": 7.068649625794559,
+    "outdoor": 7.068649625794558,
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
-      23.069089889526367,
-      35.78242492675781,
-      48.57428741455078,
-      55.139427185058594,
-      55.139427185058594,
-      55.139427185058594,
-      55.139427185058594,
-      55.139427185058594,
-      55.139427185058594,
-      55.139427185058594,
-      55.139427185058594,
-      55.139427185058594
+      29.927282333374023,
+      42.39480209350586,
+      54.58055877685547,
+      55.04841995239258,
+      55.04841995239258,
+      55.04841995239258,
+      55.04841995239258,
+      55.04841995239258,
+      55.04841995239258,
+      55.04841995239258,
+      55.04841995239258,
+      55.04841995239258
      ]
     ],
     "hp_q": [
@@ -7083,40 +7087,40 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
     "outdoor": 12.859709319395412,
-    "elec_kw": 1.1271609200423267,
-    "heat_kw": 4.223692964292968,
+    "elec_kw": 0.012,
+    "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
-      20.20136833190918,
-      30.172189712524414,
-      42.04541778564453,
-      51.65605163574219,
-      52.547706604003906,
-      53.93760681152344,
-      54.23341369628906,
-      54.280094146728516,
-      54.2857780456543,
-      54.28632736206055,
-      54.28636932373047,
-      54.286373138427734
+      19.567537307739258,
+      31.870756149291992,
+      44.31856918334961,
+      51.1986083984375,
+      53.541961669921875,
+      54.08955001831055,
+      54.183616638183594,
+      54.19603729248047,
+      54.19733428955078,
+      54.197444915771484,
+      54.197452545166016,
+      54.197452545166016
      ]
     ],
     "hp_q": [
-     4.223692964292968,
+     0,
      0
     ],
     "hp_on": [
-     true,
+     false,
      false
     ],
     "tap_flow": [
@@ -7126,11 +7130,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 4.223692964292968,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -7138,20 +7138,24 @@
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
-      21.062881469726562,
-      29.69630241394043,
-      39.64052963256836,
-      49.05475616455078,
-      50.44575500488281,
-      51.68620681762695,
-      52.69780731201172,
-      53.153987884521484,
-      53.30799865722656,
-      53.34994888305664,
-      53.359378814697266,
-      53.36116027832031
+      20.385116577148438,
+      29.209693908691406,
+      39.89879608154297,
+      48.97801208496094,
+      50.304161071777344,
+      51.82701873779297,
+      52.81084442138672,
+      53.158775329589844,
+      53.25039291381836,
+      53.270389556884766,
+      53.274131774902344,
+      53.274742126464844
      ]
     ],
     "hp_q": [
@@ -7169,11 +7173,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
@@ -7181,20 +7181,24 @@
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
-      27.3928279876709,
-      40.30095291137695,
-      51.66684341430664,
-      54.670494079589844,
-      55.06295394897461,
-      55.09321594238281,
-      55.09469223022461,
-      55.0947380065918,
-      55.09474182128906,
-      55.09474182128906,
-      55.09474182128906,
-      55.09474182128906
+      27.368858337402344,
+      40.24659729003906,
+      51.57897186279297,
+      54.578922271728516,
+      54.9716911315918,
+      55.002037048339844,
+      55.00352096557617,
+      55.003570556640625,
+      55.003570556640625,
+      55.003570556640625,
+      55.003570556640625,
+      55.003570556640625
      ]
     ],
     "hp_q": [
@@ -7212,11 +7216,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -7611,7 +7611,7 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 2.775140702432789,
+   "electricity_kwh": 2.8267944989862825,
    "pumps_kwh": 0.14583333333333343,
    "standby_kwh": 0.2629166666666698,
    "fuel_kwh": 8.835066794941898,
@@ -7620,9 +7620,11 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 16.11844987337275,
-   "spf": 2.7812823568212144,
+   "spf": 2.7304602001102887,
    "tap_water_l": 375,
    "tap_heat_kwh": 14.825416666666667,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 4,
    "standing_loss_kwh": 1.3728279270043067,
    "charge_limited_min": 0,
@@ -7633,9 +7635,7 @@
    "outdoor_min_c": -2.2973844158010857,
    "outdoor_max_c": 8.299528652965954,
    "top_min_c": 52.74278259277344,
-   "top_max_c": 54.9976921081543,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 54.9976921081543
   },
   "samples": [
    {
@@ -7644,6 +7644,10 @@
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       23.734458923339844,
@@ -7675,11 +7679,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -7687,6 +7687,10 @@
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       23.58829689025879,
@@ -7718,11 +7722,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
@@ -7730,6 +7730,10 @@
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       31.571571350097656,
@@ -7761,11 +7765,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -7773,6 +7773,10 @@
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       18.525571823120117,
@@ -7804,11 +7808,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -7816,6 +7816,10 @@
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       30.7498779296875,
@@ -7847,18 +7851,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
-    "outdoor": 0.3844649251724348,
+    "outdoor": 0.3844649251724347,
     "elec_kw": 0.012,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       23.6500186920166,
@@ -7890,11 +7894,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -7939,7 +7939,7 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 6.282098888743905,
+   "electricity_kwh": 6.482821414413471,
    "pumps_kwh": 0.2724999999999995,
    "standby_kwh": 0.20405000000000129,
    "fuel_kwh": 0,
@@ -7948,9 +7948,11 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 16.355804454774695,
-   "spf": 2.6035573053586574,
+   "spf": 2.522945398188865,
    "tap_water_l": 375,
    "tap_heat_kwh": 14.825416666666667,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 3,
    "standing_loss_kwh": 1.3828060974841363,
    "charge_limited_min": 0,
@@ -7961,9 +7963,7 @@
    "outdoor_min_c": -2.2973844158010857,
    "outdoor_max_c": 8.299528652965954,
    "top_min_c": 52.72047424316406,
-   "top_max_c": 54.99981689453125,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 54.99981689453125
   },
   "samples": [
    {
@@ -7972,6 +7972,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       24.506298065185547,
@@ -8001,11 +8005,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -8013,6 +8013,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       24.340463638305664,
@@ -8042,11 +8046,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
@@ -8054,6 +8054,10 @@
     "elec_kw": 0.9314583154194305,
     "heat_kw": 3.1276886799140216,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 3.1276886799140216,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       15.590215682983398,
@@ -8083,11 +8087,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 3.1276886799140216,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -8095,6 +8095,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       54.5177116394043,
@@ -8124,11 +8128,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -8136,6 +8136,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       25.308889389038086,
@@ -8165,18 +8169,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
-    "outdoor": 0.3844649251724348,
+    "outdoor": 0.3844649251724347,
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       26.087919235229492,
@@ -8206,11 +8210,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -8264,7 +8264,7 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 6.282098888743905,
+   "electricity_kwh": 6.482821414413471,
    "pumps_kwh": 0.2724999999999995,
    "standby_kwh": 0.20405000000000129,
    "fuel_kwh": 0,
@@ -8273,9 +8273,11 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 16.355804454774695,
-   "spf": 2.6035573053586574,
+   "spf": 2.522945398188865,
    "tap_water_l": 375,
    "tap_heat_kwh": 14.825416666666667,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 3,
    "standing_loss_kwh": 1.3828060974841363,
    "charge_limited_min": 0,
@@ -8286,9 +8288,7 @@
    "outdoor_min_c": -2.2973844158010857,
    "outdoor_max_c": 8.299528652965954,
    "top_min_c": 52.72047424316406,
-   "top_max_c": 54.99981689453125,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 54.99981689453125
   },
   "samples": [
    {
@@ -8297,6 +8297,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       24.506298065185547,
@@ -8328,11 +8332,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -8340,6 +8340,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       24.340463638305664,
@@ -8371,11 +8375,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
@@ -8383,6 +8383,10 @@
     "elec_kw": 0.9314583154194305,
     "heat_kw": 3.1276886799140216,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 3.1276886799140216,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       15.590215682983398,
@@ -8414,11 +8418,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 3.1276886799140216,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -8426,6 +8426,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       54.5177116394043,
@@ -8457,11 +8461,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -8469,6 +8469,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       25.308889389038086,
@@ -8500,18 +8504,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
-    "outdoor": 0.3844649251724348,
+    "outdoor": 0.3844649251724347,
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       26.087919235229492,
@@ -8543,11 +8547,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -8592,15 +8592,20 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 7.9954238652123015,
+   "electricity_kwh": 8.236289256731093,
    "pumps_kwh": 0.3733333333333352,
    "standby_kwh": 0.18186666666666704,
    "fuel_kwh": 0,
    "boiler_heat_kwh": 0,
+   "gas_kwh": 0,
+   "gas_cost": 0,
+   "gas_co2_kg": 0,
    "heat_kwh": 17.01077317095809,
-   "spf": 2.1275636486229494,
+   "spf": 2.065344312313469,
    "tap_water_l": 375,
    "tap_heat_kwh": 15.697500000000003,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 2,
    "standing_loss_kwh": 1.3968173520923797,
    "charge_limited_min": 0,
@@ -8611,9 +8616,7 @@
    "outdoor_min_c": -8.797617620382729,
    "outdoor_max_c": 0.7995714891789505,
    "top_min_c": 52.631492614746094,
-   "top_max_c": 55.00952911376953,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 55.00952911376953
   },
   "samples": [
    {
@@ -8622,6 +8625,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       33.108760833740234,
@@ -8651,11 +8658,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -8663,6 +8666,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       32.723663330078125,
@@ -8692,18 +8699,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
-    "outdoor": -6.4696017609704075,
-    "elec_kw": 0.8685551717810557,
-    "heat_kw": 2.39797693016739,
+    "outdoor": -6.469601760970408,
+    "elec_kw": 0.8685551717810555,
+    "heat_kw": 2.3979769301673897,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 2.3979769301673897,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       12.185709953308105,
@@ -8721,7 +8728,7 @@
      ]
     ],
     "hp_q": [
-     2.39797693016739
+     2.3979769301673897
     ],
     "hp_on": [
      true
@@ -8733,11 +8740,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 2.39797693016739,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -8745,6 +8748,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       54.68388366699219,
@@ -8774,11 +8781,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -8786,6 +8789,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       24.02532196044922,
@@ -8815,11 +8822,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
@@ -8827,6 +8830,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       31.559818267822266,
@@ -8856,11 +8863,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -8905,15 +8908,20 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 6.307617283392742,
+   "electricity_kwh": 6.508339809062301,
    "pumps_kwh": 0.2980183946488298,
    "standby_kwh": 0.20405000000000129,
    "fuel_kwh": 0,
    "boiler_heat_kwh": 0,
+   "gas_kwh": 0,
+   "gas_cost": 0,
+   "gas_co2_kg": 0,
    "heat_kwh": 16.355804454774695,
-   "spf": 2.5930242308514373,
+   "spf": 2.5130532416270968,
    "tap_water_l": 375,
    "tap_heat_kwh": 14.825416666666667,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 3,
    "standing_loss_kwh": 1.3828060974841363,
    "charge_limited_min": 0,
@@ -8924,9 +8932,7 @@
    "outdoor_min_c": -2.2973844158010857,
    "outdoor_max_c": 8.299528652965954,
    "top_min_c": 52.72047424316406,
-   "top_max_c": 54.99981689453125,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 54.99981689453125
   },
   "samples": [
    {
@@ -8935,6 +8941,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       24.506298065185547,
@@ -8964,11 +8974,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -8976,6 +8982,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       24.340463638305664,
@@ -9005,11 +9015,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
@@ -9017,6 +9023,10 @@
     "elec_kw": 0.936140589666922,
     "heat_kw": 3.1276886799140216,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 3.1276886799140216,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       15.590215682983398,
@@ -9046,11 +9056,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 3.1276886799140216,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -9058,6 +9064,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       54.5177116394043,
@@ -9087,11 +9097,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -9099,6 +9105,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       25.308889389038086,
@@ -9128,18 +9138,18 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
-    "outdoor": 0.3844649251724348,
+    "outdoor": 0.3844649251724347,
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       26.087919235229492,
@@ -9169,11 +9179,7 @@
     "tap_temp": [
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -9536,7 +9542,7 @@
    "circs": []
   },
   "summary": {
-   "electricity_kwh": 9.1071328661194,
+   "electricity_kwh": 9.441073433582321,
    "pumps_kwh": 0.4100000000000027,
    "standby_kwh": 0.17380000000000004,
    "fuel_kwh": 0,
@@ -9545,9 +9551,11 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 24.541561679410933,
-   "spf": 2.694762670116641,
+   "spf": 2.5994461172302183,
    "tap_water_l": 600,
    "tap_heat_kwh": 23.19741666666665,
+   "space_heat_kwh": 0,
+   "space_heat_demand_kwh": 0,
    "starts": 2,
    "standing_loss_kwh": 1.3731847215080726,
    "charge_limited_min": 0,
@@ -9558,9 +9566,7 @@
    "outdoor_min_c": -2.2973844158010857,
    "outdoor_max_c": 8.299528652965954,
    "top_min_c": 50.377994537353516,
-   "top_max_c": 55.02798843383789,
-   "space_heat_kwh": 0,
-   "space_heat_demand_kwh": 0
+   "top_max_c": 55.02798843383789
   },
   "samples": [
    {
@@ -9569,6 +9575,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       43.9091911315918,
@@ -9600,11 +9610,7 @@
      0,
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 300,
@@ -9612,6 +9618,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       43.248809814453125,
@@ -9643,11 +9653,7 @@
      0,
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 430,
@@ -9655,6 +9661,10 @@
     "elec_kw": 0.7222608449171403,
     "heat_kw": 3.1276886799140216,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 3.1276886799140216,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       10.359963417053223,
@@ -9686,11 +9696,7 @@
      0,
      0,
      40
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 3.1276886799140216,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 700,
@@ -9698,6 +9704,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       54.79610061645508,
@@ -9729,11 +9739,7 @@
      0,
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1000,
@@ -9741,6 +9747,10 @@
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       25.513227462768555,
@@ -9772,18 +9782,18 @@
      0,
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    },
    {
     "minute": 1439,
-    "outdoor": 0.3844649251724348,
+    "outdoor": 0.3844649251724347,
     "elec_kw": 0.011,
     "heat_kw": 0,
     "fuel_kw": 0,
+    "space_heat_kw": 0,
+    "hot_water_kw": 0,
+    "flow_c": [],
+    "asked_kw": [],
     "tk": [
      [
       43.561641693115234,
@@ -9815,11 +9825,7 @@
      0,
      0,
      0
-    ],
-    "space_heat_kw": 0,
-    "hot_water_kw": 0,
-    "flow_c": [],
-    "asked_kw": []
+    ]
    }
   ]
  },
@@ -9873,7 +9879,7 @@
    ]
   },
   "summary": {
-   "electricity_kwh": 22.43050626109395,
+   "electricity_kwh": 23.943481658237793,
    "pumps_kwh": 1.1999999999999942,
    "standby_kwh": 0,
    "fuel_kwh": 0,
@@ -9882,7 +9888,7 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 53.9032044466749,
-   "spf": 2.403120278215513,
+   "spf": 2.251268433558384,
    "tap_water_l": 150,
    "tap_heat_kwh": 6.45341666666667,
    "space_heat_kwh": 45.61610479480986,
@@ -9903,7 +9909,7 @@
    {
     "minute": 0,
     "outdoor": 0.4911962725068517,
-    "elec_kw": 1.1902851710795965,
+    "elec_kw": 1.2963332184260146,
     "heat_kw": 2.626320559123972,
     "fuel_kw": 0,
     "space_heat_kw": 2.626320559123972,
@@ -9946,7 +9952,7 @@
    {
     "minute": 300,
     "outdoor": -0.14671433561018288,
-    "elec_kw": 1.1939946648725057,
+    "elec_kw": 1.3091670807574298,
     "heat_kw": 2.5701756397550897,
     "fuel_kw": 0,
     "space_heat_kw": 2.5701756397550897,
@@ -9989,7 +9995,7 @@
    {
     "minute": 430,
     "outdoor": 0.2995239324120753,
-    "elec_kw": 1.1993305644058985,
+    "elec_kw": 1.3088571275100338,
     "heat_kw": 2.627240442749528,
     "fuel_kw": 0,
     "space_heat_kw": 2.627240442749528,
@@ -10032,7 +10038,7 @@
    {
     "minute": 700,
     "outdoor": 5.538315514552142,
-    "elec_kw": 0.6951674649290364,
+    "elec_kw": 0.7183019705598489,
     "heat_kw": 1.8692526728171786,
     "fuel_kw": 0,
     "space_heat_kw": 1.8692526728171786,
@@ -10075,7 +10081,7 @@
    {
     "minute": 1000,
     "outdoor": 6.57814367325882,
-    "elec_kw": 0.608903250799051,
+    "elec_kw": 0.622775039326986,
     "heat_kw": 1.713278449011177,
     "fuel_kw": 0,
     "space_heat_kw": 1.713278449011177,
@@ -10117,8 +10123,8 @@
    },
    {
     "minute": 1439,
-    "outdoor": 0.3844649251724348,
-    "elec_kw": 1.2002628428440325,
+    "outdoor": 0.3844649251724347,
+    "elec_kw": 1.3087072034463325,
     "heat_kw": 2.638161624330168,
     "fuel_kw": 0,
     "space_heat_kw": 2.638161624330168,
@@ -10210,7 +10216,7 @@
    ]
   },
   "summary": {
-   "electricity_kwh": 44.713734385811954,
+   "electricity_kwh": 51.34306038001386,
    "pumps_kwh": 1.1999999999999942,
    "standby_kwh": 0,
    "fuel_kwh": 0,
@@ -10219,7 +10225,7 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 86.16387558290016,
-   "spf": 1.9270113929522443,
+   "spf": 1.678199058356889,
    "tap_water_l": 150,
    "tap_heat_kwh": 6.802249999999998,
    "space_heat_kwh": 77.67722827644583,
@@ -10240,7 +10246,7 @@
    {
     "minute": 0,
     "outdoor": -6.155250336899874,
-    "elec_kw": 1.7794813998485826,
+    "elec_kw": 2.0846839998218614,
     "heat_kw": 3.18353107245669,
     "fuel_kw": 0,
     "space_heat_kw": 3.18353107245669,
@@ -10283,7 +10289,7 @@
    {
     "minute": 300,
     "outdoor": -6.713701633717964,
-    "elec_kw": 1.748876042802312,
+    "elec_kw": 2.0486776974144845,
     "heat_kw": 3.1047224254497205,
     "fuel_kw": 0,
     "space_heat_kw": 3.1047224254497205,
@@ -10325,17 +10331,17 @@
    },
    {
     "minute": 430,
-    "outdoor": -6.4696017609704075,
-    "elec_kw": 1.7623299340719418,
-    "heat_kw": 3.1391697994918557,
+    "outdoor": -6.469601760970408,
+    "elec_kw": 2.064505804790519,
+    "heat_kw": 3.1391697994918553,
     "fuel_kw": 0,
-    "space_heat_kw": 3.1391697994918557,
+    "space_heat_kw": 3.139169799491855,
     "hot_water_kw": 0,
     "flow_c": [
      60
     ],
     "asked_kw": [
-     7.640880528291121
+     7.640880528291122
     ],
     "tk": [
      [
@@ -10354,7 +10360,7 @@
      ]
     ],
     "hp_q": [
-     3.1391697994918557
+     3.1391697994918553
     ],
     "hp_on": [
      true
@@ -10369,7 +10375,7 @@
    {
     "minute": 700,
     "outdoor": -1.783078290291127,
-    "elec_kw": 1.991136392984671,
+    "elec_kw": 2.299339813530542,
     "heat_kw": 3.8788380215426677,
     "fuel_kw": 0,
     "space_heat_kw": 3.8788380215426677,
@@ -10412,7 +10418,7 @@
    {
     "minute": 1000,
     "outdoor": -0.875010220259504,
-    "elec_kw": 2.0235465732214015,
+    "elec_kw": 2.3115127804767472,
     "heat_kw": 4.070027159334489,
     "fuel_kw": 0,
     "space_heat_kw": 4.070027159334489,
@@ -10455,7 +10461,7 @@
    {
     "minute": 1439,
     "outdoor": -6.263527712599581,
-    "elec_kw": 1.773595801800385,
+    "elec_kw": 2.0777597668239824,
     "heat_kw": 3.1682509691979472,
     "fuel_kw": 0,
     "space_heat_kw": 3.1682509691979472,
@@ -10547,7 +10553,7 @@
    ]
   },
   "summary": {
-   "electricity_kwh": 11.421123549507914,
+   "electricity_kwh": 11.70167541536652,
    "pumps_kwh": 1.1999999999999942,
    "standby_kwh": 0,
    "fuel_kwh": 0,
@@ -10556,7 +10562,7 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 34.17037193501055,
-   "spf": 2.9918573060601203,
+   "spf": 2.9201264538698766,
    "tap_water_l": 150,
    "tap_heat_kwh": 5.930166666666663,
    "space_heat_kwh": 26.279536352386213,
@@ -10577,7 +10583,7 @@
    {
     "minute": 0,
     "outdoor": 7.137642881913578,
-    "elec_kw": 0.5647906482135313,
+    "elec_kw": 0.5745598254616379,
     "heat_kw": 1.6293535677129631,
     "fuel_kw": 0,
     "space_heat_kw": 1.6293535677129631,
@@ -10620,7 +10626,7 @@
    {
     "minute": 300,
     "outdoor": 6.420272962497598,
-    "elec_kw": 0.6216431403097066,
+    "elec_kw": 0.6367804748707319,
     "heat_kw": 1.7369590556253602,
     "fuel_kw": 0,
     "space_heat_kw": 1.7369590556253602,
@@ -10662,17 +10668,17 @@
    },
    {
     "minute": 430,
-    "outdoor": 7.068649625794559,
-    "elec_kw": 0.5701424654957268,
-    "heat_kw": 1.639702556130816,
+    "outdoor": 7.068649625794558,
+    "elec_kw": 0.5803860790175662,
+    "heat_kw": 1.6397025561308163,
     "fuel_kw": 0,
-    "space_heat_kw": 1.639702556130816,
+    "space_heat_kw": 1.6397025561308163,
     "hot_water_kw": 0,
     "flow_c": [
      38.218917290342404
     ],
     "asked_kw": [
-     1.639702556130816
+     1.6397025561308163
     ],
     "tk": [
      [
@@ -10691,7 +10697,7 @@
      ]
     ],
     "hp_q": [
-     1.639702556130816
+     1.6397025561308163
     ],
     "hp_on": [
      true
@@ -10792,7 +10798,7 @@
    {
     "minute": 1439,
     "outdoor": 7.032457562944451,
-    "elec_kw": 0.5729597917287023,
+    "elec_kw": 0.5834557601934252,
     "heat_kw": 1.6451313655583324,
     "fuel_kw": 0,
     "space_heat_kw": 1.6451313655583324,
@@ -10884,7 +10890,7 @@
    ]
   },
   "summary": {
-   "electricity_kwh": 2.287979082188424,
+   "electricity_kwh": 2.3664695242951868,
    "pumps_kwh": 0.2458333333333324,
    "standby_kwh": 0.2099166666666682,
    "fuel_kwh": 0,
@@ -10893,7 +10899,7 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 8.127861685573652,
-   "spf": 3.5524195779794683,
+   "spf": 3.4345938547399633,
    "tap_water_l": 150,
    "tap_heat_kwh": 5.058083333333335,
    "space_heat_kwh": 0.5540060361778026,
@@ -11646,7 +11652,7 @@
    ]
   },
   "summary": {
-   "electricity_kwh": 26.27408100847064,
+   "electricity_kwh": 27.316014929142884,
    "pumps_kwh": 1.1999999999999942,
    "standby_kwh": 0,
    "fuel_kwh": 0,
@@ -11655,7 +11661,7 @@
    "gas_cost": 0,
    "gas_co2_kg": 0,
    "heat_kwh": 71.0182727971503,
-   "spf": 2.702978375314225,
+   "spf": 2.599876774901832,
    "tap_water_l": 150,
    "tap_heat_kwh": 6.45341666666667,
    "space_heat_kwh": 62.73117314528508,
@@ -11676,7 +11682,7 @@
    {
     "minute": 0,
     "outdoor": 0.4911962725068517,
-    "elec_kw": 1.2174640016659717,
+    "elec_kw": 1.281712823995114,
     "heat_kw": 3.021032870072598,
     "fuel_kw": 0,
     "space_heat_kw": 3.021032870072598,
@@ -11721,7 +11727,7 @@
    {
     "minute": 300,
     "outdoor": -0.14671433561018288,
-    "elec_kw": 1.2148508633904285,
+    "elec_kw": 1.2839543129213828,
     "heat_kw": 2.947109636267314,
     "fuel_kw": 0,
     "space_heat_kw": 2.947109636267314,
@@ -11766,7 +11772,7 @@
    {
     "minute": 430,
     "outdoor": 0.2995239324120753,
-    "elec_kw": 1.2168240170281808,
+    "elec_kw": 1.282539954890662,
     "heat_kw": 2.998783978797542,
     "fuel_kw": 0,
     "space_heat_kw": 2.998783978797542,
@@ -11811,7 +11817,7 @@
    {
     "minute": 700,
     "outdoor": 5.538315514552142,
-    "elec_kw": 1.03879916566959,
+    "elec_kw": 1.0619336713004026,
     "heat_kw": 3.1154211213619645,
     "fuel_kw": 0,
     "space_heat_kw": 3.1154211213619645,
@@ -11856,7 +11862,7 @@
    {
     "minute": 1000,
     "outdoor": 6.57814367325882,
-    "elec_kw": 0.9101629192343017,
+    "elec_kw": 0.9240347077622366,
     "heat_kw": 2.855464081685295,
     "fuel_kw": 0,
     "space_heat_kw": 2.855464081685295,
@@ -11901,7 +11907,7 @@
    {
     "minute": 1439,
     "outdoor": 0.3844649251724347,
-    "elec_kw": 1.2171231048949942,
+    "elec_kw": 1.2821897212563742,
     "heat_kw": 3.008639788234673,
     "fuel_kw": 0,
     "space_heat_kw": 3.008639788234673,

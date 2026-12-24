@@ -77,7 +77,7 @@ function openAirChart(){
      <svg viewBox="0 0 ${W} ${H}" width="100%" style="background:#fff;border:1px solid var(--line);border-radius:10px">${g}</svg>
      <div class="small" style="display:flex;gap:18px;margin:8px 0 2px;flex-wrap:wrap"><span><i style="display:inline-block;width:18px;height:3px;background:#f59e0b;vertical-align:middle"></i> heat output (tank water 40 °C)</span><span><i style="display:inline-block;width:18px;height:3px;background:#5eead4;vertical-align:middle"></i> COP, water 35 °C</span><span><i style="display:inline-block;width:18px;height:3px;background:#14b8a6;vertical-align:middle"></i> 45 °C</span><span><i style="display:inline-block;width:18px;height:3px;background:#0b6b62;vertical-align:middle"></i> 55 °C</span></div>
      <table class="tb" style="margin-top:8px"><tr><th>Outdoor air</th><th>Output @ 45 °C</th><th>COP @ 35 °C</th><th>COP @ 45 °C</th><th>COP @ 55 °C</th></tr>${rows.join('')}</table>
-     <p class="small muted" style="margin-top:8px">COP is a Carnot-fraction estimate (42 %). Below 5 °C the unit also spends part of its run defrosting, which the simulation shows as a loss of output.</p>`;
+     <p class="small muted" style="margin-top:8px">COP is a Carnot-fraction estimate (42 %), less 0.6 % per °C of water above 35 °C. Below 5 °C the unit also spends part of its run defrosting, which the simulation shows as a loss of output.</p>`;
     box.querySelector('#airX').onclick=()=>m.style.display='none';
     box.querySelector('#airCap').onchange=e=>{AIRCAP=Math.max(1.5,Math.min(20,+e.target.value||LV_DEF.cap));draw();};
     box.querySelector('#airClim').onchange=e=>{LIVE.params.climate=e.target.value;if(liveOn()){$('#lvClim').value=LIVE.params.climate;liveRecompute();}draw();};

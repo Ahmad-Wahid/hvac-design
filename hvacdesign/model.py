@@ -345,9 +345,10 @@ def build_model(drawing: dict) -> Model:
         ks = [k for k, h in enumerate(hps) if u["id"] in h.pump_ids]
         cs = [j for j, c in enumerate(circs) if u["id"] in c.pump_ids]
         head = max(0.0, _num(rating(u, "head"), 0))
-        if head > 0:     # head turns the pump's power into hydraulic power: flow from its sources' rated output at 5 K, over the efficiency
+        if head > 0:     # head turns the pump's power into hydraulic power: flow from its sources' rated output (each source once) at 5 K, over the efficiency
             eff = min(1.0, max(0.1, _num(rating(u, "eff"), 60) / 100))
-            pw = 9.81 * head * (sum(hps[k].cap for k in ks) + sum(hps[k].cap for j in cs for k in circs[j].srcs)) / (4186 * 5) / eff
+            own = list(dict.fromkeys(ks + [k for j in cs for k in circs[j].srcs]))
+            pw = 9.81 * head * sum(hps[k].cap for k in own) / (4186 * 5) / eff
         else:
             pw = max(0.0, _num(rating(u, "pw"), 0))
         pump_info.append(PumpInfo(u["id"], pw, max(0.0, _num(rating(u, "sbp"), 0)) / 1000, ks, cs))

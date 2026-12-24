@@ -4,6 +4,13 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 
 ## Unreleased
 
+- Fixed: an air-source heat pump piped to a heating circuit now defrosts below 5 °C, as it already did on a cylinder. It gives less heat on cold days; a boiler on the same circuit steps in meanwhile. The Python engine does the same.
+- Fixed: a pump power worked out from Head counts each heat source once. A pump serving a cylinder and three circuits came out four times too high.
+- Fixed: a water-cooled chiller with nothing on its condenser side does not run and shows NOT CONNECTED. The starters "Dehumidifying air handler" and "Commercial air-handling unit" got the condenser pump and dry cooler they were missing.
+- Fixed: with a chiller plant controller, the second chiller starts only when the first is running.
+- Fixed: chilled water no longer falls below freezing with an oversized chiller. The loop holds at least 3.25 litres per kW of chiller, and a chiller stops when its water reaches 4 °C.
+- Fixed: rooms on constant airflow are heated and cooled to their set-points: the air unit varies its supply temperature, from its set-point up to 35 °C.
+- Packaged rooftop unit: without chilled water it now cools with its own compressor and fan, and has a power nozzle and a COP setting. In that mode its rated cooling limits what it gives.
 - Cooling from the ice: a new part, the Natural cooling box, and a starter, "Ice-source heating and summer cooling". On warm days the brine of the buried ice tank cools the underfloor loops, and only the pumps run. In spring the absorber pauses so that ice is left for summer. The floor water stays at 18 °C and cooling stops when the tank reaches 8 °C. You set the largest output, the room temperature and from which outdoor temperature the ice is kept. The box, a tile, a chart, the summaries and the CSV show the cooling. Over a year it uses more electricity than an air conditioner giving the same cooling, because the heat pump then works from a colder tank.
 - Ice-source systems: pipe the absorber to the heat pump as well as to the tank, through a valve, and it feeds the heat pump directly whenever it is warmer than the brine from the tank; heat to spare still warms the tank. When the ice is used up in summer, the heat pump draws from the tank again to keep it cool. The link also keeps the heat pump running when the tank is frozen, down to -10 °C brine. The new cooling starter is piped this way.
 - Unglazed absorber mat: a new setting for its heat exchange with the air, in % of the rating per K. The default stays 2.5 %; the new cooling starter uses 6.5 %, as measured on a two-layer pipe absorber.

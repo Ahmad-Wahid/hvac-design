@@ -39,6 +39,7 @@ function specFields(u){
   if(isPump(u)) f=[['Head','head',20,'m'],['Efficiency','eff',60,'%']];
   else if(isHP(u)||isChiller(u)) f=[['Rated capacity','cap','','kW'],['COP / efficiency','cop',isChiller(u)?5:4,'']];
   else if(isFan(u)) f=[['Dry-bulb','T',ps.T,'°C'],['Relative humidity','RH',ps.RH,'%'],['Airflow','flow',ps.flow,'m³/h']];
+  else if(simOf(defOf(u)).k==='rtu') f=[['Rated cooling','cap',15,'kW'],['COP at 35 °C outdoors','cop',3.2,''],['Leaving temperature','Tl',13,'°C'],['Leaving RH','RHl',95,'%']];
   else if(isCoil(u)) f=[['Leaving temperature','Tl',13,'°C'],['Leaving RH','RHl',95,'%'],['Water ΔT','dT',5,'K']];
   else if(defOf(u).glyph==='ahuc'||COM_FIELDS[defOf(u).name]) f=[];      // its ratings are in the simulation rating block
   else if(['ice','ncool'].includes(simOf(defOf(u)).r)) f=[];

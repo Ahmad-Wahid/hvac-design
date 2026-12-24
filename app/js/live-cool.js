@@ -34,9 +34,9 @@ function lvCoolModel(role,adj,cold){
       if(!pass.includes(r)) continue;
       adj[id].forEach(e=>{const p=pipeById(e.pipe); if(!p||!liq(p)) return; e.pipes.forEach(x=>L.pipes.add(x)); if(!seen.has(e.to)){seen.add(e.to);q.push(e.to);}});}
     /* the condenser side: a dry cooler or tower, and the pumps on the way */
-    const cq=[],cs=new Set([c.id]); c.cpumps=[]; c.rej=null; c.cpipes=[];
+    const cq=[],cs=new Set([c.id]); c.cpumps=[]; c.rej=null; c.cpipes=[]; c.sink=false;
     side('w').forEach(e=>{c.cpipes.push(...e.pipes); const o=e.to; if(!cs.has(o)){cs.add(o);cq.push(o);}});
-    while(cq.length){ const id=cq.shift(),u=unit(id),r=R(u); if(r==='rej'){c.rej=c.rej||u;continue;} if(r==='mover') c.cpumps.push(id); if(!LV_PASS.includes(r)) continue;
+    while(cq.length){ const id=cq.shift(),u=unit(id),r=R(u); if(r==='rej'){c.rej=c.rej||u;c.sink=true;continue;} if(r==='mover') c.cpumps.push(id); if(!LV_PASS.includes(r)){c.sink=true;continue;}
       adj[id].forEach(e=>{const p=pipeById(e.pipe); if(!p||!liq(p)) return; c.cpipes.push(...e.pipes); if(!cs.has(e.to)){cs.add(e.to);cq.push(e.to);}});}
   });
   /* pumps behind a hydraulic decoupler are secondary pumps: from its right-hand nozzles to the loads */
@@ -48,28 +48,36 @@ function lvCoolModel(role,adj,cold){
   S.units.filter(u=>R(u)==='odu').forEach(o=>{ const seen=new Set([o.id]),q=[o.id],idus=[],pipes=[]; o.cpumps=[]; o.rej=null; o.cpipes=[]; const units=[];
     while(q.length){ const id=q.shift(); adj[id].forEach(e=>{ const p=pipeById(e.pipe); if(!p||p.f!=='r') return; pipes.push(...e.pipes); if(seen.has(e.to)) return; seen.add(e.to); const t=unit(e.to),r=R(t); if(r==='idu') idus.push(t); else units.push(e.to); if(r!=='odu') q.push(e.to); }); }
     lp.push({units,split:true,chillers:[o],pumps:[],stores:[],loads:idus.map(u=>u.id),pipes:[...new Set(pipes)]}); });
+  /* a water-cooled chiller whose condenser reaches no cooler cannot run; a loop with only such chillers has no cold for its coils */
+  const idle=c=>(simOf(defOf(c)).k||'water')==='water'&&!c.sink,dead=new Set(lp.filter(L=>!L.split&&L.chillers.every(idle)).flatMap(L=>L.loads));
+  /* a rooftop unit with no chilled water cools with its own compressor: it runs like the outdoor unit of a split system */
+  comps.forEach(c=>c.coils.filter(u=>simOf(defOf(u)).k==='rtu'&&!lp.some(L=>L.loads.includes(u.id))).forEach(u=>{ u.cpumps=[]; u.rej=null; u.cpipes=[]; lp.push({units:[],split:true,rtu:true,chillers:[u],pumps:[],stores:[],loads:[],pipes:[]}); }));
   const com=lvComModel(role,lp); lp.forEach(L=>{ if(L.split) return; const c=com.plant.find(p=>L.chillers.some(u=>p.net.has(u.id))); L.plant=c?c.u:null; });      // commercial zones, air units, terminals and controls (live-com.js)
   const any=comps.length>0||lp.length>0||com.any;
-  const sig=JSON.stringify([comps.map(c=>[c.ids,c.V,c.itKw,c.ids.map(id=>unit(id).s||{})]),lp.map(L=>[L.chillers.map(c=>[c.id,c.s||{},c.rej&&c.rej.id,c.cpumps]),L.pumps,L.stores.map(id=>unit(id).s||{}),L.loads,L.pipes,L.sec])].concat(com.any||com.plant.length?[com.sig,lp.map(L=>L.split?0:L.chillers.map(c=>c.rej&&(c.rej.s||{})))]:[]));
-  return {any,comps,loops:lp,com,sig};
+  const sig=JSON.stringify([comps.map(c=>[c.ids,c.V,c.itKw,c.ids.map(id=>unit(id).s||{})]),lp.map(L=>[L.chillers.map(c=>[c.id,c.s||{},c.rej&&c.rej.id,c.cpumps,L.split||c.sink]),L.pumps,L.stores.map(id=>unit(id).s||{}),L.loads,L.pipes,L.sec])].concat(com.any||com.plant.length?[com.sig,lp.map(L=>L.split?0:L.chillers.map(c=>c.rej&&(c.rej.s||{})))]:[]));
+  return {any,comps,loops:lp,com,sig,dead,idle};
 }
 /* the cooling and air day: returns per-minute traces, day totals and the part badges */
 function lvCoolAir(M,tr){
   const C=M.cool; if(!C||!C.any) return null;
   const P=LIVE.params,[rise,set,peak]=LV_SUN[P.climate],ps=psyOf(),Z=()=>new Float32Array(1440),cap=u=>Math.max(0,+lvRating(u,'cap')||0);
   const T={ahuH:0,free:0,fan:0,rec:0,recC:0,heater:0,coil:0,cool:0,chEl:0,pump:0,rej:0,heatIn:0,unmet:0,load:0};
+  const dxEer=(r0,Tout,plr,gain)=>Math.max(1.5,Math.min(1.5*r0,r0*(1-.03*(Tout-35))*(1+gain*(1-plr))));      // full-load EER falls 3 % per K above 35 °C; part load adds up to 25 % (35 % for a VRF)
   const occ=h=>h>=8&&h<18?1:.2,coolProf=(h,Tout)=>occ(h)*Math.min(1.2,Math.max(0,(Tout-16)/14));      // a terminal's own load: occupied hours, warmer days
   const X=lvComDay(M,tr.map(r=>r.tout)),coilQ={};      // X: the commercial day; coilQ: cooling load of each coil in an air system, per minute
   if(X){ Object.assign(coilQ,X.coilQ); Object.keys(X.T).forEach(k=>T[k]+=X.T[k]); }
+  const dx={}; C.loops.forEach(L=>{ if(L.rtu) dx[L.chillers[0].id]={q:Z(),p:Z(),eer:Z(),ask:Z()}; });      // rooftop units on their own compressor
   const comps=C.comps.map(c=>{
     if(c.com&&X){ const m=C.com.ms.filter(m=>c.ids.includes(m.id)).sort((a,b)=>a.doas-b.doas)[0]; if(m) return X.mach[m.id]; }      // an air unit with commercial zones or a DOAS runs in the commercial day
     const o={on:Z(),Tin:Z(),Ts:Z(),rec:Z(),heat:Z(),fan:Z(),coil:Z(),V:c.V,Wo:Z(),Wr:Z(),Tr:Z(),Ws:Z(),Tx:Z(),Wx:Z(),hasRec:c.recs.length>0,mix:c.mix};
     c.coils.forEach(u=>coilQ[u.id]=Z()); c.ahus.forEach(u=>coilQ[u.id]=Z());
-    const A=c.ahus[0]?(()=>{const u=c.ahus[0],g=k=>+lvRating(u,k),D=ahuDrops(u,c.V);return {u,econ:g('econ'),oamin:Math.min(1,Math.max(0,g('oamin')/100)),tlim:g('tlim'),hlim:g('hlim'),wheel:Math.min(.95,Math.max(0,g('wheel')/100)),tsp:g('tsp'),hcap:g('hcap'),ccap:g('ccap'),D,fan:D.supKw+D.retKw};})():null;
+    const A=c.ahus[0]?(()=>{const u=c.ahus[0],g=k=>+lvRating(u,k),D=ahuDrops(u,c.V);return {u,econ:g('econ'),oamin:Math.min(1,Math.max(0,g('oamin')/100)),tlim:g('tlim'),hlim:g('hlim'),wheel:Math.min(.95,Math.max(0,g('wheel')/100)),tsp:g('tsp'),hcap:g('hcap'),ccap:C.dead.has(u.id)?0:g('ccap'),D,fan:D.supKw+D.retKw};})():null;
     o.ox=Z(); o.free=Z(); o.A=A;
     const mx=c.mix?mixShare(c.mix):1;      // a mixing box with a room return: only this share of the air comes from outdoors
     const eff=c.recs.length?1-c.recs.reduce((a,u)=>a*(1-Math.min(.95,Math.max(0,+lvRating(u,'eff')||0)/100)),1):0;
     const latF=u=>/enthalpy|desiccant/i.test(defOf(u).name)?.8:/rotary/i.test(defOf(u).name)?.6:0,lat=c.recs.length?1-c.recs.reduce((a,u)=>a*(1-latF(u)*Math.min(.95,Math.max(0,+lvRating(u,'eff')||0)/100)),1):0,Wex=Psy.W(LV_ZONE_T,LV_ZONE_RH,ps.P);      // moisture moved by a wheel or an enthalpy core: a share of the sensible effectiveness
+    const ownFan=!c.fans.length&&c.coils.find(u=>dx[u.id]);      // a rooftop unit brings its own supply fan
+    o.ownFan=ownFan;
     const mcp=LV_RHOCP*c.V,heatCap=c.heats.filter(u=>simOf(defOf(u)).k==='elec').reduce((a,u)=>a+cap(u),0),sunCap=c.heats.filter(u=>simOf(defOf(u)).k==='sun').reduce((a,u)=>a+cap(u),0);
     const fanKw=c.fans.reduce((a,u)=>a+specVal(u,'flow',ps.flow)/3600*(+lvRating(u,'sfp')||1.2),0);      // specific fan power 1.2 kW per m³/s
     for(let m=0;m<1440;m++){ const h=m/60,Tout=tr[m].tout,on=c.run24||(h>=6&&h<22); o.on[m]=on?1:0;
@@ -85,11 +93,13 @@ function lvCoolAir(M,tr){
       const Ts=Ti+eff*(LV_ZONE_T-Ti),Wo=Psy.W(Tout,ps.RH,ps.P),Wr=Wo+lat*(Wex-Wo); o.Tin[m]=Ti; o.Wo[m]=Wo; o.Wr[m]=Wr; o.Tr[m]=Ts; o.Ws[m]=Wo; o.Tx[m]=LV_ZONE_T-(Ts-Ti); o.Wx[m]=Wex-(Wr-Wo); if(!on){o.Ts[m]=Ti; continue;}      // stopped: no air moves, the temperatures are what it would take in
       o.rec[m]=mx*mcp*(Ts-Ti); let Tc=Ts,Wc=Wr; o.ox[m]=mx;
       if(c.mix){ Tc=mx*Ts+(1-mx)*LV_ZONE_T; Wc=mx*Wr+(1-mx)*Wex; o.Tr[m]=Tc; o.Wr[m]=Wc; }
-      if(c.crah){ const q=c.itKw; c.coils.forEach(u=>coilQ[u.id][m]=q/c.coils.length); o.coil[m]=q; }
-      else c.coils.forEach(u=>{ const Tl=specVal(u,'Tl',13),Wi=Wc,Wl=Math.min(Wi,Psy.W(Tl,specVal(u,'RHl',95),ps.P));      // leaving state set on the coil; the air keeps its moisture until the coil
-        if(Tc>Tl){ const rho=1/Psy.v(Tc,Wi,ps.P),q=Math.max(0,rho*c.V/3600*(Psy.h(Tc,Wi)-Psy.h(Tl,Wl))); coilQ[u.id][m]=q; o.coil[m]+=q; Tc=Tl; Wc=Wl; } });
+      if(c.crah){ const q=c.coils.every(u=>C.dead.has(u.id))?0:c.itKw; c.coils.forEach(u=>coilQ[u.id][m]=q/c.coils.length); o.coil[m]=q; }
+      else c.coils.forEach(u=>{ if(C.dead.has(u.id)) return; const Tl=specVal(u,'Tl',13),Wi=Wc,Wl=Math.min(Wi,Psy.W(Tl,specVal(u,'RHl',95),ps.P));      // leaving state set on the coil; the air keeps its moisture until the coil
+        if(Tc>Tl){ const rho=1/Psy.v(Tc,Wi,ps.P),q=Math.max(0,rho*c.V/3600*(Psy.h(Tc,Wi)-Psy.h(Tl,Wl))),D=dx[u.id];
+          if(D){ const r0=Math.max(.5,+lvRating(u,'cop')||3.2),cc=Math.max(.1,cap(u))*Math.max(.6,1-.012*Math.max(0,Tout-35)),qd=Math.min(cc,q),f=q>0?qd/q:0; D.ask[m]=q; D.q[m]=qd; D.eer[m]=dxEer(r0,Tout,qd/cc,.25); D.p[m]=qd/D.eer[m]; coilQ[u.id][m]=qd; o.coil[m]+=qd; Tc-=(Tc-Tl)*f; Wc-=(Wi-Wl)*f; return; }
+          coilQ[u.id][m]=q; o.coil[m]+=q; Tc=Tl; Wc=Wl; } });
       const hq=Math.min(heatCap,mcp*Math.max(0,LV_SUP_T-Tc)); o.heat[m]=hq; o.Ts[m]=Tc+hq/mcp; o.Ws[m]=Wc;
-      o.fan[m]=fanKw+(c.crah&&!c.fans.length?.04*c.itKw:0);
+      o.fan[m]=fanKw+(c.crah&&!c.fans.length?.04*c.itKw:0)+(ownFan?c.V/3600*1.2:0);
       T.fan+=o.fan[m]/60; T.heater+=hq/60; T.coil+=o.coil[m]/60; if(o.rec[m]>0) T.rec+=o.rec[m]/60; else T.recC-=o.rec[m]/60; }
     return o;});
   /* chilled loops: the chillers hold 7 °C. They modulate down to a quarter of their output, stop below that, and start again 1.5 K above. */
@@ -97,6 +107,7 @@ function lvCoolAir(M,tr){
     if(L.split){      /* split / VRF: capacity falls and EER drops as the outdoor air warms past 35 °C; an inverter compressor does better at part load. The room asks for the rated output of its indoor units, in occupied hours and on warm days. */
       const u=L.chillers[0],sm=simOf(defOf(u)),rcap=Math.max(1,cap(u)||7),r0=Math.max(.5,+lvRating(u,'cop')||3.2),vrf=sm.k==='vrf';
       const c={u,k:sm.k||'split',cap:rcap,cop:r0,q:Z(),p:Z(),eer:Z(),run:Z()},o={Tl:Z(),L:Z(),Q:Z(),pump:Z(),ch:[c],split:true,Tout:Z()};
+      if(L.rtu){ const x=dx[u.id]; for(let m=0;m<1440;m++){ o.Tout[m]=tr[m].tout; o.L[m]=x.ask[m]; T.load+=x.ask[m]/60; if(!(x.q[m]>.005)) continue; c.q[m]=x.q[m]; c.p[m]=x.p[m]; c.eer[m]=x.eer[m]; c.run[m]=1; o.Q[m]=x.q[m]; T.chEl+=x.p[m]/60; T.cool+=x.q[m]/60; if(x.ask[m]>x.q[m]+.05) T.unmet++; } return o; }
       const D=X&&X.odu[u.id];
       if(D){ o.com=true; T.vrfH=T.vrfH||0; T.vrfR=T.vrfR||0;      /* heating and cooling at once (branch box): the heat taken from the cooled rooms warms the others, so only the larger of the two needs the outdoor coil */
         for(let m=0;m<1440;m++){ const Tout=tr[m].tout,qc=D.c[m],qh=D.h[m]; o.L[m]=D.ac[m]; o.Tout[m]=Tout; if(qc+qh<=.05) continue; const part=q=>1+(vrf?.35:.25)*(1-Math.min(1,q/rcap)),eer=Math.max(1.5,Math.min(1.5*r0,r0*(1-.03*(Tout-35))*part(qc))),cop=Math.max(1.6,Math.min(1.5*r0,r0*(1+.025*(Tout-7))*part(qh)));
@@ -104,29 +115,31 @@ function lvCoolAir(M,tr){
         for(let m=0;m<1440;m++) T.load+=o.L[m]/60; return o; }
       for(let m=0;m<1440;m++){ const h=m/60,Tout=tr[m].tout,ld=L.loads.reduce((a,id)=>a+cap(unit(id)),0)*coolProf(h,Tout),capNow=rcap*Math.max(.6,1-.012*Math.max(0,Tout-35));
         const Q=Math.min(capNow,ld),plr=Math.min(1,Q/capNow); o.L[m]=ld; o.Tout[m]=Tout; if(Q<=.05) continue;
-        const eer=Math.max(1.5,Math.min(1.5*r0,r0*(1-.03*(Tout-35))*(1+(vrf?.35:.25)*(1-plr))));      // full-load EER falls 3 % per K above 35 °C; part load adds up to 25 % (35 % for a VRF)
+        const eer=dxEer(r0,Tout,plr,vrf?.35:.25);
         c.q[m]=Q;c.eer[m]=eer;c.p[m]=Q/eer;c.run[m]=1;o.Q[m]=Q;o.pump[m]=.03*Q;      // the indoor-unit fans
         T.chEl+=c.p[m]/60; T.pump+=o.pump[m]/60; T.cool+=Q/60; if(ld>Q+.05) T.unmet++; }
       for(let m=0;m<1440;m++) T.load+=o.L[m]/60;
       return o; }
-    const pl=L.plant,sp=pl?comNum(pl,'chwsp'):7,mass=L.stores.reduce((a,id)=>a+Math.max(1,+lvRating(unit(id),'kwh')||10)/(LV_CPW*10),0)+150*L.chillers.length;      // litres: cold stores at a 10 K swing, plus the pipes
+    const pl=L.plant,sp=pl?comNum(pl,'chwsp'):7,mass=L.stores.reduce((a,id)=>a+Math.max(1,+lvRating(unit(id),'kwh')||10)/(LV_CPW*10),0)+L.chillers.reduce((a,u)=>a+Math.max(150,3.25*(cap(u)||20)),0);      // litres: cold stores at a 10 K swing, plus the pipes: at least the 3.25 l per kW that a chiller maker asks for (Carrier 30XA)
     const ch=L.chillers.map(u=>{const sm=simOf(defOf(u)),k=sm.k||'water',rej=u.rej?simOf(defOf(u.rej)).dT:null;
-      return {u,k,cap:Math.max(1,cap(u)||20),cop:Math.max(.1,+lvRating(u,'cop')||5),dT:k==='air'?15:rej!=null?rej+5:10,on:false,onFor:0,q:Z(),p:Z(),eer:Z(),run:Z()};});
-    const o={Tl:Z(),Tr:Z(),L:Z(),Q:Z(),pump:Z(),ch},capAll=ch.reduce((a,c)=>a+c.cap,0)||1;
+      return {u,k,cap:Math.max(1,cap(u)||20),cop:Math.max(.1,+lvRating(u,'cop')||5),dT:k==='air'?15:rej!=null?rej+5:10,on:false,onFor:0,off:C.idle(u),q:Z(),p:Z(),eer:Z(),run:Z()};}),up=ch.filter(c=>!c.off);      // up: the chillers that can run
+    const o={Tl:Z(),Tr:Z(),L:Z(),Q:Z(),pump:Z(),ch},capAll=(up.length?up:ch).reduce((a,c)=>a+c.cap,0)||1;
     /* a tower with fan cells: its water temperature follows the wet-bulb temperature, the load and the fans (comTower in live-com.js) */
     const twU=ch.map(c=>c.u.rej).find(u=>u&&simOf(defOf(u)).k==='cells'),tw=twU?{u:twU,T:Z(),wb:Z(),f:Z(),kw:Z(),on:Z()}:null; let qrej=0,nOn=1,tUp=0,tDn=0; if(tw){o.tw=tw;T.tower=0;} if(pl) o.plant=pl;
     const vary=L.dec.length?new Set(L.sec):pl&&+lvRating(pl,'vpf')===1?new Set(L.pumps):null; if(vary){o.pumpOf={};L.pumps.forEach(id=>o.pumpOf[id]=Z());} if(L.dec.length){o.dec={p:Z(),s:Z()};}
-    let Tl=sp+.5;
+    let Tl=up.length?sp+.5:LV_ZONE_T;      // with no chiller that can run, the water is as warm as the building
     for(let m=0;m<1440;m++){ const h=m/60,Tout=tr[m].tout;
-      let Ld=0; L.loads.forEach(id=>{const u=unit(id); Ld+=coilQ[id]?coilQ[id][m]:cap(u)*(simOf(defOf(u)).k==='it'?1:coolProf(h,Tout));});
+      let Ld=0; if(up.length) L.loads.forEach(id=>{const u=unit(id); Ld+=coilQ[id]?coilQ[id][m]:cap(u)*(simOf(defOf(u)).k==='it'?1:coolProf(h,Tout));});
       let need=Ld+(Tl-sp)*mass*LV_CPW*60,Q=0;
       let Tw=0; if(tw){ const wb=comWb(Tout,ps.RH),fix=pl?comNum(pl,'cwsp'):29,set=pl&&+lvRating(pl,'cwr')===1?Math.min(fix,Math.max(comNum(pl,'cwmin'),wb+comNum(twU,'app'))):fix,t=comTower(twU,qrej/Math.max(1,comNum(twU,'cap')),wb,set); Tw=t.T; tw.T[m]=Tw; tw.wb[m]=wb; tw.f[m]=t.f; tw.kw[m]=t.kw; tw.on[m]=t.on; T.tower+=t.kw/60; T.rej+=t.kw/60; qrej=0; }      // condenser-water reset: as cold as the weather allows
-      if(pl){ const cap_=n=>ch.slice(0,n).reduce((a,c)=>a+c.cap,0);      // staging: the next chiller starts after 5 min above the upper share, the last one stops after 10 min when the others can carry the load
-        if(nOn<ch.length&&need>comNum(pl,'up')/100*cap_(nOn)) tUp++; else tUp=0; if(nOn>1&&need<comNum(pl,'dn')/100*cap_(nOn-1)) tDn++; else tDn=0; if(tUp>=5){nOn++;tUp=0;} if(tDn>=10){nOn--;tDn=0;} }
-      const all=pl?ch.slice(0,nOn).reduce((a,c)=>a+c.cap,0):0,need0=need;
-      ch.forEach((c,s)=>{ if(pl){ if(s>=nOn){c.on=false;return;} if(!c.on&&Tl>sp+(s?0:1)){c.on=true;c.onFor=0;} need=need0*c.cap/all; }      // the running chillers share the load by size
+      if(pl){ const cap_=n=>up.slice(0,n).reduce((a,c)=>a+c.cap,0);      // staging: the next chiller starts after 5 min above the upper share, the last one stops after 10 min when the others can carry the load
+        if(nOn<up.length&&need>comNum(pl,'up')/100*cap_(nOn)&&up.slice(0,nOn).every(c=>c.on)) tUp++; else tUp=0; if(nOn>1&&need<comNum(pl,'dn')/100*cap_(nOn-1)) tDn++; else tDn=0; if(tUp>=5){nOn++;tUp=0;} if(tDn>=10){nOn--;tDn=0;} }
+      if(pl) up.forEach((c,s)=>{ if(s>=nOn) c.on=false; else if(!c.on&&(s?up[s-1].on&&Tl>sp:Tl>sp+1)){c.on=true;c.onFor=0;} });      // the lead starts first
+      const all=pl?up.reduce((a,c)=>a+(c.on?c.cap:0),0)||1:0,need0=need;
+      up.forEach((c,s)=>{ if(pl){ if(!c.on) return; need=need0*c.cap/all; }      // the running chillers share the load by size
         else if(!c.on&&Tl>sp+1.5+s){c.on=true;c.onFor=0;}
         const Tc=tw&&c.u.rej===twU?Tw+6:Tout+c.dT,Te=Tl-5,capNow=c.cap*Math.min(1.15,Math.max(.6,1-.01*(Tc-40)));
+        if(c.on&&Tl<=Math.min(4,sp-2)){c.on=false;return;}      // frost protection: water near freezing stops the chiller at once
         if(c.on){ c.onFor++; if(need<.25*capNow&&c.onFor>=5&&Tl<sp+.5){c.on=false;return;}
           let q=Math.min(capNow,Math.max(.25*capNow,need));
           const eer=c.k==='abs'?c.cop:Math.max(1.5,Math.min(9,.5*(Te+273.15)/Math.max(6,Tc-Te)*c.cop/(.5*275.15/(tw&&c.u.rej===twU?33.4:43))));      // Carnot-based, set against the rated value at 2 °C evaporating and 45 °C condensing (35.4 °C, or 29.4 °C water, on a tower with fan cells)
@@ -151,6 +164,7 @@ function lvCoolAir(M,tr){
   comps.forEach((o,i)=>{ const c=C.comps[i]; if(o.com){ c.fans.forEach(u=>{const kw=specVal(u,'flow',ps.flow)/3600*(+lvRating(u,'sfp')||1.2); add(u.id,m=>o.on[m]*kw); T.fan+=o.on.reduce((a,b)=>a+b,0)/60*kw;}); return; } if(o.A){ add(o.A.u.id,m=>o.fan[m]); return; }
     c.fans.forEach(u=>{const kw=specVal(u,'flow',ps.flow)/3600*(+lvRating(u,'sfp')||1.2); add(u.id,m=>o.on[m]*kw);});
     const hs=c.heats.filter(u=>simOf(defOf(u)).k==='elec'),hc=hs.reduce((a,u)=>a+cap(u),0); hs.forEach(u=>add(u.id,m=>hc>0?o.heat[m]*cap(u)/hc:0));
+    if(o.ownFan) add(o.ownFan.id,m=>o.fan[m]);
     if(c.crah&&!c.fans.length) add(c.coils.find(u=>simOf(defOf(u)).k==='crah').id,m=>o.fan[m]); });
   S.units.forEach(u=>{const s=simOf(defOf(u)); if(s&&s.r==='cload'&&s.k==='it') add(u.id,()=>cap(u));});      // a rack turns all its electricity into heat
   if(X) Object.keys(X.el).forEach(id=>add(id,m=>X.el[id][m]));
@@ -185,7 +199,7 @@ function lvBadges(M){
       if(c.mix) B.push({uid:c.mix.id,at:i=>o.on[i]?[`MIXED ${f(o.Tr[i])} °C`,G,`outdoor air ${f(o.ox[i]*100,0)} %`,true]:['OFF',GR,'',false]});
       c.ducts.forEach(u=>B.push({uid:u.id,at:i=>o.on[i]?[`${f(o.Tin[i])} °C OUT`,G,`outdoor ${f(tr[i].tout)} °C`,true]:['OFF',GR,'',false]}));
       c.heats.forEach(u=>B.push({uid:u.id,at:i=>o.on[i]&&o.heat[i]>.005?[`${f(o.heat[i],2)} kW`,'#d98a00',`supply ${f(o.Ts[i])} °C`,true]:['OFF',GR,'',false]}));
-      c.coils.forEach(u=>{const q=cx.coilQ[u.id]; B.push({uid:u.id,at:i=>q&&q[i]>.005?[`COOLS ${f(q[i],1)} kW`,BL,c.crah?'IT racks':'from the air',true]:['OFF',GR,'',false]});});
+      c.coils.filter(u=>!M.cool.loops.some(L=>L.rtu&&L.chillers[0]===u)).forEach(u=>{const q=cx.coilQ[u.id]; B.push({uid:u.id,at:i=>q&&q[i]>.005?[`COOLS ${f(q[i],1)} kW`,BL,c.crah?'IT racks':'from the air',true]:['OFF',GR,'',false]});});
       c.racks.forEach(u=>B.push({uid:u.id,at:i=>[`${f(+lvRating(u,'cap')||0,1)} kW HEAT`,'#c0281c','runs 24 h',true]}));
       c.zones.forEach(u=>B.push({uid:u.id,at:i=>o.on[i]?[`SUPPLY ${f(o.Ts[i])} °C`,G,`${f(c.V/c.zones.length,0)} m³/h`,true]:['NO AIR',GR,'',false]}));});
     M.cool.loops.forEach((L,li)=>{const o=cx.loops[li]; if(!o) return;
@@ -193,7 +207,7 @@ function lvBadges(M){
         const tot=L.loads.reduce((a,x)=>a+Math.max(0,+lvRating(unit(x),'cap')||0),0)||1;
         const D=cx.com&&cx.com.odu[c.u.id]; if(D){ L.loads.forEach(id=>{const x=D.idu[id]; B.push({uid:id,at:i=>x.q[i]>.01?[`COOLS ${f(x.q[i],1)} kW`,BL,x.q[i]<x.ask[i]-.05?`asks ${f(x.ask[i],1)} kW`:'',true]:x.q[i]<-.01?[`HEATS ${f(-x.q[i],1)} kW`,'#d98a00',x.q[i]>x.ask[i]+.05?`asks ${f(-x.ask[i],1)} kW`:'',true]:Math.abs(x.ask[i])>.05?['WAITING','#d98a00','the outdoor unit serves the other mode: add a branch box',false]:['OFF',GR,'',false]});}); return; }
         L.loads.forEach(id=>{ const sh=Math.max(0,+lvRating(unit(id),'cap')||0)/tot; B.push({uid:id,at:i=>o.L[i]>.005?[`${f(o.Q[i]*sh,1)} kW`,BL,o.Q[i]<o.L[i]-.05?`asks ${f(o.L[i]*sh,1)} kW · outdoor unit too small`:'cooling the room',true]:['OFF',GR,'',false]}); }); return; }
-      o.ch.forEach(c=>B.push({uid:c.u.id,at:i=>c.run[i]?[`COOLING ${f(c.q[i],1)} kW`,BL,c.k==='abs'?`needs ${f(c.q[i]/c.cop,1)} kW of heat`:`EER ${f(c.eer[i],1)} · ${f(c.p[i],2)} kW el`,true]:['STANDBY',GR,`loop ${f(o.Tl[i])} °C`,false]}));
+      o.ch.forEach(c=>B.push({uid:c.u.id,at:i=>c.off?['NOT CONNECTED','#b3bcc9','pipe its condenser side to a dry cooler or cooling tower',false]:c.run[i]?[`COOLING ${f(c.q[i],1)} kW`,BL,c.k==='abs'?`needs ${f(c.q[i]/c.cop,1)} kW of heat`:`EER ${f(c.eer[i],1)} · ${f(c.p[i],2)} kW el`,true]:['STANDBY',GR,`loop ${f(o.Tl[i])} °C`,false]}));
       L.loads.forEach(id=>{ if(cx.coilQ[id]) return; B.push({uid:id,at:i=>o.L[i]>.005?[`${f(o.L[i]/L.loads.length,1)} kW`,BL,`chilled water ${f(o.Tl[i])} °C`,true]:['OFF',GR,'',false]});});
       L.stores.forEach(id=>B.push({uid:id,at:i=>[`${f(o.Tl[i])} °C`,o.Tl[i]>12?'#c0281c':BL,'chilled store',true]}));
       if(o.dec) L.dec.forEach(id=>B.push({uid:id,at:i=>{const d=o.dec.p[i]-o.dec.s[i]; return o.dec.p[i]+o.dec.s[i]>0?[`BYPASS ${f(Math.abs(d),1)} m³/h`,d<-.05?'#d98a00':G,`primary ${f(o.dec.p[i],1)} · secondary ${f(o.dec.s[i],1)} m³/h${d<-.05?' · return water mixes into the supply':''}`,true]:['OFF',GR,'',false];}}));

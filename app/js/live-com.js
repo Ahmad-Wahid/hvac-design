@@ -85,13 +85,14 @@ function lvComDay(M,tout){
     const cav=z.ahu&&!z.box?N(z.ahu,'flow')/Math.max(1,K.zones.filter(q=>q.ahu===z.ahu).length):0;      // no VAV box: a constant share of the unit's airflow
     return {z,u,A,C:A*COM_CZ,ppl:N(u,'ppl'),lpd:N(u,'lpd'),sol:N(u,'sol'),ua:N(u,'ua'),heat:N(u,'room'),cool:Math.max(N(u,'room')+.5,N(u,'rcool')),o1:N(u,'occ1'),o2:N(u,'occ2'),v,
       vmax:z.box?N(z.box,'vmax')/n(z.box):cav,vmin:z.box?N(z.box,'vmax')*N(z.box,'vmin')/100/n(z.box):cav,rh:bx&&bx.hot?N(z.box,'hcap')/n(z.box):0,rhEl:!!bx&&bx.k==='elec',
-      terms:z.terms.map(t=>{const m=K.terms.find(q=>q.u===t);return {t,k:m.k,cap:m.cold?N(t,'cap')/n(t):0,hcap:m.hot?N(t,'hcap')/n(t):0,pw:N(t,'pw')/n(t),flow:Math.max(1,N(t,'flow'))};}),idus:z.idus.map(t=>({t,cap:N(t,'cap')/n(t),o:K.odus.findIndex(o=>o.idus.includes(t.id))})),
+      terms:z.terms.map(t=>{const m=K.terms.find(q=>q.u===t);return {t,k:m.k,cap:m.cold&&!M.cool.dead.has(t.id)?N(t,'cap')/n(t):0,hcap:m.hot?N(t,'hcap')/n(t):0,pw:N(t,'pw')/n(t),flow:Math.max(1,N(t,'flow'))};}),idus:z.idus.map(t=>({t,cap:N(t,'cap')/n(t),o:K.odus.findIndex(o=>o.idus.includes(t.id))})),
       T:N(u,'room')+1,co2:COM_CO2_OUT+100,pre:false,nc:false,on:false,
       r:{T:Z(),co2:Z(),V:Z(),Voa:Z(),qc:Z(),qh:Z(),need:Z(),occ:Z(),mode:Z(),hs:Z(),cs:Z()}};});
-  const ms=K.ms.map(m=>{const u=m.u,g=k=>N(u,k),V=Math.max(100,g('flow')),mine=zs.filter(s=>m.zs.includes(s.z)),A={u,econ:g('econ'),tlim:g('tlim'),hlim:g('hlim'),wheel:clamp(g('wheel')/100,0,.95),tsp:g('tsp'),hcap:g('hcap'),ccap:g('ccap'),zoned:true};
+  const ms=K.ms.map(m=>{const u=m.u,g=k=>N(u,k),V=Math.max(100,g('flow')),mine=zs.filter(s=>m.zs.includes(s.z)),A={u,econ:g('econ'),tlim:g('tlim'),hlim:g('hlim'),wheel:clamp(g('wheel')/100,0,.95),tsp:g('tsp'),hcap:g('hcap'),ccap:M.cool.dead.has(u.id)?0:g('ccap'),zoned:true};
     if(m.doas) A.lat=clamp(g('lat')/100,0,.95);
     HW[u.id]=Z(); coilQ[u.id]=Z();
-    return {m,u,V,A,mine,Ts:A.tsp,Vp:0,was:false,dcv:+lvRating(u,'dcv')===1,co2:g('co2sp'),satr:+lvRating(u,'satr')===1,tspx:Math.max(A.tsp,g('tspx')),spr:+lvRating(u,'spr')===1,oamin:clamp(g('oamin')/100,0,1),
+    const cav=mine.length>0&&mine.every(s=>!s.z.box&&!s.terms.length&&!s.idus.length);      // constant airflow and nothing else in the rooms that heats or cools
+    return {m,u,V,A,mine,cav,Ts:A.tsp,Vp:0,was:false,dcv:+lvRating(u,'dcv')===1,co2:g('co2sp'),satr:+lvRating(u,'satr')===1,tspx:Math.max(A.tsp,g('tspx')),spr:+lvRating(u,'spr')===1,oamin:clamp(g('oamin')/100,0,1),
       r:{on:Z(),Tin:Z(),Ts:Z(),rec:Z(),heat:Z(),fan:Z(),coil:Z(),V,Vm:Z(),Wo:Z(),Wr:Z(),Tr:Z(),Ws:Z(),Tx:Z(),Wx:Z(),ox:Z(),free:Z(),TR:Z(),WR:Z(),pst:Z(),hasRec:m.doas,mix:null,com:true,A}};});
   const box={},term={},odu={}; K.boxes.forEach(b=>{box[b.id]={V:Z(),q:Z()}; if(b.k==='hw') HW[b.id]=Z();}); K.terms.forEach(t=>{term[t.id]={c:Z(),h:Z(),on:Z()}; coilQ[t.id]=Z(); HW[t.id]=Z();}); K.odus.forEach(o=>{odu[o.id]={c:Z(),h:Z(),ac:Z(),ah:Z(),idu:{}}; o.idus.forEach(id=>odu[o.id].idu[id]={q:Z(),ask:Z()});});
   const shed=Z(),est=Z(),left=Z(),prof=(h,To)=>(h>=8&&h<18?1:.2)*Math.min(1.2,Math.max(0,(To-16)/14));      // a terminal with no commercial zone keeps the load profile of the other terminals
@@ -131,6 +132,8 @@ function lvComDay(M,tout){
         TR=mine.reduce((q,s)=>q+s.v1*f*s.T,0)/V;
         const occ=mine.some(s=>s.occ),CR=mine.reduce((q,s)=>q+s.v1*f*s.co2,0)/V;
         let oa=occ?a.oamin*a.V:0; if(occ&&a.dcv){ const w=mine.map(s=>s.occ?dcv(s,a.co2):0),sum=w.reduce((p,q)=>p+q,0),zd=Math.max(...mine.map((s,i)=>s.v1>0?w[i]/(s.v1*f):0)); oa=sum/clamp(1+sum/V-zd,.3,1); }      // the zone with the largest outdoor-air share sets the system's ventilation efficiency (ASHRAE 62.1)
+        /* constant airflow: the supply temperature does the work. It stays between what the rooms need to keep their heating and their cooling set-point, from the unit's own set-point up to 35 °C */
+        if(a.cav){ const w=mine.filter(s=>s.v1>0),n=w.length||1,x0=clamp(oa/V,0,1),lo=w.reduce((q,s)=>q+s.T+s.hN()/(LV_RHOCP*s.v1),0)/n,hi=w.reduce((q,s)=>q+s.T-s.cN()/(LV_RHOCP*s.v1),0)/n; set=clamp(clamp(TR+x0*(1-A.wheel)*(To-TR),lo,Math.max(lo,hi)),A.tsp,35); }
         Q=ahuAir(A,V,TR,WR,To,Wo,ps.P,clamp(oa/V,0,1),set);
         mine.forEach(s=>{ const v=s.v1*f; crit=Math.max(crit,s.vmax>0?v/s.vmax:0); s.V+=v; s.Voa+=v*Q.x; s.dC+=v*(Q.x*COM_CO2_OUT+(1-Q.x)*CR-s.co2); s.N-=LV_RHOCP*v*(s.T-Ts); let q=0;
           if(s.rh>0&&v>0){ q=clamp(s.hN(),0,Math.min(s.rh,LV_RHOCP*v*Math.max(0,35-Ts))); s.N+=q; s.qh+=q; if(s.rhEl){ kw+=q; if(rec) addEl(s.z.box.id,m,q); } else if(rec) HW[s.z.box.id][m]+=q; }      // reheat leaves the box at 35 °C at most
@@ -152,7 +155,7 @@ function lvComDay(M,tout){
       kc+=ask[i].c*o.fc; kw+=ask[i].h*o.fh/3; if(rec){ const q=odu[o.id]; q.c[m]=ask[i].c*o.fc; q.h[m]=ask[i].h*o.fh; q.ac[m]=ask[i].c; q.ah[m]=ask[i].h;
         o.idus.forEach(id=>{ if(!zs.some(s=>s.idus.some(t=>t.t.id===id))){ const a=Math.max(0,N(unit(id),'cap'))*prof(h,To); q.idu[id].q[m]=a*o.fc; q.idu[id].ask[m]=a; } }); } });
     zs.forEach(s=>s.idus.forEach(t=>{ if(t.o<0) return; const o=K.odus[t.o],c=t.c*o.fc,q=t.h*o.fh; s.N+=q-c; s.qc+=c; s.qh+=q; if(rec){ const x=odu[o.id].idu[t.t.id]; x.q[m]+=c-q; x.ask[m]+=t.c-t.h; } }));
-    if(rec) K.terms.forEach(t=>{ if(!t.zones&&t.cold){ const c=N(t.u,'cap')*prof(h,To); coilQ[t.id][m]=c; term[t.id].c[m]=c; term[t.id].on[m]=c>0?1:0; if(t.k==='fcu2'||t.k==='fcu4') addEl(t.id,m,c>0?N(t.u,'pw'):0); } });
+    if(rec) K.terms.forEach(t=>{ if(!t.zones&&t.cold&&!M.cool.dead.has(t.id)){ const c=N(t.u,'cap')*prof(h,To); coilQ[t.id][m]=c; term[t.id].c[m]=c; term[t.id].on[m]=c>0?1:0; if(t.k==='fcu2'||t.k==='fcu4') addEl(t.id,m,c>0?N(t.u,'pw'):0); } });
     /* 4. the zones move on by one minute */
     zs.forEach(s=>{ s.T+=s.N/s.C/60; const vol=s.A*COM_H; s.co2+=(s.ppl*s.pf*COM_CO2_GEN*3600*1000+s.dC-.1*vol*(s.co2-COM_CO2_OUT))/vol/60;      // breath, supply air (recirculated air brings the CO2 of the other zones), and leaks of a tenth of the room volume per hour
       if(rec){ const r=s.r; r.T[m]=s.T; r.co2[m]=s.co2; r.V[m]=s.V; r.Voa[m]=s.Voa; r.qc[m]=Math.max(0,s.G-s.N)+s.qh; r.qh[m]=s.qh; r.need[m]=s.need; r.occ[m]=s.pf; r.mode[m]=s.occ?3:s.pre?2:s.nc?1:0; r.hs[m]=s.on?s.hs:NaN; r.cs[m]=s.on?s.cs:NaN; } s.prim=0; });

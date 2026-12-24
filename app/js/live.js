@@ -54,7 +54,15 @@ function liveModel(){
   const step=(prev,c,ids,pipes)=>{const e=prev[c].e; ids.push(c,...[...e.via].reverse()); pipes.push(...[...e.pipes].reverse()); return prev[c].from;},barred=(ban,e)=>!!ban&&e.pipes.every(x=>ban.has(x));      // one step back along a found way, with the splitters on it
   /* a store or a two-way terminal on a chiller's loop holds or uses cold, not heat: the cooling day takes it (live-cool.js) */
   const cold=new Set(pick('cstore').map(u=>u.id));
-  pick('chill').forEach(c=>{const seen=new Set([c.id]),q=[c.id]; while(q.length){const id=q.shift(),r=role(unit(id)); if(r==='store'||r==='emit'||r==='term') cold.add(id); if(id!==c.id&&!LV_PASS.concat('store').includes(r)) continue; adj[id].forEach(e=>{if(!seen.has(e.to)){seen.add(e.to);q.push(e.to);}});}});
+  const reaches=(id0,through,hit)=>{ const seen=new Set([id0]),q=[id0]; while(q.length){ const id=q.shift(); for(const e of adj[id]){ if(seen.has(e.to)) continue; const r=role(unit(e.to)); if(hit(e,r)) return true; seen.add(e.to); if(through(r)) q.push(e.to); } } return false; };
+  const onPass=r=>LV_PASS.includes(r),port=e=>{const p=pipeById(e.pipes[e.pipes.length-1]); return p.a.u===e.to?p.a.p:p.b.p;},heated=id=>reaches(id,onPass,(e,r)=>r==='sol'||(r==='src'&&!/^evap/.test(port(e)))),twoWay=new Set();
+  const isTwo=u=>(role(u)==='emit'&&simOf(defOf(u)).cool)||(role(u)==='term'&&simOf(defOf(u)).k==='fcu2');
+  /* a changeover terminal can join a cold circuit (a chiller, a well, the ground) and a heating circuit at a tee. The heated store behind that tee is not on the cold one: hotSt */
+  const hotSt=new Set(); S.units.filter(u=>isTwo(u)&&reaches(u.id,onPass,(e,r)=>r==='chill'||r==='amb')).forEach(u=>reaches(u.id,onPass,(e,r)=>{ if(r==='store'&&heated(e.to)) hotSt.add(e.to); return false; }));
+  pick('chill').forEach(c=>{const seen=new Set([c.id,...hotSt]),q=[c.id]; while(q.length){const id=q.shift(),r=role(unit(id)); if(r==='store'||(r==='emit'&&(!hotSt.size||isTwo(unit(id))))||r==='term') cold.add(id); if(id!==c.id&&!LV_PASS.concat('store').includes(r)) continue; adj[id].forEach(e=>{if(!seen.has(e.to)){seen.add(e.to);q.push(e.to);}});}});
+  /* so does a two-way terminal (2-pipe fan-coil, fan-coil terminal, air coil) on a well, the sea or a ground loop. One that also reaches a heated store changes over: it cools on warm days and heats on the others (twoWay, LV_CO_ON) */
+  S.units.filter(isTwo).forEach(u=>{ if(!cold.has(u.id)&&reaches(u.id,onPass,(e,r)=>r==='amb')) cold.add(u.id);
+    if(cold.has(u.id)&&reaches(u.id,onPass,(e,r)=>r==='store'&&!cold.has(e.to)&&heated(e.to))) twoWay.add(u.id); });
   tkU=tkU.filter(u=>!cold.has(u.id));
   const tankIdx={}; tkU.forEach((u,i)=>tankIdx[u.id]=i);
   /* nearest cylinder reachable from a unit, passing only through circulator pumps */
@@ -126,10 +134,10 @@ function liveModel(){
   hps.forEach(h=>{h.gas=h.boiler?gasOf(h.id):-1;});
   const seen={}; hps.forEach(h=>{if(h.kind==='sol'){h.stage=0;return;} h.stage=seen[h.tank]||0;seen[h.tank]=h.stage+1;});
   /* space-heating loads (radiators, panels, hot-water coils): each draws from the store it is piped to; pumps between them run while it draws */
-  const ems=pick('emit').filter(u=>!cold.has(u.id)).map(u=>{const sm=simOf(defOf(u));const e={u,id:u.id,kind:sm.k||'rad',cap:Math.max(.1,+lvRating(u,'cap')||1),...along(u,route(u),-1)};
+  const ems=pick('emit').filter(u=>!cold.has(u.id)||twoWay.has(u.id)).map(u=>{const sm=simOf(defOf(u));const e={u,id:u.id,kind:sm.k||'rad',cap:Math.max(.1,+lvRating(u,'cap')||1),...along(u,route(u),-1)};
     if(e.tank>=0){const A=flood(u.id),B=flood(tkU[e.tank].id); e.pumpIds=pmU.filter(m=>A.has(m.id)&&B.has(m.id)).map(m=>m.id);} else e.pumpIds=[]; return e;});   // lead / lag order on a shared cylinder
   /* hot-water coils of commercial air units, VAV boxes and fan-coils: their demand comes from the commercial day (ext) */
-  const hotSide=u=>{const n=simOf(defOf(u)); if(n.k==='fcu2') return !cold.has(u.id)&&adj[u.id].some(e=>LIQUIDS.includes((S.pipes.find(p=>p.id===e.pipe)||{}).f)); return S.pipes.some(p=>LIQUIDS.includes(p.f)&&[p.a,p.b].some(e=>e.u===u.id&&(findPort(u,e.p)||{}).fluid==='w'));};
+  const hotSide=u=>{const n=simOf(defOf(u)); if(n.k==='fcu2') return (!cold.has(u.id)||twoWay.has(u.id))&&adj[u.id].some(e=>LIQUIDS.includes((S.pipes.find(p=>p.id===e.pipe)||{}).f)); return S.pipes.some(p=>LIQUIDS.includes(p.f)&&[p.a,p.b].some(e=>e.u===u.id&&(findPort(u,e.p)||{}).fluid==='w'));};
   S.units.filter(u=>['vav','term','ahuc','doas','mua'].includes(role(u))&&hotSide(u)).forEach(u=>{const e={u,id:u.id,ext:true,kind:'coil',cap:Math.max(.1,+lvRating(u,'hcap')||1),...along(u,route(u),-1)};
     if(e.tank>=0){const A=flood(u.id),B=flood(tkU[e.tank].id); e.pumpIds=pmU.filter(m=>A.has(m.id)&&B.has(m.id)).map(m=>m.id);} else e.pumpIds=[]; ems.push(e);});
   /* a cylinder serves hot-water taps or space heating, never both: tap water is held hot (50 °C and up) while radiators want a low flow temperature. An emitter piped to a tap cylinder gets no heat; it needs its own buffer tank, or a heating circuit piped to the source. */
@@ -222,9 +230,10 @@ function liveModel(){
       nPv:of('gen').length,nBat:of('batt').length,nLoad:of('load').length});
   });
   hps.forEach(h=>{ if(!h.ep) h.ep={b:LV_DEF.pbuy,c:LV_DEF.pbuy,f:0,t:0}; });      // a heat pump on no priced network pays the default price
-  const cool=typeof lvCoolModel==='function'?lvCoolModel(role,adj,cold):null;      // chillers, cooling loads and air handling (live-cool.js)
+  const cool=typeof lvCoolModel==='function'?lvCoolModel(role,adj,cold,twoWay,hotSt):null;      // chillers, cooling loads and air handling (live-cool.js)
   const power=!hps.length&&(nets.length>0||!!(cool&&cool.any)); if(power) why='';      // no heat source but a powered network or a cooling or air system: those days run alone
-  const sig=JSON.stringify([power,nets,gas.map(g=>[g.id,g.price,g.co2]),hps.map(h=>[h.id,h.boiler,h.eff,h.gas,h.ep,h.cap,h.cop,h.sb,h.tank,h.pipes,h.ret&&h.ret.pipes,h.pumpIds,h.alts.map(a=>[a.tank,a.pipes])]),tanks.map(t=>[t.id,t.ctl,t.swt,t.kwh,t.loss,t.chg,t.dis,t.gauge,t.hys,t.sensor]),taps.map(t=>[t.id,t.kind,t.tank,t.pipes]),hps.map(h=>[h.kind,h.Tsrc,h.solSrc,h.flat,h.el,h.L,h.ice]),ices.map(x=>[x.id,x.vol,x.s0,x.hps,x.cols,x.link]),ncs.map(b=>[b.id,b.ice,b.cap,b.room,b.hold,b.circs,b.pumpIds]),tanks.map(t=>[t.sp,t.pool]),ems.map(e=>[e.id,e.cap,e.kind,e.tank,e.pipes,e.pumpIds]),circs.map(c=>[c.id,c.ua,c.room,c.fmax,c.fmin,c.srcs.map(s=>[s.k,s.pipes]),c.pumpIds]),cool&&cool.sig,pmU.map(u=>[u.id,lvRating(u,'pw'),lvRating(u,'sbp'),lvRating(u,'head'),lvRating(u,'eff')])]);
+  if(cool&&twoWay.size){ const cp=new Set([...cool.wells,...cool.loops].flatMap(L=>L.pumps)); ems.filter(e=>twoWay.has(e.id)).forEach(e=>{e.co=true; e.pumpIds=e.pumpIds.filter(id=>!cp.has(id));}); }      // a changeover terminal: the pumps of its cold side rest while it heats
+  const sig=JSON.stringify([[...twoWay],power,nets,gas.map(g=>[g.id,g.price,g.co2]),hps.map(h=>[h.id,h.boiler,h.eff,h.gas,h.ep,h.cap,h.cop,h.sb,h.tank,h.pipes,h.ret&&h.ret.pipes,h.pumpIds,h.alts.map(a=>[a.tank,a.pipes])]),tanks.map(t=>[t.id,t.ctl,t.swt,t.kwh,t.loss,t.chg,t.dis,t.gauge,t.hys,t.sensor]),taps.map(t=>[t.id,t.kind,t.tank,t.pipes]),hps.map(h=>[h.kind,h.Tsrc,h.solSrc,h.flat,h.el,h.L,h.ice]),ices.map(x=>[x.id,x.vol,x.s0,x.hps,x.cols,x.link]),ncs.map(b=>[b.id,b.ice,b.cap,b.room,b.hold,b.circs,b.pumpIds]),tanks.map(t=>[t.sp,t.pool]),ems.map(e=>[e.id,e.cap,e.kind,e.tank,e.pipes,e.pumpIds]),circs.map(c=>[c.id,c.ua,c.room,c.fmax,c.fmin,c.srcs.map(s=>[s.k,s.pipes]),c.pumpIds]),cool&&cool.sig,pmU.map(u=>[u.id,lvRating(u,'pw'),lvRating(u,'sbp'),lvRating(u,'head'),lvRating(u,'eff')])]);
   /* each circulator pump: its electric power, and which heat pumps' circuits it belongs to (it runs while any of them runs) */
   const pumpInfo=pmU.map(u=>{const ks=hps.map((h,k)=>h.pumpIds.includes(u.id)?k:-1).filter(k=>k>=0),es=ems.map((e,j)=>e.pumpIds.includes(u.id)?j:-1).filter(j=>j>=0),cs=circs.map((c,j)=>c.pumpIds.includes(u.id)?j:-1).filter(j=>j>=0),ab=ices.flatMap((x,n)=>x.cols.map((c,j)=>c.pumpIds.includes(u.id)?[n,j]:null)).filter(Boolean),head=Math.max(0,+lvRating(u,'head')||0);
     /* a pump head turns the pump's power into hydraulic power: flow from its sources' rated output (each source once, whatever it serves) at a 5 K difference, divided by the pump efficiency */
@@ -260,6 +269,8 @@ const lvIceT=(E,vol)=>E>0?E/(vol*LV_ICE_CW):0,lvIceF=(E,vol)=>E<0?Math.min(1,-E/
 function lvIceStart(I){const c=LIVE.iceAt&&LIVE.iceAt[I.id]; return I.vol*(c&&c.s0===I.s0?c.e:I.s0>0?-LV_ICE_LAT*I.s0/100:LV_ICE_SOIL*LV_ICE_CW);}
 /* running mean of the outdoor temperature, °C: 80 % of yesterday's value and 20 % of today's mean; it tells the season without a calendar */
 function lvIceRm(I,C){const c=LIVE.iceAt&&LIVE.iceAt[I.id],T=C.m+(LIVE.dayOff||0); return c&&Number.isFinite(c.rm)?.8*c.rm+.2*T:T;}
+const LV_CO_ON=15;      // a changeover terminal cools on days with this mean outdoor temperature or more, °C, and heats on the others
+const lvCoolDay=tout=>tout.reduce((a,b)=>a+b,0)/tout.length>=LV_CO_ON;
 function lvOutdoor(h,C){return (LIVE.dayOff||0)+C.m+C.a*Math.cos(2*Math.PI*(h-15)/24)+0.8*Math.sin(h*1.3+1);}
 /* heat-pump output (kW) and COP at outdoor temperature Tout and tank-water temperature Tw */
 function lvHpPerf(Tout,Tw,capRated,copRated){
@@ -304,6 +315,7 @@ function liveSim(M){
   const ev=[]; M.taps.forEach((p,k)=>{const oi=Math.max(0,LV_OUTLETS.findIndex(o=>o.kind===p.kind));
     LV_DRAWS.forEach(e=>{if(e[2]===oi)ev.push({s:(e[0]+p.rank*11)%1440,d:Math.max(1,Math.round(e[1]*P.dem)),k});});});
   LIVE.extra.forEach(e=>{const k=M.taps.findIndex(t=>t.id===e.tap);if(k>=0)ev.push({s:e.s,d:e.d,k});});
+  const coolDay=lvCoolDay(Array.from({length:1440},(_,m)=>lvOutdoor(m/60,C)));
   const comDay=ems.some(e=>e.ext)&&typeof lvComDay==='function'?lvComDay(M,Array.from({length:1440},(_,m)=>lvOutdoor(m/60,C))):null,comHW=comDay&&comDay.HW;      // hot water the commercial coils ask for, per minute
   const tr=[]; let Esp=0,Esd=0,Qs=0,Egen=0,limChg=0,limDis=0,Eel=0,EelPump=0,EelSb=0,Fuel=0,Qb=0,Gk=0,Gc=0,Gco=0,Qc=0,Vt=0,Ed=0,Eloss=0,runMin=0,minDel=99,lukeMin=0,Esh=0,Eshd=0,hsStarts=new Array(nH).fill(0);
   for(let pass=0;pass<2;pass++){
@@ -389,7 +401,7 @@ function liveSim(M){
       /* space heating: each emitter asks for its rated output scaled by how cold it is outside (full at −3 °C, none at 20 °C), half at night;
          it gets less when the store is not hot enough, and its water goes back to the bottom of the store */
       const emq=new Array(nE).fill(0),emd=new Array(nE).fill(0),qeT=new Array(nT).fill(0),TrS=new Array(nT).fill(0);
-      ems.forEach((e,j)=>{ const dem=e.ext?(comHW&&comHW[e.id]?comHW[e.id][i]:0):e.cap*Math.min(1.2,Math.max(0,(20-Tout)/23))*(h>=6&&h<22?1:.5); emd[j]=dem; if(e.tank<0||dem<=0) return;
+      ems.forEach((e,j)=>{ const dem=e.ext?(comHW&&comHW[e.id]?comHW[e.id][i]:0):e.co&&coolDay?0:e.cap*Math.min(1.2,Math.max(0,(20-Tout)/23))*(h>=6&&h<22?1:.5); emd[j]=dem; if(e.tank<0||dem<=0) return;
         const top=tk[e.tank].T[N-1],Td=e.kind==='panel'?35:50,dT=e.kind==='panel'?5:10,a=Math.max(0,(top-22)/(Td-22)),q=dem*Math.min(1,Math.pow(a,1.3)),Tr=Math.max(Tm,top-dT);
         if(q>0&&top>Tr+0.5){ const L=q/60/(LV_CPW*(top-Tr)); qeT[e.tank]+=L; TrS[e.tank]+=L*Tr; emq[j]=q; } });
       // physics, 4 sub-steps per cylinder
@@ -810,7 +822,7 @@ function liveRender(){
 /* a circulator pump turns while a heat source of its circuit runs, an emitter it feeds draws, or its chilled or condenser loop runs */
 function lvPumpOn(M,i,st){const pi=M.pumpInfo[i]; if(pi.ks.some(k=>{const pt=M.hps[k].pumpT&&M.hps[k].pumpT[pi.id]; return st.hp[k].on&&(!pt||st.hp[k].tg==null||pt.includes(st.hp[k].tg));})||(pi.es||[]).some(j=>(st.em[j]||{}).q>0)||(pi.ab||[]).some(([n,j])=>st.ice[n]&&st.ice[n].col[j]>0)||(pi.nc||[]).some(n=>(st.nc[n]||{}).q>0)) return true;
   const cx=LIVE.cx; if(!cx||!M.cool) return false; const id=pi.id;
-  return M.cool.loops.some((L,li)=>{const o=cx.loops[li]; return (L.pumps.includes(id)&&o.pump[st.i]>0)||o.ch.some(c=>c.u.cpumps.includes(id)&&c.run[st.i]);});}
+  return cx.wells.some(o=>o.pumpOf[id]&&o.pumpOf[id][st.i]>0)||M.cool.loops.some((L,li)=>{const o=cx.loops[li]; return (L.pumps.includes(id)&&o.pump[st.i]>0)||o.ch.some(c=>c.u.cpumps.includes(id)&&c.run[st.i]);});}
 /* ---------------- dock UI ---------------- */
 function liveDock(){
   let d=$('#liveDock'); if(d) return d;
@@ -1121,6 +1133,7 @@ function liveCsv(){      // decimal comma and ';' between fields, as Excel expec
     if(M.nets.some(n=>n.grid)){ add('grid_buy_price',i=>R(P.pb[i],4)); add('grid_sell_price',i=>R(P.ps[i],4)); }
   }
   if(X&&M.cool) X.loops.forEach(L=>L.ch.forEach(c=>{const n=nm(c.u.id); add(n+'_cooling_kw',i=>R(c.q[i],4)); add(n+'_power_kw',i=>R(c.p[i],4));}));
+  if(X&&M.cool) X.wells.forEach((o,n)=>add(uniq('natural_cooling_'+(n+1))+'_kw',i=>R(o.Q[i],4)));
   if(X&&X.com) lvComCsv(add,nm,R);
   if(X&&M.cool) X.comps.forEach((o,ci)=>{const n=uniq('air_system_'+(ci+1));      // an air system has no single part to name it after
     add(n+'_fan_kw',i=>R(o.fan[i],4)); add(n+'_intake_c',i=>R(o.Tin[i],2)); add(n+'_supply_c',i=>R(o.Ts[i],2)); add(n+'_recovery_kw',i=>R(o.rec[i],4)); add(n+'_heater_kw',i=>R(o.heat[i],4)); add(n+'_coil_kw',i=>R(o.coil[i],4));});

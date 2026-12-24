@@ -6,7 +6,12 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 
 - Fixed: an air-source heat pump piped to a heating circuit now defrosts below 5 °C, as it already did on a cylinder. It gives less heat on cold days; a boiler on the same circuit steps in meanwhile. The Python engine does the same.
 - Fixed: a pump power worked out from Head counts each heat source once. A pump serving a cylinder and three circuits came out four times too high.
-- Fixed: a water-cooled chiller with nothing on its condenser side does not run and shows NOT CONNECTED. The starters "Dehumidifying air handler" and "Commercial air-handling unit" got the condenser pump and dry cooler they were missing.
+- Fixed: a chilled-water coil or air unit cools only when its chilled side is piped to a chiller that can run (a well, the sea or a ground loop also counts). Otherwise it shows NOT CONNECTED or NO COLD; it used to cool for free.
+- Fixed: coils, air units and room terminals get no more cold than their chillers can make plus what the water and cold stores hold. When a chiller is too small, every load on its loop gets the same share, the rooms get warmer, and the part, the day summary and the cooling load show the shortage. Before, the coils cooled fully anyway.
+- Fan-coils and chilled beams can take their cold from a well, a sea intake or a ground loop, as cooling coils do. A fan-coil gives less with this warmer water than its rating at 7 °C.
+- A 2-pipe fan-coil, a fan-coil terminal and a generic air coil can be piped to a cold source and to a heated store. They cool on days with a mean outdoor temperature of 15 °C or more and heat on the others. Before, such a part could only do one of the two.
+- Fixed: a coil piped to a well, a sea intake or a ground loop takes no more than that source can give. You set its largest cooling output (10 kW unless you change it), and it cools air to 2 K above its water at best. Its pump now uses electricity, and a tile, the cooling chart, the day summary and the CSV show this cooling.
+- Fixed: a water-cooled chiller runs only when both its condenser nozzles are piped to a cooler; otherwise it shows NOT CONNECTED. The starters "Dehumidifying air handler" and "Commercial air-handling unit" got the condenser pump and dry cooler they were missing.
 - Fixed: with a chiller plant controller, the second chiller starts only when the first is running.
 - Fixed: chilled water no longer falls below freezing with an oversized chiller. The loop holds at least 3.25 litres per kW of chiller, and a chiller stops when its water reaches 4 °C.
 - Fixed: rooms on constant airflow are heated and cooled to their set-points: the air unit varies its supply temperature, from its set-point up to 35 °C.

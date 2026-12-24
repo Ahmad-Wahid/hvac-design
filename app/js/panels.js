@@ -42,6 +42,7 @@ function specFields(u){
   else if(simOf(defOf(u)).k==='rtu') f=[['Rated cooling','cap',15,'kW'],['COP at 35 °C outdoors','cop',3.2,''],['Leaving temperature','Tl',13,'°C'],['Leaving RH','RHl',95,'%']];
   else if(isCoil(u)) f=[['Leaving temperature','Tl',13,'°C'],['Leaving RH','RHl',95,'%'],['Water ΔT','dT',5,'K']];
   else if(defOf(u).glyph==='ahuc'||COM_FIELDS[defOf(u).name]) f=[];      // its ratings are in the simulation rating block
+  else if(simOf(defOf(u)).r==='amb') f=[['Largest cooling output','cap',10,'kW']];
   else if(['ice','ncool'].includes(simOf(defOf(u)).r)) f=[];
   else f=[['Rated capacity','cap','','kW']];
   return f;
@@ -53,6 +54,7 @@ function ratingRows(u){
   if(COM_FIELDS[defOf(u).name]&&defOf(u).glyph!=='ahuc') return comRows(u);      // commercial parts list their fields in parts/commercial.js
   if(simOf(defOf(u)).r==='ice') return iceRows(u);
   if(simOf(defOf(u)).r==='ncool') return ncRows(u);
+  if(simOf(defOf(u)).r==='amb'){ const q=Math.max(0,+lvRating(u,'cap')||0); return `<div class="small muted" style="margin-top:6px">The largest output limits what the cooling coils, fan-coils and chilled beams piped to it can take. 10 kW is an assumption: enter what yours can give.${/well|intake/i.test(defOf(u).name)?` ${q} kW needs about ${(q/(1.163*6)).toFixed(1)} m³/h of water, warmed by 6 °C.`:''} Its water stays at ${simOf(defOf(u)).T} °C all day and cools air to ${simOf(defOf(u)).T+LV_NAT_DT} °C at best. A fan-coil gives less than its rating, which is for water of 7 °C. Heat pumps on it are not limited.</div>`; }
   if((simOf(defOf(u)).d||{}).lk!==undefined) return `<div class="small muted" style="margin-top:6px">Simulation rating · absorber</div><div class="fieldrow">Heat exchange with the air <input type="number" data-r="lk" min="0.5" max="15" step="0.5" value="${lvRating(u,'lk')}" style="width:70px"> % per K</div>
     <div class="small muted">Share of the rated capacity that it takes from the air for each K it is colder, and loses for each K it is warmer. A two-layer pipe absorber measured about 6.5 % at 1.5 m/s wind; a flat mat has less. Piped to an ice tank and also to its heat pump, it feeds the heat pump directly whenever it is the warmer source.</div>`;
   if(defOf(u).nosim&&defOf(u).glyph!=='ahuc'&&!isMixBox(u)) return '';   // a part the simulation does not simulate has no live rating

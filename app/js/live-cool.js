@@ -248,8 +248,10 @@ function lvBadges(M){
   /* a well, sea intake or ground loop that cools: its share of the cooling at minute i */
   const natAt=(id,i)=>{ const n=cx&&M.cool&&M.cool.wells?M.cool.wells.findIndex(W=>W.src.includes(id)):-1; if(n<0) return null; const W=M.cool.wells[n],o=cx.wells[n],u=unit(id),sh=W.cap>0?Math.max(0,+lvRating(u,'cap')||0)/W.cap:0;
     return o.Q[i]*sh>.005?[`COOLS ${f(o.Q[i]*sh,1)} kW`,BL,`${simOf(defOf(u)).T} °C${o.Q[i]<o.L[i]-.05?` · asks ${f(o.L[i]*sh,1)} kW: at its limit`:''}`,true]:null; };
-  (M.hps||[]).forEach((H,k)=>{ if(!H.srcId||H.ice>=0) return;      // a ground loop, well, sea intake or solar collector that a heat pump draws its heat from
+  (M.hps||[]).forEach((H,k)=>{ if(!H.srcId||H.ice>=0||H.Tsrc!=null) return;      // a ground loop, well, sea intake or solar collector that a heat pump draws its heat from
     B.push({uid:H.srcId,at:i=>{const T=H.Tsrc!=null?H.Tsrc:tr[i].tout+25*sunAt(i),on=tr[i].hp[k]&&tr[i].hp[k].on; const n=natAt(H.srcId,i); return on?[`SOURCE ${f(T)} °C`,G,'feeds the heat pump'+(n?` · also ${n[0].toLowerCase().replace('kw','kW')}`:''),true]:n||['IDLE',GR,`${f(T)} °C`,false];}});});
+  (M.gsrc||[]).forEach(g=>g.ids.forEach(id=>{ const u=unit(id),T=simOf(defOf(u)).T,sh=g.cap>0?Math.max(0,+lvRating(u,'hcap')||0)/g.cap:0;      // several sources on the same heat pumps give in proportion to their size
+    B.push({uid:id,at:i=>{const on=g.hps.some(k=>tr[i].hp[k]&&tr[i].hp[k].on),n=natAt(id,i); return on?[`SOURCE ${f(T)} °C`,g.hps.some(k=>tr[i].hp[k].sl)?'#d98a00':G,`gives ${f(lvSrcKw(g,tr[i])*sh,1)} kW to the heat pump${g.hps.some(k=>tr[i].hp[k].sl)?': at its limit':''}`+(n?` · also ${n[0].toLowerCase().replace('kw','kW')}`:''),true]:n||['IDLE',GR,`${f(T)} °C`,false];}}); }));
   if(pv&&pv.nd) Object.keys(pv.nd).forEach(id=>{const u=unit(id); if(!u) return; const r=SIM[defOf(u).name]||{},a=pv.nd[id];
     B.push({uid:id,at:i=>{const v=a[i]; if(r.r==='elz') return v>.005?[`${f(v,2)} kW`,BL,'making hydrogen from surplus',true]:['IDLE',GR,`hydrogen in store ${f(pv.h2[i],1)} kWh`,false];
       if(r.r==='load') return v>.005?[`CHARGING ${f(v,1)} kW`,BL,'',true]:['IDLE',GR,'charges 18:00–23:00',false];
@@ -270,7 +272,7 @@ function lvBadges(M){
       c.racks.forEach(u=>B.push({uid:u.id,at:i=>[`${f(+lvRating(u,'cap')||0,1)} kW HEAT`,'#c0281c','runs 24 h',true]}));
       c.zones.forEach(u=>B.push({uid:u.id,at:i=>o.on[i]?[`SUPPLY ${f(o.Ts[i])} °C`,G,`${f(c.V/c.zones.length,0)} m³/h`,true]:['NO AIR',GR,'',false]}));});
     M.cool.wells.forEach((W,n)=>{const o=cx.wells[n];
-      W.src.filter(id=>!(M.hps||[]).some(H=>H.srcId===id)).forEach(id=>B.push({uid:id,at:i=>natAt(id,i)||['IDLE',GR,`${simOf(defOf(unit(id))).T} °C`,false]}));
+      W.src.filter(id=>!(M.hps||[]).some(H=>H.srcId===id)&&!(M.gsrc||[]).some(g=>g.ids.includes(id))).forEach(id=>B.push({uid:id,at:i=>natAt(id,i)||['IDLE',GR,`${simOf(defOf(unit(id))).T} °C`,false]}));
       W.loads.filter(id=>!cx.coilQ[id]&&cx.lim.on(id)).forEach(id=>B.push({uid:id,at:i=>{const q=lvLoadKw(unit(id),i/60,tr[i].tout,W)*W.lim.g[i]; return q>.005?[`${f(q,1)} kW`,BL,`water ${W.T} °C${low(id,i)}`,true]:['OFF',GR,'',false];}}));
       W.pumps.forEach(id=>B.push({uid:id,at:i=>o.pumpOf[id][i]>0?[`${f(o.pumpOf[id][i]*1000,0)} W`,G,'',true]:['OFF',GR,'',false]})); });
     M.cool.loops.forEach((L,li)=>{const o=cx.loops[li]; if(!o) return;

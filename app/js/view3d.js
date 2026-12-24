@@ -125,7 +125,7 @@ function siteLayout0(com,order){
       if(!!q.kit!==kr) return; if(kr){ const y=q.f==='y',a=Math.max(q.a,y?x0:y0)+200,b=Math.min(q.b,y?x1:y1)-200; if(b-a>300) inner.push({ax:y?'x':'y',c:y?y0:x0,s:1,a,b}); return; }
       if(q.f==='y'){ const a=Math.max(q.a,x0)+200,b=Math.min(q.b,x1)-200; if(b-a>300) inner.push({ax:'x',c:off?hall+half:hall-half,s:off?1:-1,a,b}); }
       else if(!off) inner.push({ax:'y',c:R.x1===div?div-half:div+half,s:R.x1===div?-1:1,a:y0+200,b:y1-200}); });
-    if(R.x1===ox1) inner.push({ax:'y',c:x1,s:-1,a:(off&&KT?KT.y+half:y0)+200,b:y1-(off&&!KT&&com?1400:200)});
+    if(R.x1===ox1||c&&x1===Wh-Wp-2*wl) inner.push({ax:'y',c:x1,s:-1,a:(off&&KT?KT.y+half:y0)+200,b:y1-(off&&!KT&&com?1400:200)});
     inner.sort((p,q)=>(q.b-q.a)-(p.b-p.a));
     openings3_(hw).filter(o=>o.z0>0).forEach(o=>{ if(o.f==='y'){ const back=o.v>Dh/2; if(back===(off||kr)&&o.lo>=x0&&o.hi<=x1) win.push({ax:'x',c:back?Dh-wl:wl,s:back?-1:1,a:o.lo,b:o.hi}); } else if(R.x0===wl&&o.lo>=y0&&o.hi<=y1) win.push({ax:'y',c:wl,s:1,a:o.lo,b:o.hi}); });
     win.sort((p,q)=>(q.ax==='x')-(p.ax==='x')||q.a-p.a);      // the windows nearest the plant room first

@@ -2,7 +2,7 @@
 
 Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page.
 
-## Unreleased
+## v0.1.2 (2026-12-25)
 
 - Fixed: an air-source heat pump piped to a heating circuit now defrosts below 5 °C, as it already did on a cylinder. It gives less heat on cold days; a boiler on the same circuit steps in meanwhile. The Python engine does the same.
 - Fixed: a pump power worked out from Head counts each heat source once. A pump serving a cylinder and three circuits came out four times too high.
@@ -32,7 +32,7 @@ Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page
 - Simulation: a heat pump's COP now falls faster as its water gets hotter: 0.6 % less per °C above 35 °C, which is 6 % less at 45 °C and 12 % less at 55 °C. The old curve was too kind to hot water. The value is fitted to independent test results of 21 air-source and 23 brine heat pumps at 35, 45 and 55 °C (WPZ test centre, EN 14511). Systems that heat water above 35 °C now use more electricity; heat output and results at 35 °C and below stay the same. Browser and Python engine.
 - Simulation: a second chiller on the same chilled-water loop is no longer counted twice. This corrects the number of chillers, the load and power of each one, the condenser and secondary pump power, and the primary flow through the decoupler.
 
-## v0.1.2 (2026-12-23)
+## v0.1.1 (2026-12-23)
 
 - 3D: connected parts now stand close together. The plant room orders its floor parts by their connections, and wall parts, air splitters and roof plant take the free place nearest to what they serve. This keeps pipes, ducts and wires short.
 - 3D: a fresh-air intake sits on the wall beside the unit it feeds, also after you move that unit.

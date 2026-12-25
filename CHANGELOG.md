@@ -2,7 +2,7 @@
 
 Each release is a git tag (`v0.1.0`, ...) with notes on the GitHub Releases page.
 
-## Unreleased
+## v0.2.0 (2026-12-25)
 
 - Fixed: an air-source heat pump piped to a heating circuit now defrosts below 5 °C, as it already did on a cylinder. It gives less heat on cold days; a boiler on the same circuit steps in meanwhile. The Python engine does the same.
 - Fixed: a pump power worked out from Head counts each heat source once. A pump serving a cylinder and three circuits came out four times too high.

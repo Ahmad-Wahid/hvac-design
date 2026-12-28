@@ -125,24 +125,28 @@ function place3D(u){
   const e=eff(u),nf=(k,w)=>`<input type="number" data-f="${k}" step="50" value="${u[k]!=null&&u[k]!==''?u[k]:''}" placeholder="${e[k]}" style="width:${w}px">`;
   const auto=(()=>{const k=u.loc;delete u.loc;const l=locOf(u);if(k!==undefined)u.loc=k;return l;})();   // where this kind of part goes by default
   const autoRoom=(()=>{const k=u.room;delete u.room;const r=rooms3()[u.id];if(k!==undefined)u.room=k;return r;})();
-  return `<hr class="sp"><div><b>3D placement</b> <span class="small muted">mm · X/Y = unit corner, Z = height of its underside${CFG.mode3d==='concept'?' · used in Site placement':' · empty = where its location puts it'}</span></div>
+  // Keep the disclosure open through field edits, with a different default in each view.
+  const previous=$('#selBody details[data-view]');
+  const open=previous?.dataset.view===CFG.view?previous.open:CFG.view==='3d';
+  return `<details data-view="${CFG.view}" ${open?'open':''}><summary>3D placement</summary>
+    <div><span class="small muted">mm · X/Y = unit corner, Z = height of its underside${CFG.mode3d==='concept'?' · used in Site placement':' · empty = where its location puts it'}</span></div>
     <div class="fieldrow">Location <select data-f="loc"><option value="">Automatic: ${LOC3[auto]}</option>${Object.entries(LOC3).map(([k,t])=>`<option value="${k}"${u.loc===k?' selected':''}>${t}</option>`).join('')}</select></div>${locOf(u)==='room'?`
     <div class="fieldrow">Room <select data-f="room"><option value="">Automatic: ${roomNames3()[autoRoom]}</option>${Object.entries(roomNames3()).map(([k,t])=>`<option value="${k}"${u.room===k?' selected':''}>${t}</option>`).join('')}</select></div>`:''}
     <div class="fieldrow">X ${nf('X',66)} Y ${nf('Y',66)} Z ${nf('Z',56)}</div>
-    <div class="fieldrow">Width ${nf('W',62)} Depth ${nf('D',62)} Height ${nf('H',62)}</div>
-    <div class="fieldrow">3D edge weight (px) <input type="number" data-f="outline" min="0.5" max="6" step="0.5" value="${u.outline||''}" placeholder="All" style="width:62px"></div>`;
+    <div class="fieldrow dimensions">Width ${nf('W',62)} Depth ${nf('D',62)} Height ${nf('H',62)}</div>
+    <div class="fieldrow">3D edge weight (px) <input type="number" data-f="outline" min="0.5" max="6" step="0.5" value="${u.outline||''}" placeholder="All" style="width:62px"></div></details>`;
 }
 function renderSelection(){
   const b=$('#selBody');
   if(SEL.kind==='unit'&&unit(SEL.id)){
     const u=unit(SEL.id),d=defOf(u); b.className='';
     const calc=runCalcSafe(); const row=calc&&calc.rows.find(r=>r.id===u.id);
-    b.innerHTML=`<div style="margin-bottom:8px"><b>${esc(u.id)}</b> · ${esc(d.name)} · rotation ${u.rot||0}°${u.mir?' · mirrored':''}</div>
+    b.innerHTML=`<div class="part-title"><b>${esc(u.id)}</b> · ${esc(d.name)} · rotation ${u.rot||0}°${u.mir?' · mirrored':''}</div>
     <div class="fieldrow">Name <input type="text" data-f="name" value="${esc(u.name)}" style="width:150px"></div>${ratingRows(u)}
     <div class="fieldrow"><button class="btn" data-act="rotL">↺ 90°</button><button class="btn" data-act="rotR">↻ 90°</button><button class="btn" data-act="mirror">Mirror</button><button class="btn" data-act="delete">Delete</button></div>
     ${place3D(u)}
     ${specFields(u).length?`<hr class="sp"><div><b>Ratings</b> <span class="small muted">leave empty for the default</span></div>`:''}
-    ${specFields(u).map(([l,k,ph,un])=>`<div class="fieldrow" style="margin:7px 0">${l} <input type="number" data-s="${k}" value="${(u.s&&u.s[k]!==undefined)?u.s[k]:''}" placeholder="${ph}" style="width:62px"> ${un}</div>`).join('')}${simOf(d).k==='hp'?`<div class="small muted">The COP is for a 7 °C source and 35 °C water. Brine datasheets give it at 0 °C (B0/W35): enter about 1.18 × that value, so 4.7 becomes 5.5.</div>`:''}
+    ${specFields(u).map(([l,k,ph,un])=>`<label class="fieldrow spec">${l} <input type="number" data-s="${k}" value="${(u.s&&u.s[k]!==undefined)?u.s[k]:''}" placeholder="${ph}"> ${un}</label>`).join('')}${simOf(d).k==='hp'?`<div class="small muted">The COP is for a 7 °C source and 35 °C water. Brine datasheets give it at 0 °C (B0/W35): enter about 1.18 × that value, so 4.7 becomes 5.5.</div>`:''}
     ${row&&row.res.length&&psyOf().on?`<div class="small" style="margin-top:6px"><b>Computed</b><br>${row.res.map(([l,v,un,dp])=>`${l} ${fmtRes(v,dp)} ${un}`).join('<br>')}</div>`:''}`;
   } else if(SEL.kind==='pipe'&&pipeById(SEL.id)){
     const p=pipeById(SEL.id); b.className='';

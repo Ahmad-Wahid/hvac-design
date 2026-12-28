@@ -844,8 +844,8 @@ function liveDock(){
       <button class="lvb" id="lvFold" title="Hide or show the charts and tiles">▾</button><button class="lvb pri" id="lvPlay">▶ Play</button><button class="lvb" id="lvRestart" title="Back to 00:00">⏮</button><button class="lvb" id="lvBack" title="Back 1 hour">−1 h</button><button class="lvb" id="lvFwd" title="Forward 1 hour">+1 h</button>
       <label class="lvl">Speed <select id="lvSpd">${LV_SPEEDS.map(s=>`<option value="${s[1]}">${s[0]}</option>`).join('')}</select></label>
       <label class="lvl" title="Run 4× faster while nothing is happening (no draw-off, heat pumps off)"><input type="checkbox" id="lvSkip" checked> Skip idle</label>
-      <span class="ld-title"><i class="ld-dot"></i>LIVE</span><span class="grow"></span>
-      <button class="lvb" id="lvShower" title="Open a shower for 8 minutes at the current time">🚿 Shower</button><button class="lvb" id="lvTap" title="Open a kitchen tap for 5 minutes at the current time">🚰 Tap</button><button class="lvb" id="lvClear" title="Remove the extra draw-offs you added">Clear</button><button class="lvb x" id="lvClose" title="Close the simulation">✕</button></div>
+      <span class="ld-title"><i class="ld-dot"></i><span id="lvState">PAUSED</span></span><span class="grow"></span>
+      <button class="lvb" id="lvShower" title="Open a shower for 8 minutes at the current time">+ Shower</button><button class="lvb" id="lvTap" title="Open a kitchen tap for 5 minutes at the current time">+ Tap</button><button class="lvb" id="lvClear" title="Remove the extra draw-offs you added">Clear</button><button class="lvb x" id="lvClose" title="Close the simulation">✕</button></div>
     <div class="ld-r2"><b>Scenario</b>
       <label class="lvl">Climate <select id="lvClim">${Object.keys(LV_CLIMATES).map(k=>`<option value="${k}">${LV_CLIMATES[k].n}</option>`).join('')}</select></label>
       <label class="lvl" title="Run several days: the weather changes from day to day. Results go in a summary with a daily table">Period <select id="lvPer">${LV_PERIODS.map(([n,t])=>`<option value="${n}">${t}</option>`).join('')}</select></label><span id="lvPerBar" class="small muted"></span>
@@ -854,7 +854,8 @@ function liveDock(){
       <span id="lvChSel" style="display:none"></span>
       <span class="lvsys" id="lvSys" title="Read from the drawing. Select a part and edit its rating in the Inspect panel."></span><select id="lvExp" title="Save the day as a CSV table or a PNG of the schematic and charts, or print the 24 h summary" style="width:84px"><option value="">Export…</option><option value="csv">CSV table</option><option value="png">PNG image</option><option value="print">Print summary</option></select></div>
     <div class="ld-body"><div class="ld-charts" id="lvChWrap"><canvas id="lvChart"></canvas></div><div class="ld-kpis" id="lvKpis"></div></div>`;
-  $('#center').appendChild(d);
+  // Share the entire workspace width with charts, independent of the two panel widths.
+  $('main').appendChild(d);
   const clock=document.createElement('div'); clock.id='liveClock'; clock.innerHTML=`<div class="lc-top"><span id="lcIcon">☀</span><span id="lcTime">00:00</span></div><div class="lc-sub" id="lcSub"></div><div class="lc-bar"><i id="lcMark"></i></div><div class="lc-warn" id="lcWarn"></div>`; $('#center').appendChild(clock);
   // wiring
   $('#lvPlay').onclick=liveToggle; $('#lvRestart').onclick=()=>{LIVE.t=0;LIVE.summaryShown=false;hideSum();liveRender();};
@@ -939,9 +940,10 @@ function livePvKpis(){
 function liveClockCard(st){
   const h=(LIVE.t/60)%24,day=h>=7&&h<18.5;
   $('#lcIcon').textContent=h>=6&&h<8?'🌅':h>=17.5&&h<20?'🌇':day?'☀️':'🌙'; $('#lcTime').textContent=lvClock(LIVE.t);
-  $('#lcSub').innerHTML=`Outdoor <b style="color:${lvTcol(Math.max(8,st.tout+8))}">${lvf(st.tout)} °C</b> · ${LIVE.playing?'running':'paused'}`;
+  $('#lcSub').innerHTML=`Outdoor <b style="--outdoor-color:${lvTcol(Math.max(8,st.tout+8))}">${lvf(st.tout)} °C</b> · ${LIVE.playing?'running':'paused'}`;
   $('#lcMark').style.left=(LIVE.t/1440*100)+'%';
   const lw=lvLuke(st),def=st.hp.some(h=>h.def),wn=(LIVE.model.warns||[])[0]; $('#lcWarn').textContent=wn?'⚠ '+wn:lw?'⚠ Lukewarm water — tank depleted':def?'❄ Defrost cycle':''; $('#lcWarn').style.display=(lw||def||wn)?'block':'none';
+  $('#lvState').textContent=LIVE.playing?'LIVE':'PAUSED';
   $('#lvPlay').textContent=LIVE.playing?'⏸ Pause':(LIVE.t>=1439?'↻ Replay':'▶ Play');
   const lb=$('#btnLive'); if(lb){lb.classList.toggle('run',!!LIVE.playing); lb.title=LIVE.playing?'The simulation is running. Click to close it':'The simulation is paused. Press Play in the dock to run it, or click here to close it';}
 }
@@ -1104,7 +1106,7 @@ function liveTick(now){
   liveRender(); LIVE.raf=requestAnimationFrame(liveTick);
 }
 function liveStart(){
-  if(!S.units.length){ loadTemplate(TPL[0]); commit(); clearSel(); toast('Loaded the “Heat-pump hot-water loop” starter for the simulation',true); }
+  if(!S.units.length){ loadTemplate(TPL[0]); commit(); renderAll(); toast('Loaded the “Heat-pump hot-water loop” starter for the simulation',true); }
   const M=liveModel();
   if(!M.ok){toast('The simulation needs a complete system — '+M.why);return;}
   if(isCompact()){ setPanel('left',false); setPanel('right',false); }
@@ -1185,13 +1187,13 @@ function livePrint(){
 function liveStop(keepSummary){
   lvReq++; LIVE.pending=false; LIVE.starting=false;
   LIVE.on=false;LIVE.playing=false; cancelAnimationFrame(LIVE.raf);LIVE.raf=0; const g=$('#gLive'); if(g)g.innerHTML='';
-  (keepSummary===true?['#liveDock','#liveClock']:['#liveDock','#liveClock','#liveSum']).forEach(s=>{const e=$(s);if(e)e.remove();}); $('#center').classList.remove('live','fold'); document.body.classList.remove('live-on','lv-paused'); $('#btnLive').classList.remove('on','run'); $('#btnLive').title='Run a live 24-hour simulation of the system you drew';
+  (keepSummary===true?['#liveDock','#liveClock']:['#liveDock','#liveClock','#liveSum']).forEach(s=>{const e=$(s);if(e)e.remove();}); $('#center').classList.remove('live'); $('main').classList.remove('fold'); document.body.classList.remove('live-on','lv-paused'); $('#btnLive').classList.remove('on','run'); $('#btnLive').title='Run a live 24-hour simulation of the system you drew';
   LIVE.am=null;LIVE.amSig='';LIVE.tr=null;LIVE.pv=null;LIVE.cx=null;LIVE.base=null;LIVE.model=null;LIVE.sig=''; render2D();setTimeout(fitView2D,30);
 }
 /* fold the dock down to its control row so the schematic gets the room (handy on phones) */
 function liveFold(force){
   const d=$('#liveDock'); if(!d) return; const f=force===undefined?!d.classList.contains('fold'):force;
-  d.classList.toggle('fold',f); $('#center').classList.toggle('fold',f); $('#lvFold').textContent=f?'▴':'▾';
+  d.classList.toggle('fold',f); $('main').classList.toggle('fold',f); $('#lvFold').textContent=f?'▴':'▾';
   setTimeout(()=>{fitView2D(); if(!f&&LIVE.tr){liveBuildCharts();liveChartFrame();}},40);
 }
 function liveToggleMode(){ LIVE.on?liveStop():liveStart(); }

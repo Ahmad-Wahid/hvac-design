@@ -10,6 +10,7 @@ function setView(v){
   CFG.view=v; document.body.classList.toggle('v3',v==='3d'); $('#v2').style.display=v==='2d'?'block':'none'; $('#v3').style.display=v==='3d'?'block':'none';
   document.querySelectorAll('#viewSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   const bv=$('#btnView'); bv.classList.toggle('on',v==='3d'); bv.querySelector('span').textContent=v==='3d'?'2D':'3D';
+  renderSelection();
   if(v==='2d'){render2D();setTimeout(fitView2D,30);} else show3D();
 }
 const fitView=()=>{ if(CFG.view==='3d'){fit3D();if(T3){updateCam();draw3D();}} else fitView2D(); };
@@ -44,11 +45,11 @@ function buildWelcome(){
   const close=()=>{sessionStorage.setItem('lw.seen','1');$('#welcome').style.display='none';setTimeout(()=>{fitView2D();},30);};
   $('#wBlank').onclick=()=>{close();fileNew(true);};
 }
-function initSplit(id,target,side,min,max,def){
+function initSplit(id,target,side,min,max){
   const h=$(id),t=$(target); let d=null;
   h.addEventListener('pointerdown',e=>{h.setPointerCapture(e.pointerId);d={x:e.clientX,w:t.offsetWidth};});
   h.addEventListener('pointermove',e=>{if(!d)return;const dx=e.clientX-d.x;t.style.width=Math.max(min,Math.min(max,d.w+(side==='l'?dx:-dx)))+'px';});
-  h.addEventListener('pointerup',()=>{d=null;});h.addEventListener('dblclick',()=>{t.style.width=def+'px';});h.title='Drag to resize the panel · double-click: default width';
+  h.addEventListener('pointerup',()=>{d=null;});h.addEventListener('dblclick',()=>{t.style.removeProperty('width');});h.title='Drag to resize the panel · double-click: default width';
 }
 function init(){
   try{Object.assign(CFG,JSON.parse((localStorage.getItem('hvacdesign.cfg')||localStorage.getItem('loopwright.cfg'))||'{}'));}catch(e){}
@@ -57,7 +58,7 @@ function init(){
   let prev=null; try{prev=JSON.parse(localStorage.getItem('hvacdesign.prev')||localStorage.getItem('hvacdesign.autosave')||localStorage.getItem('loopwright.prev')||localStorage.getItem('loopwright.autosave')||'null');}catch(e){}
   if(prev&&prev.n>0){try{localStorage.setItem('hvacdesign.prev',JSON.stringify(prev));}catch(e){}}
   initPalette();renderPalette();initView2D();initSelection();
-  initSplit('#splitL','#left','l',200,420,260);initSplit('#splitR','#right','r',240,520,320);
+  initSplit('#splitL','#left','l',200,420);initSplit('#splitR','#right','r',240,520);
   if(isCompact()){ setPanel('left',false); setPanel('right',false); }
   MQ.addEventListener('change',()=>{ const on=!isCompact(); setPanel('left',on); setPanel('right',on); setTimeout(fitView2D,60); });
   let lastW=innerWidth; addEventListener('resize',()=>{ if(Math.abs(innerWidth-lastW)>40){ lastW=innerWidth; setTimeout(()=>{ fitView2D(); if(typeof LIVE!=='undefined'&&LIVE.on&&LIVE.tr){liveBuildCharts();liveChartFrame();} },120); } });

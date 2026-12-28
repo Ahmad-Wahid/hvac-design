@@ -110,10 +110,24 @@ function applyView(){
 }
 function svgPoint(e){const r=$('#cv').getBoundingClientRect();return {x:(e.clientX-r.left-V.x)/V.k,y:(e.clientY-r.top-V.y)/V.k,sx:e.clientX-r.left,sy:e.clientY-r.top};}
 function fitView2D(){
-  const r=$('#cv').getBoundingClientRect(); const b=drawBounds(); const pad=r.width<720?14:50;
-  const live=typeof LIVE!=='undefined'&&LIVE.on, ph=innerWidth<720, exL=live?(ph?24:r.width<720?44:64):0, exR=live?(ph?14:r.width<720?50:130):0, avail=r.width-exL-exR;
-  const lg=b.h; V.k=Math.max(.2,Math.min(1.4,(avail-pad*2)/Math.max(b.w,1),(r.height-pad*2-60)/Math.max(lg+90,1)));
-  V.x=exL+(avail-b.w*V.k)/2-b.x*V.k; V.y=(r.height-(b.h+90)*V.k)/2-b.y*V.k+70*V.k; applyView();
+  const r=$('#cv').getBoundingClientRect(), b=drawBounds();
+  if(!r.width||!r.height) return;
+  const live=typeof LIVE!=='undefined'&&LIVE.on, narrow=r.width<720;
+  const wide=live&&!isCompact()&&r.width>500&&r.height>300;
+  // Keep the zoom bar and clock clear. Allow extra drawing space for live labels.
+  const pad=narrow?14:50;
+  let left=pad, right=pad;
+  if(wide){ left=44; right=80; }
+  else if(live){
+    left+=innerWidth<720?24:narrow?44:64;
+    right+=innerWidth<720?14:narrow?50:130;
+  }
+  const w=r.width-left-right, h=r.height-(wide?64:pad*2+60);
+  const scaleX=w/Math.max(1,b.w+(wide?60:0)), scaleY=h/(b.h+(wide?80:90));
+  V.k=Math.max(.2,Math.min(wide?1.6:1.4,scaleX,scaleY));
+  V.x=left+(w-b.w*V.k)/2-b.x*V.k;
+  V.y=(r.height-b.h*V.k)/2-b.y*V.k+(wide?18:25*V.k);
+  applyView();
 }
 function revealSel(){   // phones/tablets: slide the view so the selected part stays in the strip the Inspect drawer leaves free
   if(SEL.kind!=='unit'||typeof isCompact!=='function'||!isCompact()||!panelShown('right')) return; const u=unit(SEL.id); if(!u) return;
